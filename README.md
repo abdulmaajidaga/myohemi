@@ -1,32 +1,29 @@
 # myohemi
 
-**A hemiparetic musculoskeletal simulation platform for post-stroke upper-limb control.**
+**A stroke-compliant musculoskeletal arm for MyoSuite, validated against patient motion.**
 
 ---
 
 ## What this project is
 
-Stroke survivors with upper-limb hemiparesis compensate for reduced arm range of
-motion by leaning the trunk forward — a well-documented strategy (Cirstea &
-Levin, 2000) that clinicians track as a marker of impairment. This project:
+People testing exoskeletons, assistive control or rehabilitation robotics need an
+arm that behaves like a stroke patient's. This project builds one on MyoSuite's
+MyoArm: post-stroke deficits (weakness, flexor synergy, co-contraction,
+spasticity) anchored in the stroke literature, then validated against the motion of
+real hemiparetic patients from the MHH subset of the U-Limb dataset.
 
-1. **Recovers that compensation** from sparse clinical motion capture, using a
-   two-step weighted inverse-kinematics method (SVD trunk prescription from a
-   chest-plate cluster, then a two-tier damped-least-squares arm solve).
-2. **Is being built toward a benchmark platform** where anyone can test a
-   controller against a *hemiparetic* musculoskeletal arm, with impairment
-   severity (Fugl-Meyer score) as a difficulty knob.
+MyoSuite 3.1 ships healthy models plus four generic muscle conditions --
+sarcopenia (every muscle's peak force times one factor), 3CC-r fatigue, motor noise
+and reafferentation -- and an "excitation stage" extension point for custom
+transforms of the muscle commands. It has nothing stroke-specific: no weakness that
+differs by muscle, no spasticity, no abnormal flexor synergy, no co-contraction, and
+no severity tied to the Fugl-Meyer score. That gap is the contribution, built on
+MyoSuite's own extension points rather than beside them.
 
-The second goal is the point. Today, if you want to test assistive control,
-rehabilitation robotics, or a motor-control hypothesis against an impaired human,
-there is no standard environment to do it in. MyoSuite 3.1 ships healthy models
-plus four generic muscle conditions -- sarcopenia (every muscle's peak force times
-one factor), 3CC-r fatigue, motor noise and reafferentation -- and an
-"excitation stage" extension point for custom transforms of the muscle commands.
-It has nothing stroke-specific: no weakness that differs by muscle group, no
-spasticity, no abnormal flexor synergy, no co-contraction, and no severity tied to
-the Fugl-Meyer score. That gap is the contribution, built on MyoSuite's own
-extension points rather than beside them.
+The motion-capture pipeline (raw markers → model-free joint angles → IK on MyoArm)
+exists to turn the patient data into validation targets. A benchmark for
+exoskeleton control is the natural next project once the arm is validated; it is
+out of scope here.
 
 ### Data
 
@@ -88,88 +85,81 @@ folder names are dominant / tested limb (confirmed against the protocol paper).
 
 ---
 
-## Roadmap: the platform
+## Roadmap
 
-The blocker is that **impairment is currently kinematic, not physiological.** The
-pipeline produces joint angles that *look* impaired. A benchmark needs the deficit
-modelled at the muscle and neural level, so that a controller interacting with the
-model encounters real impaired dynamics rather than a replayed trajectory.
+**Scope: one paper — a stroke-compliant arm.** Build a MyoSuite arm whose deficits
+are anchored in the stroke literature, and show that it moves like the MHH patients.
+The project stops there. An exoskeleton/controller benchmark built on that arm is
+future work: it needs the validated arm first, and a benchmark without it would be
+a toy. Literature and the evidence behind each step: [`notes/literature_review.md`](notes/literature_review.md).
 
-### Phase 1 — Parameterise the deficit
-Implement each mechanism in `src/myohemi/impairment/` as an independent, switchable
-modifier of the MuJoCo model:
+**The question the paper answers:** do literature-based physiological deficits
+(weakness, flexor synergy, co-contraction, spasticity), driven by the same
+controller that reproduces healthy reaching, reproduce how severe stroke patients
+actually move — reduced shoulder elevation, trunk compensation, elbow and forearm
+patterns — and which deficit matters most?
 
-| Mechanism | Implementation handle | Literature anchor |
+### Done
+- Data audit, preprocessing, marker naming, model-free reference angles (stage 1–3).
+- IK on MyoArm, validated against the reference angles (stage 4).
+- Weakness mechanisms (`impairment/weakness.py`), MyoSuite-compatible.
+
+### Step 1 — Deficits, parameterised from the literature
+All four as independent, switchable modifiers on MyoSuite's extension points.
+
+| Deficit | Form | Anchor |
 |---|---|---|
-| Weakness | scale `actuator_gainprm` / max isometric force per muscle group | Fugl-Meyer correlates with strength loss |
-| Spasticity | velocity-dependent reflex torque; stretch-velocity threshold | Lance 1980 definition |
-| Flexor synergy | enforced coupling: elbow flexion → pronation + shoulder abduction | McPherson & Dewald 2022 |
-| Co-contraction | antagonist activation floor | elevated CCI post-stroke |
+| Weakness | per-muscle strength fitted so the model's maximal isometric torques per joint action match measured paretic strength; muscle-loss and neural-drive forms kept separate | McCrea, Eng & Hodgson 2003; Beer et al. 1999 (task-dependent) |
+| Flexor synergy | shoulder-abductor drive recruits elbow, wrist and finger flexors, growing with abduction effort | Dewald & Beer 2001; Sukal et al. 2007; Ellis et al. 2008 |
+| Co-contraction | antagonist activation floor | Kopke et al. 2021 (reproduced the paretic deficit where weakness did not) |
+| Spasticity | stretch reflex with fibre velocity + length feedback | Lance 1980; SpasticMyoElbow 2024 |
 
-Follow `myosuite.physics.fatigue` (the 3CC-r model) as the precedent for how
-MyoSuite parameterises a progressive physiological deficit.
+Literature suggests synergy and co-contraction, not weakness, dominate at FMA 16–20.
 
-### Phase 2 — Calibrate against real patients
-**This is the research contribution.** Fit the Phase-1 parameters so that
-simulated reaching reproduces the FMA-stratified kinematics in `data/`. Use
-`myosuite.biomechanics.static_optimization` and `inverse_dynamics` (new in 3.1 —
-do not re-implement them) to compare simulated and measured muscle activations
-and joint torques. Report fit quality honestly per FMA level; with 9 patients,
-leave-one-subject-out is the only defensible validation.
+### Step 2 — A controller that reproduces healthy drinking
+Something must drive the arm through the task. Use one objective for healthy and
+impaired (muscle effort, and the force-reserve cost of Faity et al. 2024, which
+predicts trunk compensation under shoulder weakness). Validate it first on the 18
+healthy subjects' kinematics (and EMG, if obtained). Use MyoSuite 3.1's
+`biomechanics` tools rather than re-implementing them.
 
-### Phase 3 — Wrap as an environment
-A Gymnasium env in `src/myohemi/envs/`: drinking task, `myoarm_ik.xml` (MyoArm + trunk),
-`fma_score` as a constructor argument that sets the Phase-1 parameters. Fixed
-episode length, a documented reward, a scripted baseline policy, and a scoring
-script so results are comparable across users.
+### Step 3 — Validation against the patients
+Add the deficits; keep the controller fixed; test whether the simulated motion
+moves to the stroke data. Per-deficit ablation (which mechanism explains which
+feature). Report per subject; with 9 patients, leave-one-subject-out.
+- **Kinematics** (have): shoulder elevation, trunk lean, elbow, pronation, timing.
+- **EMG** (to obtain): the MHH release includes 12 muscles at 2 kHz (deltoid, biceps,
+  triceps, brachioradialis, pronator teres, wrist and finger flexors/extensors). It
+  validates synergy and co-contraction directly. Check that it matches the
+  kinematics subjects and is synchronised.
 
-### Phase 4 — Make it usable by others
-Pinned dependencies, one-command install, a worked example that trains something
-small, and a short "how to submit a controller" doc. A benchmark nobody can run
-is not a benchmark.
+**Limits to state up front:** one task; severe stroke only (FMA 16–20) plus healthy
+(66), so intermediate severities are not validated; right arms only (left-arm
+trials would add patients if mirrored).
 
 ---
 
-## Roadmap: the paper
+## Paper
 
-**Do not resubmit the current manuscript as-is.** Its novelty is thin (prescribing
-trunk orientation from a marker plate is standard practice; the weighted Jacobian
-is cited to Khoramshahi 2022) and its baseline is unfair. Two viable paths:
+**Do not resubmit the rejected manuscript.** The new paper is the stroke-compliant
+arm above; the motion-capture pipeline (stages 1–4) is its methods for turning the
+MHH data into validation targets. **Target:** *Journal of NeuroEngineering and
+Rehabilitation*, *IEEE TNSRE*, or *PLoS Computational Biology*.
 
-### Path A — The platform paper (primary)
-The benchmark is the paper. The IK work becomes its data-preparation methods
-section, where it is honest and sufficient. Requires Phases 1–3 above.
-**Target:** NeurIPS Datasets & Benchmarks, *Journal of NeuroEngineering and
-Rehabilitation*, or *IEEE TNSRE*. Not *Journal of Biomechanics*.
+Before writing:
+- [ ] Full-text check of 2024–2026 work for prior hemiparetic-arm simulations
+      (novelty is provisional, see the literature review).
+- [ ] Extract the per-action strength numbers (McCrea 2003) and coupling data
+      (Dewald & Beer 2001); not reachable automatically.
+- [ ] Obtain the MHH EMG from the U-Limb Harvard Dataverse release.
+- [ ] Statistics at the subject level (n = 9 patients, 18 healthy): mixed-effects
+      models or per-subject averaging; confidence intervals and exact p-values.
+- [ ] Every number from one pinned commit.
+- [ ] Release the processed data (Zenodo DOI) and code.
 
-### Path B — The negative result (optional, short)
-The most intellectually honest artefact here is the trunk-IK development log
-(`git show 0c1da27:paper/trunk_ik_development_log.md`): *you cannot recover trunk angle from sparse
-arm markers; here is the Jacobian reason; here is why three plausible fixes fail.*
-That is a genuine, useful technical note. It needs a fair baseline, correct n, and
-no overclaiming in the title.
-
-### Required fixes for either path
-
-- [ ] Re-derive every number from one pinned commit. Delete the stale tables.
-- [ ] **Fix the cohort.** n = 9 patients. Mixed-effects models with subject as a
-      random effect, or per-subject trial averaging. Expect effect sizes to
-      shrink; the 1.2° trunk-lean gap (SDs 2.34 / 2.33) will likely lose
-      significance. Report that honestly rather than hiding it.
-- [ ] **Build a fair baseline.** Properly scaled standard IK, tuned in good
-      faith. If the method still wins, the claim is real. If it wins by less,
-      that is the true result.
-- [ ] Report confidence intervals and exact p-values for all six clinical
-      metrics. None are currently reported.
-- [ ] Remove the circular pipeline-verification claim, or replace it with a
-      genuinely independent reference (e.g. a second measurement modality).
-- [ ] Retitle so it does not claim IK for a prescribed coordinate.
-- [ ] Address the FMA 21–65 extrapolation gap (no participants between the
-      stroke 16–20 and healthy 66 scores) prominently, not buried in a
-      limitations list.
-- [ ] Upload the processed dataset to **Zenodo** for a DOI. The current Data
-      Availability statement ("available from the corresponding author upon
-      reasonable request") reads as a soft negative to reviewers.
+The old manuscript's problems are listed above; its trunk-IK development log
+(`git show 0c1da27:paper/trunk_ik_development_log.md`) could still become a short
+technical note, but it is out of scope.
 
 ---
 
