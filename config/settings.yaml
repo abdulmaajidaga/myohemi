@@ -4,6 +4,11 @@
 # All paths are relative to the repository root.
 
 # --- Model Paths ---
+# Keys read by code today: mujoco_arm_model, data_healthy, data_stroke,
+# output_originals_trc, output_originals_mot, output_dir. The rest are carried
+# over from the part-1 pipeline and are currently unused -- phase_indices paths,
+# for instance, are hardcoded in scripts/ rather than read from here. Left in
+# place deliberately; consolidate when the env/ and impairment/ work lands.
 paths:
   mujoco_arm_model: "src/myohemi/models/myo_sim/arm/myoarm_trunk.xml"
 
@@ -29,7 +34,10 @@ paths:
   output_phase_indices_healthy: "output/phase_indices/healthy_phase_indices.json"
 
   # Reference files
-  reference_mot: "output/originals/mot/S5_12_1.mot"
+  # S5_12_1 is the reference trial (processed first in batch mode to seed the
+  # initial pose). The old path pointed at a flat output/originals/mot/ that the
+  # part2 pipeline never wrote to; the real file is under stroke/mot/.
+  reference_mot: "output/originals/stroke/mot/S5_12_1.mot"
   scores_file: "output/scores.csv"
 
   # Script locations (for subprocess calls)

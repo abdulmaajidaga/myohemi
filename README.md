@@ -1,21 +1,170 @@
 # myohemi
 
-A hemiparetic musculoskeletal simulation benchmark for post-stroke upper-limb control.
+**A hemiparetic musculoskeletal simulation platform for post-stroke upper-limb control.**
 
-Stroke survivors compensate for reduced arm range of motion by leaning the trunk.
-This project recovers that compensation from sparse clinical motion capture, and is
-being built toward an environment where external controllers can be tested against a
-hemiparetic arm at a chosen impairment severity.
+---
 
-## Status
+## What this project is
+
+Stroke survivors with upper-limb hemiparesis compensate for reduced arm range of
+motion by leaning the trunk forward — a well-documented strategy (Cirstea &
+Levin, 2000) that clinicians track as a marker of impairment. This project:
+
+1. **Recovers that compensation** from sparse clinical motion capture, using a
+   two-step weighted inverse-kinematics method (SVD trunk prescription from a
+   chest-plate cluster, then a two-tier damped-least-squares arm solve).
+2. **Is being built toward a benchmark platform** where anyone can test a
+   controller against a *hemiparetic* musculoskeletal arm, with impairment
+   severity (Fugl-Meyer score) as a difficulty knob.
+
+The second goal is the point. Today, if you want to test assistive control,
+rehabilitation robotics, or a motor-control hypothesis against an impaired human,
+there is no standard environment to do it in. MyoSuite 3.1 ships healthy models
+and a fatigue model, but searching all 1,136 files at `v3.1.0` returns **zero**
+hits for `stroke`, `hemi`, `impair`, `weak` or `sarcopenia`. That gap is the
+contribution.
+
+### Data
+
+The MHH subset of the U-Limb dataset (Averta et al., 2021): a standardised
+sagittal drinking task (reach, lift to mouth, return), 200 Hz passive optical
+capture, sparse 5-site marker set.
+
+| Group | Trials | Unique subjects | FMA-UE |
+|---|---|---|---|
+| Stroke | 24 | **9** | 16–20 (severe) |
+| Healthy | 53 | **18** | 66 |
+
+**Read that table carefully** — see *Known problems* below.
+
+---
+
+## Current state
 
 | Component | State |
 |---|---|
-| `kinematics/` | Working. Two-step weighted IK: SVD trunk prescription + 2-tier damped-least-squares arm solve. |
-| `models/` | `myoarm_trunk.xml` — MyoSuite's MyoArm with a sagittal `trunk_forward_lean` DOF added (40 DoF, 63 muscles). |
-| `impairment/` | **Empty — the core contribution still to build.** See its README. |
-| `envs/` | **Empty.** Gymnasium env with FMA as the difficulty knob. |
-| `paper/` | Manuscript, rejected from J Biomech; being reworked. |
+| `src/myohemi/kinematics/` | **Working.** Two-step weighted IK. Verified bit-identical across the MyoSuite 2.11.6 → 3.1.0 migration. |
+| `src/myohemi/models/` | **Working.** `myoarm_trunk.xml` — MyoSuite's MyoArm plus a sagittal `trunk_forward_lean` DOF (40 DoF, 63 muscles, vs 38 for stock MyoArm). |
+| `scripts/` | Experiment drivers, figure generation, validation. Inherited; uneven quality. |
+| `paper/latex_submission/` | Manuscript. **Rejected from Journal of Biomechanics.** |
+| `src/myohemi/impairment/` | **Empty. The core contribution still to build.** |
+| `src/myohemi/envs/` | **Empty.** |
+
+### Known problems (do not skip this)
+
+1. **The manuscript's cohort counts are trials, not participants.** It claims
+   "73 participants: 24 individuals with chronic unilateral stroke and 49 healthy
+   controls". The data contains **9 unique stroke patients** and 18 healthy
+   subjects. Every group statistic treats repeated trials from one patient as
+   independent observations — that is pseudoreplication, and it is the most
+   likely reason the paper was rejected. `notes/limitations.md` has the correct
+   figure.
+
+2. **The headline baseline is a straw man.** "Standard IK" is configured with no
+   damping and a free trunk, yielding >300 mm error. Nobody runs IK that way;
+   properly scaled OpenSim IK on sparse markers gives 15–30 mm. Worse, the
+   reported *final* error of 44.97 mm is itself above what the field accepts.
+
+3. **Step 1 is not inverse kinematics.** The trunk angle is *prescribed* from the
+   SVD plate normal, not inferred. `paper/trunk_ik_development_log.md` states
+   this correctly across 11 phases; the manuscript's title does not.
+
+4. **One validation is circular.** §Pipeline Verification correlates the
+   SVD-derived orientation against the raw chest-marker coordinates (r = 0.977) —
+   that is the plate validated against itself. The dev log caught this exact
+   tautology once and rejected it.
+
+5. **Numbers disagree between files.** `paper/FULL_CONTEXT.md` describes 3-tier
+   damping and a 11.45° vs 6.32° trunk gap; the manuscript describes 2-tier
+   damping and 4.25° vs 3.13°. The dev log concludes trunk damping is dead code
+   (the trunk is pinned before the arm solve). Re-derive every number from one
+   pinned commit before writing anything.
+
+---
+
+## Roadmap: the platform
+
+The blocker is that **impairment is currently kinematic, not physiological.** The
+pipeline produces joint angles that *look* impaired. A benchmark needs the deficit
+modelled at the muscle and neural level, so that a controller interacting with the
+model encounters real impaired dynamics rather than a replayed trajectory.
+
+### Phase 1 — Parameterise the deficit
+Implement each mechanism in `src/myohemi/impairment/` as an independent, switchable
+modifier of the MuJoCo model:
+
+| Mechanism | Implementation handle | Literature anchor |
+|---|---|---|
+| Weakness | scale `actuator_gainprm` / max isometric force per muscle group | Fugl-Meyer correlates with strength loss |
+| Spasticity | velocity-dependent reflex torque; stretch-velocity threshold | Lance 1980 definition |
+| Flexor synergy | enforced coupling: elbow flexion → pronation + shoulder abduction | McPherson & Dewald 2022 |
+| Co-contraction | antagonist activation floor | elevated CCI post-stroke |
+
+Follow `myosuite.physics.fatigue` (the 3CC-r model) as the precedent for how
+MyoSuite parameterises a progressive physiological deficit.
+
+### Phase 2 — Calibrate against real patients
+**This is the research contribution.** Fit the Phase-1 parameters so that
+simulated reaching reproduces the FMA-stratified kinematics in `data/`. Use
+`myosuite.biomechanics.static_optimization` and `inverse_dynamics` (new in 3.1 —
+do not re-implement them) to compare simulated and measured muscle activations
+and joint torques. Report fit quality honestly per FMA level; with 9 patients,
+leave-one-subject-out is the only defensible validation.
+
+### Phase 3 — Wrap as an environment
+A Gymnasium env in `src/myohemi/envs/`: drinking task, `myoarm_trunk.xml`,
+`fma_score` as a constructor argument that sets the Phase-1 parameters. Fixed
+episode length, a documented reward, a scripted baseline policy, and a scoring
+script so results are comparable across users.
+
+### Phase 4 — Make it usable by others
+Pinned dependencies, one-command install, a worked example that trains something
+small, and a short "how to submit a controller" doc. A benchmark nobody can run
+is not a benchmark.
+
+---
+
+## Roadmap: the paper
+
+**Do not resubmit the current manuscript as-is.** Its novelty is thin (prescribing
+trunk orientation from a marker plate is standard practice; the weighted Jacobian
+is cited to Khoramshahi 2022) and its baseline is unfair. Two viable paths:
+
+### Path A — The platform paper (primary)
+The benchmark is the paper. The IK work becomes its data-preparation methods
+section, where it is honest and sufficient. Requires Phases 1–3 above.
+**Target:** NeurIPS Datasets & Benchmarks, *Journal of NeuroEngineering and
+Rehabilitation*, or *IEEE TNSRE*. Not *Journal of Biomechanics*.
+
+### Path B — The negative result (optional, short)
+The most intellectually honest artefact here is
+`paper/trunk_ik_development_log.md`: *you cannot recover trunk angle from sparse
+arm markers; here is the Jacobian reason; here is why three plausible fixes fail.*
+That is a genuine, useful technical note. It needs a fair baseline, correct n, and
+no overclaiming in the title.
+
+### Required fixes for either path
+
+- [ ] Re-derive every number from one pinned commit. Delete the stale tables.
+- [ ] **Fix the cohort.** n = 9 patients. Mixed-effects models with subject as a
+      random effect, or per-subject trial averaging. Expect effect sizes to
+      shrink; the 1.2° trunk-lean gap (SDs 2.34 / 2.33) will likely lose
+      significance. Report that honestly rather than hiding it.
+- [ ] **Build a fair baseline.** Properly scaled standard IK, tuned in good
+      faith. If the method still wins, the claim is real. If it wins by less,
+      that is the true result.
+- [ ] Report confidence intervals and exact p-values for all six clinical
+      metrics. None are currently reported.
+- [ ] Remove the circular pipeline-verification claim, or replace it with a
+      genuinely independent reference (e.g. a second measurement modality).
+- [ ] Retitle so it does not claim IK for a prescribed coordinate.
+- [ ] Address the FMA 21–65 extrapolation gap stated in `notes/limitations.md`
+      prominently, not buried in a limitations list.
+- [ ] Upload the processed dataset to **Zenodo** for a DOI. The current Data
+      Availability statement ("available from the corresponding author upon
+      reasonable request") reads as a soft negative to reviewers.
+
+---
 
 ## Install
 
@@ -24,34 +173,52 @@ conda create -n myohemi python=3.11 && conda activate myohemi
 pip install -e ".[analysis]"
 ```
 
-MyoSuite is a **dependency** (>=3.1), not a fork. Nothing here vendors its source.
+MyoSuite is a **dependency** (>= 3.1), not a fork. Nothing here vendors its source.
+
+> The old `MyoSuite` conda env (Python 3.9 / myosuite 2.11.6) is kept frozen so
+> the submitted manuscript's numbers stay reproducible. New work uses `myohemi`.
 
 ## Run the IK on one trial
 
 ```bash
 python -m myohemi.kinematics.ik_clean \
     src/myohemi/models/myo_sim/arm/myoarm_trunk.xml \
-    <input.trc> <output.mot>
+    output/originals/stroke/trc/S5_12_1.trc \
+    /tmp/S5_12_1.mot
 ```
 
-Positional args 4-7 are `max_iters`, `TR_DAMPING` (inert — the trunk is prescribed,
-not solved), `SC_DAMPING` (default 0.20), and `nosvd` to disable trunk prescription.
-
-## Known issues carried over
-
-- **Cohort counts in the manuscript are trials, not participants.** The paper says 24
-  stroke / 49 healthy; the data has **9 unique stroke patients** and 18 healthy
-  subjects. Every group statistic needs mixed-effects re-analysis with subject as a
-  random effect. See `notes/limitations.md`.
-- `data/` is a symlink to local motion capture, is gitignored, and **has no backup**.
+Positional args 4–7: `max_iters`, `TR_DAMPING` (inert — the trunk is prescribed,
+not solved), `SC_DAMPING` (default 0.20), and `nosvd` to disable trunk
+prescription. `S5_12_1` is the reference trial and must be processed first in
+batch mode, as it seeds the initial pose.
 
 ## Layout
 
 ```
-src/myohemi/      installable package (models, kinematics, data, utils, impairment, envs)
-scripts/          experiment drivers, figure generation, validation
-config/           settings.yaml — all paths relative to repo root
-paper/            manuscript + figures + the trunk-IK development log
-notes/            Obsidian research vault
-data/ output/     gitignored
+src/myohemi/        installable package
+  models/           myoarm_trunk.xml + the 41 assets it actually references
+  kinematics/       ik_clean.py — the two-step weighted IK
+  data/             CSV -> TRC conversion, batch processing
+  utils/            config, TRC parsing, markers, transforms
+  impairment/       EMPTY — muscle-level deficit parameterisation
+  envs/             EMPTY — the Gymnasium benchmark env
+  analysis/         EMPTY — clinical metrics
+scripts/            experiment drivers, figures, validation
+config/             settings.yaml, paths relative to repo root
+paper/              trunk-IK manuscript, figures, dev log, part-1 dissertation
+notes/              Obsidian research vault
+data/               source mocap, 82 MB, gitignored
+output/             IK/ID results, 599 MB, gitignored
 ```
+
+## A note on the data
+
+`data/kinematic/{healthy,stroke}` is 82 MB of source motion capture and is the
+only irreplaceable asset here. It is gitignored. The same files are also tracked
+in the archived fork repo, so a copy exists remotely — but **keep an independent
+backup**, because that is the single point of failure in this project.
+
+The old fork also held 9.4 GB under `data/kinematic/cutoff/` (351,565 files of
+SMOTE/DTW/linear augmentation). That is *generated* data, reproducible from the
+82 MB of source via the `generate_augmented_*.py` scripts preserved in the fork's
+history. It was deliberately not carried over.

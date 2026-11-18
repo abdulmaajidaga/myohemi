@@ -51,3 +51,8 @@ MUJOCO_LOG.TXT
 .DS_Store
 *.swp
 *~
+
+# The part-1 dissertation includes these PNGs (signatures, logo, figures).
+# It was never fully committed in the old fork; keep every input tracked so it
+# can still be compiled.
+!paper/part1_dissertation/*.png
