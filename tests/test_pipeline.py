@@ -221,3 +221,17 @@ class TestLandmarkAngles(unittest.TestCase):
         at = lambda c, i: self.A[c].iloc[max(i - 20, 0):i + 20].mean()
         self.assertGreater(at("elbow_flexion", self.i1) - self.A.elbow_flexion[self.rest].mean(), 30)
         self.assertGreater(at("humerus_elevation", self.i1) - self.A.humerus_elevation[self.rest].mean(), 5)
+
+
+@unittest.skipUnless(os.path.exists(REF_CSV), "needs data/kinematic/ (gitignored mocap)")
+class TestLabelSwaps(unittest.TestCase):
+    def test_known_acromion_swaps_detected_and_nothing_else(self):
+        from myohemi.data.preprocess import read_raw, fix_label_swaps
+        found = []
+        for subj in ("03", "04", "06", "05"):            # 05: a subject with no swap
+            paths = sorted(p for p in __import__("glob").glob(os.path.join(get_path("data_healthy"), f"{subj}_*.csv")))
+            trials = {os.path.basename(p)[:-4]: read_raw(p) for p in paths}
+            found += [(t, cl, tuple(sorted(m))) for t, cl, m, _, _ in fix_label_swaps(trials)]
+        self.assertEqual(sorted(found), [("03_12_3", "acromion", ("SA_2", "SA_3")),
+                                         ("04_12_4", "acromion", ("SA_2", "SA_3")),
+                                         ("06_12_3", "acromion", ("SA_2", "SA_3"))])

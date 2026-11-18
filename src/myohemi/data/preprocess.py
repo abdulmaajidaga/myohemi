@@ -77,6 +77,61 @@ def rebuild_marker(M, target="ELB_M", body=HUMERUS_BODY, fit_frames=None):
     }
 
 
+SWAP_CLUSTERS = {
+    "acromion": ["SA_1", "SA_2", "SA_3"],
+    "thorax": ["CS_1", "CS_2", "CS_3", "CS_4"],
+    "forearm": ["RU_1", "RU_2", "RU_3", "RU_4"],
+    "humerus": ["H_1", "H_2", "H_3", "H_4", "H_5", "H_6"],
+}
+SWAP_MIN_GAIN_MM = 5.0     # relabel only if it improves the shape match by this much
+SWAP_MAX_RESID_MM = 3.0    # ... and leaves the cluster matching the reference this closely
+
+
+def _shape(M, names):
+    from itertools import combinations
+    X = np.nanmedian(np.stack([M[m] for m in names], axis=1), axis=0)
+    return np.array([np.linalg.norm(X[i] - X[j]) for i, j in combinations(range(len(names)), 2)])
+
+
+def fix_label_swaps(trials):
+    """
+    Detect and undo whole-trial marker label swaps within a subject's session.
+
+    trials: {name: marker dict} for one subject (markers not re-attached between
+    trials). For each cluster, the reference is the trial whose shape agrees best
+    with the others; any trial whose labels permuted onto the reference shape
+    match it far better than as labelled is relabelled in place.
+    Found in the released data: SA_2 <-> SA_3 in 03_12_3, 04_12_4 and 06_12_3
+    (41-48 mm shape mismatch as labelled, 0.2-1.3 mm after swapping). No
+    mid-trial swaps exist (largest single-frame change in any inter-marker
+    distance: 2.7 mm). Returns a list of (trial, cluster, mapping, before_mm, after_mm).
+    """
+    from itertools import permutations
+    fixes = []
+    if len(trials) < 2:
+        return fixes
+    for cl, names in SWAP_CLUSTERS.items():
+        shapes = {t: _shape(M, names) for t, M in trials.items()}
+        ref = min(shapes, key=lambda t: np.median([np.abs(shapes[t] - s).max() for s in shapes.values()]))
+        for t, M in trials.items():
+            if t == ref:
+                continue
+            before = np.abs(shapes[t] - shapes[ref]).max()
+            best, best_perm = before, None
+            for perm in permutations(names):
+                if perm == tuple(names):
+                    continue
+                d = np.abs(_shape({n: M[p] for n, p in zip(names, perm)}, names) - shapes[ref]).max()
+                if d < best:
+                    best, best_perm = d, perm
+            if best_perm is not None and before - best >= SWAP_MIN_GAIN_MM and best <= SWAP_MAX_RESID_MM:
+                moved = {n: M[p].copy() for n, p in zip(names, best_perm)}
+                M.update(moved)
+                fixes.append((t, cl, {n: p for n, p in zip(names, best_perm) if n != p},
+                              round(float(before), 1), round(float(best), 1)))
+    return fixes
+
+
 def load_trial(path):
     """Raw markers with ELB_M rebuilt. Returns (markers dict, rebuilt mask, info)."""
     M = read_raw(path)
