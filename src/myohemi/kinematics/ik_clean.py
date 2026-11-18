@@ -68,6 +68,21 @@ PHANTOM_JOINTS = [
     'shoulder1_r2',
 ]
 
+# Unobservable joints — pinned at 0 for the same reason as the phantoms. The MHH
+# marker set has nothing on the hand (WRA/WRB are on the distal forearm), so wrist
+# flexion/deviation and the fingers have no data to fit. Left free, the solver
+# bent the wrist to its limits to absorb marker offsets, and the fingers kept
+# whatever random value the frame-0 multistart gave them.
+WRIST_HAND_JOINTS = [
+    'deviation', 'flexion',
+    'cmc_abduction', 'cmc_flexion', 'mp_flexion', 'ip_flexion',
+    'mcp2_flexion', 'mcp2_abduction', 'pm2_flexion', 'md2_flexion',
+    'mcp3_flexion', 'mcp3_abduction', 'pm3_flexion', 'md3_flexion',
+    'mcp4_flexion', 'mcp4_abduction', 'pm4_flexion', 'md4_flexion',
+    'mcp5_flexion', 'mcp5_abduction', 'pm5_flexion', 'md5_flexion',
+]
+PINNED_JOINTS = PHANTOM_JOINTS + WRIST_HAND_JOINTS
+
 
 class _Sim:
     """Holds a MuJoCo model and data (replaces MyoSuite 2.x's removed SimScene)."""
@@ -93,9 +108,9 @@ def _get_dof_indices(model, joint_names):
 
 def _build_phantom_arrays(model):
     """Return (dof_indices, qpos_indices) for phantom joints using _get_dof_indices."""
-    dof_idxs = _get_dof_indices(model, PHANTOM_JOINTS)
+    dof_idxs = _get_dof_indices(model, PINNED_JOINTS)
     qpos_idxs = []
-    for name in PHANTOM_JOINTS:
+    for name in PINNED_JOINTS:
         jid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name)
         if jid != -1:
             qpos_idxs.append(model.jnt_qposadr[jid])

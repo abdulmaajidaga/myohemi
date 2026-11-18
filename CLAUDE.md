@@ -33,6 +33,17 @@ reproducibility — do not install into it or upgrade it.
   mattered. `TRUNK_DAMPING` must stay non-zero or the normal-equation matrix goes
   singular.
 
+- **Wrist and fingers are unobservable — keep them pinned.** The MHH marker set
+  has nothing on the hand (`H_1–6` are an upper-arm cluster, `RU_1–4` forearm,
+  `WRA`/`WRB` a distal-forearm wrist bar). `WRIST_HAND_JOINTS` in `ik_clean.py`
+  pins the 22 wrist/finger DOFs at 0, and `V_Vector` (data point = `WRB`) sits on
+  the radius, not the hand. Unpinning them lets the solver bend the wrist to its
+  limits to hide marker error, and the fingers take random multistart values.
+
+- **Joint ranges must match MyoSuite 3.1's MyoArm.** `myoarm_body.xml` may differ
+  from `myosuite/envs/myo/assets/arm/assets/myoarm_body.xml` only by added marker
+  sites. Widened ranges were found and reverted on 2026-11-18.
+
 - **`data/phase_indices/*.json` are hand-labelled and irreplaceable.** Pick, Drink,
   Place frame per trial, clicked in the old `phase_selector.py`. They are the one
   tracked thing under `data/`. Only the 77 included trials have labels.
@@ -53,6 +64,8 @@ python -m myohemi.kinematics.ik_clean \
 sha256sum /tmp/check/S5_12_1.mot
 ```
 
-Expect `[CS plate] S5_12_1: range [-0.9, 5.0]°`, `FINAL_MEAN_ERROR: 23.5328`, and
-sha256 `482342e26b7d4807995a16adcac5a5511229995786c3d1d9cda4e099d8cbf325` (in the
-`myohemi` env). Before the shoulder-Z fix it was 26.1790 — do not compare against that.
+Expect `[CS plate] S5_12_1: range [-0.9, 5.0]°`, `FINAL_MEAN_ERROR: 37.7313`, and
+sha256 `9e538e1763c5e870f57b28304eecdad6a14844c855cff578903dc74e9d679602` (in the
+`myohemi` env). History, so you do not compare against a stale value: 26.1790
+(before the shoulder-Z fix), 23.5328 (before the stock joint ranges and the wrist
+pin). The error went *up* honestly — the wrist was absorbing marker mismatch.

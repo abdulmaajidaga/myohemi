@@ -50,8 +50,8 @@ mirroring them could roughly double the stroke cohort. Unconfirmed.
 
 | Component | State |
 |---|---|
-| `src/myohemi/kinematics/` | **Working.** Two-step weighted IK. Shoulder-Z bug in the CSV→TRC step fixed 2026-11-18, so every earlier result is stale. Reference check in `CLAUDE.md`. |
-| `src/myohemi/models/` | **Working.** `myoarm_trunk.xml` — MyoSuite's MyoArm plus a sagittal `trunk_forward_lean` DOF (40 DoF, 63 muscles, vs 38 for stock MyoArm). |
+| `src/myohemi/kinematics/` | **Working, but the fit is poor.** Two-step weighted IK. On 2026-11-18: shoulder-Z bug fixed, stock joint ranges restored, wrist and fingers pinned. Reference-trial error 37.7 mm (6-trial range 38–56 mm), dominated by the elbow marker. Every earlier result is stale. Reference check in `CLAUDE.md`. |
+| `src/myohemi/models/` | **Working.** `myoarm_trunk.xml` — MyoSuite 3.1's MyoArm (identical muscles and joint ranges) plus IK marker sites and two trunk DOFs on an L4/L5 hinge (40 DoF, 63 muscles, vs 38 for stock MyoArm). |
 | `paper/` | Manuscript. **Rejected from Journal of Biomechanics.** Its numbers predate the shoulder-Z fix. |
 | `src/myohemi/impairment/` | **Empty. The core contribution still to build.** |
 | `src/myohemi/envs/` | **Empty.** |
@@ -90,6 +90,17 @@ mirroring them could roughly double the stroke cohort. Unconfirmed.
    step averaged `SA_1, SA_3, SA_3` for shoulder Z, placing it 5–14 mm too high.
    On the reference trial the fix moved IK error from 26.18 to 23.53 mm and the
    shoulder plane-of-elevation / rotation angles by up to ~29°.
+
+7. **Every reported wrist angle is an artefact, and the low IK error was partly
+   bought with them.** The marker set has nothing on the hand, but the model
+   attached the WRB-derived `V_Vector` to a hand bone and had widened the elbow
+   (−11° to 149°) and wrist ranges. The solver bent the wrist to 26–69° flexion /
+   14–34° deviation for the whole trial to absorb marker error; fingers took random
+   multistart values. With stock ranges, the wrist pinned and `V_Vector` on the
+   forearm, the reference error is 37.7 mm instead of 23.5 mm. The remaining error
+   is mostly the elbow marker (26–47 mm across six trials), which points at the
+   single whole-arm scale factor in `trc_data_scaler.py` and unused marker
+   clusters (`H_1–6` upper arm, `RU_1–4` forearm) — both part of a fair baseline.
 
 ---
 
