@@ -10,6 +10,9 @@ Only measured quantities and verified facts are used:
   - the rest period is the frames before the hand-labelled Pick event
     (data/phase_indices; the protocol has 3 s of rest before each task).
 
+Marker names: SA_1/2/3 are assigned by position (preprocess.assign_acromion_by_position;
+changes 5 trials where the released names of SA_2 and SA_3 are swapped).
+
 Landmarks:
   GH   shoulder centre: SCoRE between the humerus cluster (H_1-6) and the
        acromion triad (SA_1-3), pooled over the subject's included trials.
@@ -68,7 +71,7 @@ import pandas as pd
 from scipy.spatial.transform import Rotation
 
 from myohemi.data.audit import list_trials, read_raw, UP
-from myohemi.data.preprocess import kabsch, rebuild_marker
+from myohemi.data.preprocess import kabsch, rebuild_marker, assign_acromion_by_position
 from myohemi.kinematics.functional import CLUSTERS, score
 from myohemi.utils.config import get_path
 
@@ -196,6 +199,7 @@ def run(out_dir):
         for p in paths:
             M = read_raw(p)
             t = os.path.splitext(os.path.basename(p))[0]
+            relabel = assign_acromion_by_position(M)
             try:
                 _, rebuilt, info = rebuild_marker(M)
                 M["ELB_M"] = info["pred"]          # rebuilt in every frame (see EJC above)
@@ -203,6 +207,7 @@ def run(out_dir):
                 rows.append(dict(group=g, subject=subj, trial=t, status=f"skipped: {e}"))
                 continue
             M["_rebuilt"] = rebuilt
+            M["_relabel"] = " ".join(f"{k}<-{v}" for k, v in relabel.items())
             Ms.append(M)
             kept.append(t)
         if not Ms:
@@ -224,6 +229,7 @@ def run(out_dir):
             H = heading_frame(M, rest)
             hand = 0.5 * (M["WRA"] + M["WRB"])[rest].mean(axis=0) - gh[rest].mean(axis=0)
             rows.append(dict(group=g, subject=subj, trial=t, status="ok", rest_frames=int(i0),
+                             acromion_relabel=M["_relabel"],
                              hand_anterior_at_rest_mm=round(float(hand @ H[:, 0]), 1),
                              elb_m_rebuilt_pct=round(100 * M["_rebuilt"].mean(), 1),
                              **{k: round(v, 2) for k, v in ginfo.items()}))

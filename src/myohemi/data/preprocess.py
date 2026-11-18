@@ -77,6 +77,39 @@ def rebuild_marker(M, target="ELB_M", body=HUMERUS_BODY, fit_frames=None):
     }
 
 
+def assign_acromion_by_position(M, rest_frames=100):
+    """
+    Rename SA_1/SA_2/SA_3 by where they sit, not by their released names.
+
+    Rule (protocol Figure 3, confirmed on the data): at rest, in a body frame
+    with up = gravity (lab Z) and anterior from the chest plate's across-chest
+    edge, the most ANTERIOR marker is SA_2 and the most POSTERIOR is SA_1; the
+    remaining one, on top of the shoulder, is SA_3. Front/back is used rather
+    than height because SA_1 and SA_3 are nearly level (height order flips in
+    12 trials and SA_1/SA_2 in 18, with no change in front/back).
+
+    In the released data 111 of 116 trials already satisfy this; the other five
+    (03_12_2, 03_12_4, 04_12_4, 06_12_2, 06_12_4) carry SA_2 and SA_3 swapped.
+    Returns the mapping applied, {new_name: old_name}, empty if none.
+    """
+    m = lambda k: np.nanmedian(M[k][:rest_frames], axis=0)
+    across = (m("CS_4") - m("CS_1")) + (m("CS_3") - m("CS_2"))   # subject right -> left
+    right = -across
+    right[2] = 0.0
+    right /= np.linalg.norm(right)
+    anterior = np.cross(np.array([0.0, 0.0, 1.0]), right)
+    names = ["SA_1", "SA_2", "SA_3"]
+    a = {k: m(k) @ anterior for k in names}
+    front, back = max(a, key=a.get), min(a, key=a.get)
+    top = next(k for k in names if k not in (front, back))
+    mapping = {"SA_2": front, "SA_1": back, "SA_3": top}
+    if all(new == old for new, old in mapping.items()):
+        return {}
+    moved = {new: M[old].copy() for new, old in mapping.items()}
+    M.update(moved)
+    return {new: old for new, old in mapping.items() if new != old}
+
+
 def load_trial(path):
     """Raw markers with ELB_M rebuilt. Returns (markers dict, rebuilt mask, info)."""
     M = read_raw(path)

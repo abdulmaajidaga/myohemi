@@ -221,3 +221,13 @@ class TestLandmarkAngles(unittest.TestCase):
         at = lambda c, i: self.A[c].iloc[max(i - 20, 0):i + 20].mean()
         self.assertGreater(at("elbow_flexion", self.i1) - self.A.elbow_flexion[self.rest].mean(), 30)
         self.assertGreater(at("humerus_elevation", self.i1) - self.A.humerus_elevation[self.rest].mean(), 5)
+
+
+@unittest.skipUnless(os.path.exists(REF_CSV), "needs data/kinematic/ (gitignored mocap)")
+class TestAcromionLabels(unittest.TestCase):
+    def test_position_rule_changes_exactly_the_five_swapped_trials(self):
+        from myohemi.data.audit import list_trials, read_raw
+        from myohemi.data.preprocess import assign_acromion_by_position
+        changed = sorted(os.path.basename(p)[:-4] for _, _, p in list_trials()
+                         if assign_acromion_by_position(read_raw(p)))
+        self.assertEqual(changed, ["03_12_2", "03_12_4", "04_12_4", "06_12_2", "06_12_4"])
