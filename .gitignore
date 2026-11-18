@@ -14,7 +14,10 @@ dist/
 
 # --- Source motion-capture data: large, local only, NEVER committed ---
 # NOTE: this is the irreplaceable asset. It needs a real backup outside git.
-/data/
+/data/*
+# Hand-labelled Pick/Drink/Place frames (phase_selector.py clicks). Tiny and not
+# regenerable, so they ARE versioned, unlike the mocap itself.
+!/data/phase_indices/
 
 # --- Generated pipeline output ---
 # Bulk artefacts (MOT/TRC/video/figures) are excluded, but the small result
@@ -27,8 +30,6 @@ dist/
 !output/**/*.txt
 !output/**/*.md
 !output/**/*.json
-/experiments/*/output/
-/experiments/**/runs/
 *.mot
 *.trc
 *.mp4
@@ -46,13 +47,11 @@ MUJOCO_LOG.TXT
 *.synctex.gz
 *.spl
 
-# --- Figures are generated, EXCEPT the ones the manuscript needs ---
+# --- Figures are generated, EXCEPT the ones the manuscript and model need ---
 *.png
 *.svg
-!paper/figures_and_tables/*.png
-!paper/latex_submission/*.png
+!paper/*.png
 !src/myohemi/models/**/*.png
-!notes/**/*.png
 
 # --- Editor / OS ---
 .vscode/
@@ -60,8 +59,3 @@ MUJOCO_LOG.TXT
 .DS_Store
 *.swp
 *~
-
-# The part-1 dissertation includes these PNGs (signatures, logo, figures).
-# It was never fully committed in the old fork; keep every input tracked so it
-# can still be compiled.
-!paper/part1_dissertation/*.png

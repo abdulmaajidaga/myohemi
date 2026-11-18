@@ -32,11 +32,6 @@ def get_project_root():
     return _project_root
 
 
-def model_dir():
-    """Absolute path to the bundled MuJoCo models, independent of settings.yaml."""
-    return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models")
-
-
 def load_config():
     """Load and return the full config dictionary from settings.yaml."""
     global _config
@@ -64,7 +59,6 @@ def get(section, key=None, default=None):
     Get a config value from any section.
 
     Usage:
-        data_rate = get("pipeline", "data_rate")
         val = get("ik_solver", "max_iterations", default=100)
     """
     cfg = load_config()

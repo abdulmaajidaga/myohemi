@@ -8,8 +8,16 @@ frame used for arm markers maps it to the wrong position and breaks convergence.
 
 Weighted Jacobian IK: per-DOF diagonal damping encodes CNS distal-to-proximal
 cost hierarchy (Cirstea & Levin 2000).  Arm DOFs are cheap (0.05), SC girdle
-is penalised 4x (0.20).  Trunk is prescribed from CS plate normal before each
-solve — TR_DAMPING is unused and kept only as a CLI placeholder.
+is penalised 4x (0.20).  Trunk forward lean is prescribed from the CS plate
+normal before each solve and pinned during it; lateral lean is pinned at 0.
+
+Usage:
+    python -m myohemi.kinematics.ik_clean MODEL.xml <group>/trc/TRIAL.trc OUT.mot \
+        [max_iters] [ignored] [sc_damping] [nosvd]
+
+argv[5] used to set the trunk damping weight. The trunk column is masked out of
+the Jacobian, so that weight never affected the result; the slot is kept only so
+the positions of the later arguments do not shift.
 """
 import os
 import sys
@@ -19,18 +27,16 @@ import mujoco
 from scipy.spatial.transform import Rotation
 
 from myohemi.utils.trc_parser import TRCParser
-from myohemi.utils.config import get_path, get, get_project_root
+from myohemi.utils.config import get, get_project_root
 from myohemi.kinematics import trc_data_scaler
 
-MODEL_PATH = get_path("mujoco_arm_model").replace("myoarm.xml", "myoarm_trunk.xml")
-TRC_PATH = os.path.join(get_path("output_originals_trc"), "S5_12_1.trc")
-OUTPUT_PATH = os.path.join(get_path("output_originals_mot"), "S5_12_1.mot")
+if __name__ == '__main__' and len(sys.argv) < 4:
+    sys.exit(__doc__)
+MODEL_PATH  = sys.argv[1] if len(sys.argv) > 1 else None
+TRC_PATH    = sys.argv[2] if len(sys.argv) > 2 else None
+OUTPUT_PATH = sys.argv[3] if len(sys.argv) > 3 else None
 
 MAX_ITERS_OVERRIDE = None
-if len(sys.argv) > 3:
-    MODEL_PATH = sys.argv[1]
-    TRC_PATH = sys.argv[2]
-    OUTPUT_PATH = sys.argv[3]
 if len(sys.argv) > 4 and sys.argv[4] != "0":
     MAX_ITERS_OVERRIDE = int(sys.argv[4])
 
@@ -38,9 +44,10 @@ IKResult = collections.namedtuple('IKResult', ['qpos', 'err_norm', 'steps', 'suc
 
 DAMPING    = 0.05   # base — arm DOFs (Tier 1)
 SC_DAMPING  = float(sys.argv[6]) if len(sys.argv) > 6 else 0.20   # shoulder girdle (Tier 2)
-TR_DAMPING  = float(sys.argv[5]) if len(sys.argv) > 5 else 1.0    # trunk fwd — prescribed; unused in arm solve
+# Trunk DOFs are masked out of the Jacobian, so their damping entry only has to be
+# non-zero to keep the normal-equation matrix non-singular. Its value is irrelevant.
+TRUNK_DAMPING = 1.0
 NO_SVD_TRUNK = len(sys.argv) > 7 and sys.argv[7] == "nosvd"       # skip CS prescription; trunk stays 0
-LAT_DAMPING = 20.0  # lateral lean — free but very expensive; only moves for large CS residuals
 
 N_STARTS = 20
 IK_SKIP_MARKERS = {'V_Sternum'}
@@ -50,7 +57,7 @@ CS_GLOBAL_MARKERS = {'CS_1', 'CS_2', 'CS_3', 'CS_4'}
 
 # Grouped joint lists used to build per-DOF damping inside solve_ik.
 TRUNK_JOINTS   = ['trunk_forward_lean']     # prescribed from CS plate + pinned in arm solve
-LATERAL_JOINTS = ['trunk_lateral_lean']     # free in arm solve; heavy damping; zeroed in output
+LATERAL_JOINTS = ['trunk_lateral_lean']     # pinned at 0 (no signal drives it)
 SC_JOINTS      = ['sternoclavicular_r2', 'sternoclavicular_r3']
 
 # Mathematical correction joints — pinned at 0, excluded from Jacobian.
@@ -63,12 +70,7 @@ PHANTOM_JOINTS = [
 
 
 class _Sim:
-    """Minimal stand-in for MyoSuite's SimScene handle.
-
-    myosuite.physics.sim_scene was removed in myosuite 3.x. Only .model and
-    .data were ever used from it, and both ik_clean and trc_data_scaler already
-    accept raw MuJoCo objects, so a plain holder is sufficient.
-    """
+    """Holds a MuJoCo model and data (replaces MyoSuite 2.x's removed SimScene)."""
 
     def __init__(self, xml_path):
         self.model = mujoco.MjModel.from_xml_path(xml_path)
@@ -77,12 +79,6 @@ class _Sim:
         # data.site_xpos is all zeros and marker scaling silently collapses
         # to a zero scale factor.
         mujoco.mj_forward(self.model, self.data)
-
-
-def _unwrap(sim):
-    model = sim.model.ptr if hasattr(sim.model, 'ptr') else sim.model
-    data  = sim.data.ptr  if hasattr(sim.data,  'ptr') else sim.data
-    return model, data
 
 
 def _get_dof_indices(model, joint_names):
@@ -133,35 +129,19 @@ def _build_ik_cache(model, marker_names, dof_idxs):
 
 def solve_ik(model, data, target_vec, site_ids, dof_mask, phantom_qpos_idxs,
              limit_qidxs, limit_lo, limit_hi, sc_dofs, trunk_dofs,
-             max_steps=100, convergence_threshold=0.001, max_step_size=0.5,
-             pinned_dofs=None, n_cs_sites=0, lat_dofs=None):
-    """
-    n_cs_sites: CS markers at the END of site_ids.
-    Only their Jacobian rows drive trunk DOFs — arm-marker rows have trunk
-    columns zeroed to prevent arm residuals from competing with CS signal.
-    """
+             max_steps=100, convergence_threshold=0.001, max_step_size=0.5):
+    """Damped least squares on the DOFs left free by dof_mask (1 = free, 0 = pinned)."""
     nv = model.nv
     n_sites = len(site_ids)
-    n_arm   = n_sites - n_cs_sites
-
-    if pinned_dofs is not None and len(pinned_dofs):
-        working_mask = dof_mask.copy()
-        working_mask[pinned_dofs] = 0.0
-    else:
-        working_mask = dof_mask
 
     damping_diag = np.ones(nv) * DAMPING
     if sc_dofs.size:
         damping_diag[sc_dofs]    = SC_DAMPING
     if trunk_dofs.size:
-        damping_diag[trunk_dofs] = TR_DAMPING
-    if lat_dofs is not None and len(lat_dofs):
-        damping_diag[lat_dofs]   = LAT_DAMPING
+        damping_diag[trunk_dofs] = TRUNK_DAMPING
     damping_matrix = np.diag(damping_diag)
 
     for step in range(max_steps):
-        if pinned_dofs is not None and len(pinned_dofs):
-            data.qpos[pinned_dofs] = 0.0
         data.qpos[phantom_qpos_idxs] = 0.0
         mujoco.mj_forward(model, data)
 
@@ -174,14 +154,10 @@ def solve_ik(model, data, target_vec, site_ids, dof_mask, phantom_qpos_idxs,
         jac = np.zeros((3 * n_sites, nv))
         for i, sid in enumerate(site_ids):
             mujoco.mj_jacSite(model, data, jac[3*i:3*i+3], None, sid)
-        jac *= working_mask[np.newaxis, :]
-
-        if n_cs_sites > 0 and trunk_dofs.size:
-            for d in trunk_dofs:
-                jac[:3 * n_arm, d] = 0.0
+        jac *= dof_mask[np.newaxis, :]
 
         dq = np.linalg.solve(jac.T @ jac + damping_matrix, jac.T @ err)
-        dq *= working_mask
+        dq *= dof_mask
         mujoco.mj_integratePos(model, data.qpos, np.clip(dq, -max_step_size, max_step_size), 1.0)
         data.qpos[limit_qidxs] = np.clip(data.qpos[limit_qidxs], limit_lo, limit_hi)
         mujoco.mj_forward(model, data)
@@ -211,7 +187,7 @@ def _load_cs_tilt(trc_path, n_frames):
         return None
     try:
         import pandas as pd
-        from scripts.inject_cs_trunk import load_csv, wrist_fwd_axis, cs_lean_rad
+        from myohemi.kinematics.cs_plate import load_csv, wrist_fwd_axis, cs_lean_rad
         df      = load_csv(csv_path)
         fwd     = wrist_fwd_axis(df)
         tilt    = cs_lean_rad(df, fwd)
@@ -250,7 +226,7 @@ def main():
     max_step_size   = get("ik_solver", "max_step_size",         default=0.5)
     convergence_threshold = get("ik_solver", "convergence_threshold", default=0.001)
 
-    model_ptr, data_ptr = _unwrap(sim)
+    model_ptr, data_ptr = sim.model, sim.data
 
     # Alignment: rotate mocap frame so shoulder->elbow vector matches model
     markers   = trc.get_marker_names()
@@ -271,7 +247,7 @@ def main():
     phantom_dofs, phantom_qpos_idxs = _build_phantom_arrays(model_ptr)
     sc_dofs      = _get_dof_indices(model_ptr, SC_JOINTS)
     trunk_dofs   = _get_dof_indices(model_ptr, TRUNK_JOINTS)    # forward lean: prescribed+pinned
-    lateral_dofs = _get_dof_indices(model_ptr, LATERAL_JOINTS)  # lateral lean: free but TR_DAMPING
+    lateral_dofs = _get_dof_indices(model_ptr, LATERAL_JOINTS)  # lateral lean: pinned at 0
     limit_qidxs, limit_lo, limit_hi = _build_limit_arrays(model_ptr)
     site_ids, ordered_names, dof_mask = _build_ik_cache(model_ptr, active_markers, phantom_dofs)
 
@@ -369,8 +345,7 @@ def main():
                         arm_only_mask, phantom_qpos_idxs,
                         limit_qidxs, limit_lo, limit_hi, sc_dofs, trunk_dofs,
                         max_steps=max_s, convergence_threshold=convergence_threshold,
-                        max_step_size=max_step_size, n_cs_sites=0,
-                        lat_dofs=None)
+                        max_step_size=max_step_size)
 
     def _solve_twopass(arm_tv, frame_i, max_s):
         trunk_val = _set_trunk(frame_i)         # sets fwd lean, resets lateral to 0
@@ -416,8 +391,7 @@ def main():
 
     names = [mujoco.mj_id2name(model_ptr, mujoco.mjtObj.mjOBJ_JOINT, i)
              for i in range(model_ptr.njnt)]
-    # Zero lateral lean in output — free during IK to reduce CS residuals
-    # but suppressed in animation (not a documented stroke compensatory strategy).
+    # Lateral lean is pinned at 0 throughout; zeroing it here is belt-and-braces.
     time_arr = np.arange(len(qs)) / trc.get_data_rate()
     with open(OUTPUT_PATH, 'w') as f:
         f.write("dataset\nversion=1\nnRows={}\nnColumns={}\ninDegrees=no\nendheader\n".format(
@@ -425,7 +399,7 @@ def main():
         f.write("time\t" + "\t".join(names) + "\n")
         for i, q in enumerate(qs):
             q_out = q.copy()
-            q_out[lateral_dofs] = 0.0   # suppress lateral lean in animation
+            q_out[lateral_dofs] = 0.0
             f.write(f"{time_arr[i]:.6f}\t" + "\t".join(f"{x:.6f}" for x in q_out) + "\n")
 
 

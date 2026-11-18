@@ -1,26 +1,19 @@
+"""
+Raw MHH mocap CSV -> TRC with virtual joint centres.
+
+Usage:
+    python src/myohemi/data/convert_csv2trc.py INPUT.csv <group>/trc/TRIAL.trc
+
+Low-pass filters every marker (4th-order Butterworth, 2 Hz, after linear gap
+filling), then writes V_Shoulder / V_Elbow / V_Wrist / V_Vector / V_Sternum plus
+the raw CS_1-CS_4 chest-plate markers.
+"""
 import pandas as pd
 from scipy.signal import butter, filtfilt
-import matplotlib.pyplot as plt
-import numpy as np
 import os
 import sys
 
-from myohemi.utils.config import get_path
-
-# ========================================
-# CONFIGURATION - Edit these paths
-# ========================================
-INPUT_CSV = os.path.join(get_path("data_healthy"), "01_12_1.csv")
-OUTPUT_TRC = os.path.join(get_path("output_dir"), "01_12_1.trc")
 DATA_RATE = 200.0
-VISUALIZE = False
-SAVE_PLOT = None
-
-# <--- ADDED: Override defaults if running from batch script
-if len(sys.argv) > 1:
-    INPUT_CSV = sys.argv[1]
-    OUTPUT_TRC = sys.argv[2]
-# ========================================
 
 def process_kinematic_data(filepath):
     """
@@ -58,70 +51,6 @@ def filter_data(df, cutoff=2, fs=200, order=4):
         
     return filtered_df
 
-def visualize_filtering(raw_df, filtered_df, output_path=None):
-    """
-    Visualizes the effect of Butterworth filtering by comparing raw vs filtered data.
-    Shows X, Y, Z trajectories for the three main anatomical markers used for virtual joints.
-    """
-    fig, axes = plt.subplots(3, 3, figsize=(15, 10))
-    fig.suptitle('Butterworth Filter Effect: Raw vs Filtered Data', fontsize=16, fontweight='bold')
-    
-    # Markers to visualize (the ones used to create virtual joints)
-    markers_to_plot = [
-        ('WRA', 'Wrist (WRA)'),
-        ('ELB_L', 'Elbow Lateral (ELB_L)'),
-        ('SA_1', 'Shoulder (SA_1)')
-    ]
-    
-    colors_raw = ['#FF6B6B', '#4ECDC4', '#45B7D1']  # Red, teal, blue
-    colors_filtered = ['#C92A2A', '#087F5B', '#1864AB']  # Darker versions
-    
-    for row, (marker, label) in enumerate(markers_to_plot):
-        for col, axis in enumerate(['X', 'Y', 'Z']):
-                ax = axes[row, col]
-
-                # Time vector (assuming 200Hz sampling)
-                time = np.arange(len(raw_df)) / 200.0
-
-                # Plot raw data (thin dashed with faint markers so it remains visible)
-                ax.plot(time, raw_df[(marker, axis)], 
-                        color=colors_raw[row], alpha=0.7, linewidth=0.9,
-                        label='Raw', linestyle='--', marker='.', markersize=2)
-
-                # Plot filtered data (thicker solid line)
-                ax.plot(time, filtered_df[(marker, axis)], 
-                        color=colors_filtered[row], linewidth=1.8,
-                        label='Filtered', linestyle='-')
-
-                # Formatting
-                ax.set_xlabel('Time (s)', fontsize=9)
-                ax.set_ylabel(f'{axis} (mm)', fontsize=9)
-                ax.set_title(f'{label} - {axis} axis', fontsize=10)
-                ax.grid(alpha=0.3, linestyle='--')
-                ax.legend(loc='upper right', fontsize=8)
-
-                # Add stats text box
-                raw_std = raw_df[(marker, axis)].std()
-                filtered_std = filtered_df[(marker, axis)].std()
-                if raw_std == 0 or np.isnan(raw_std):
-                    stats_text = 'Noise ↓: N/A'
-                else:
-                    noise_reduction = ((raw_std - filtered_std) / raw_std) * 100
-                    stats_text = f'Noise ↓: {noise_reduction:.1f}%'
-                ax.text(0.02, 0.98, stats_text, transform=ax.transAxes,
-                        fontsize=8, verticalalignment='top',
-                        bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.5))
-    
-    plt.tight_layout()
-    
-    if output_path:
-        plt.savefig(output_path, dpi=150, bbox_inches='tight')
-        print(f"✓ Filter comparison plot saved to: {output_path}")
-    else:
-        plt.show()
-    
-    plt.close()
-
 def calculate_virtual_joints(df):
     """
     Calculates the virtual joint centers (Shoulder, Elbow, Wrist) and a
@@ -142,7 +71,7 @@ def calculate_virtual_joints(df):
     # Virtual Shoulder Center: Centroid of the three acromial markers
     processed_df[('V_Shoulder', 'X')] = (processed_df['SA_1']['X'] + processed_df['SA_2']['X'] + processed_df['SA_3']['X']) / 3
     processed_df[('V_Shoulder', 'Y')] = (processed_df['SA_1']['Y'] + processed_df['SA_2']['Y'] + processed_df['SA_3']['Y']) / 3
-    processed_df[('V_Shoulder', 'Z')] = (processed_df['SA_1']['Z'] + processed_df['SA_3']['Z'] + processed_df['SA_3']['Z']) / 3
+    processed_df[('V_Shoulder', 'Z')] = (processed_df['SA_1']['Z'] + processed_df['SA_2']['Z'] + processed_df['SA_3']['Z']) / 3
 
     # V_Vector: Wrist center + 0.5 * (WRB - WRA), gives wrist rotation reference
     processed_df[('V_Vector', 'X')] = processed_df[('V_Wrist', 'X')] + 0.5 * (processed_df['WRB']['X'] - processed_df['WRA']['X'])
@@ -193,7 +122,9 @@ def save_to_trc(df, trc_filepath, data_rate=200):
 
 # --- Main Execution Block ---
 if __name__ == "__main__":
-    # Create output directory if it doesn't exist
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    INPUT_CSV, OUTPUT_TRC = sys.argv[1], sys.argv[2]
     os.makedirs(os.path.dirname(OUTPUT_TRC) if os.path.dirname(OUTPUT_TRC) else '.', exist_ok=True)
 
     # Load and process the raw data
@@ -205,12 +136,6 @@ if __name__ == "__main__":
         # Filter the data to remove noise
         filtered_df = filter_data(raw_kinematic_df)
         print("2. Applied Butterworth filter to smooth the data.")
-        
-        # Visualize filtering effect if requested
-        if VISUALIZE or SAVE_PLOT:
-            print("Generating filtering comparison visualization...")
-            visualize_filtering(raw_kinematic_df, filtered_df, 
-                              output_path=SAVE_PLOT if SAVE_PLOT else None)
         
         # Calculate virtual joint centers for accuracy
         refined_df = calculate_virtual_joints(filtered_df)

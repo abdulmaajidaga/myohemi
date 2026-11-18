@@ -37,16 +37,22 @@ capture, sparse 5-site marker set.
 
 **Read that table carefully** — see *Known problems* below.
 
+Those counts are only the top-level CSVs the pipeline reads. `data/kinematic/stroke/`
+also holds 33 set-aside trials (`outlier/`, `corrupted (dl=right , tl=right)/`,
+`don't focus rn/<dl/tl>/`) covering **10 further stroke patients** (S2, S6–S9,
+S17–S21), and `healthy/tl = left/` holds 6 more trials. `dl`/`tl` appear to mean
+dominant / tested limb; if most were set aside because the model is a right arm,
+mirroring them could roughly double the stroke cohort. Unconfirmed.
+
 ---
 
 ## Current state
 
 | Component | State |
 |---|---|
-| `src/myohemi/kinematics/` | **Working.** Two-step weighted IK. Verified bit-identical across the MyoSuite 2.11.6 → 3.1.0 migration. |
+| `src/myohemi/kinematics/` | **Working.** Two-step weighted IK. Shoulder-Z bug in the CSV→TRC step fixed 2026-11-18, so every earlier result is stale. Reference check in `CLAUDE.md`. |
 | `src/myohemi/models/` | **Working.** `myoarm_trunk.xml` — MyoSuite's MyoArm plus a sagittal `trunk_forward_lean` DOF (40 DoF, 63 muscles, vs 38 for stock MyoArm). |
-| `scripts/` | Experiment drivers, figure generation, validation. Inherited; uneven quality. |
-| `paper/latex_submission/` | Manuscript. **Rejected from Journal of Biomechanics.** |
+| `paper/` | Manuscript. **Rejected from Journal of Biomechanics.** Its numbers predate the shoulder-Z fix. |
 | `src/myohemi/impairment/` | **Empty. The core contribution still to build.** |
 | `src/myohemi/envs/` | **Empty.** |
 
@@ -57,8 +63,7 @@ capture, sparse 5-site marker set.
    controls". The data contains **9 unique stroke patients** and 18 healthy
    subjects. Every group statistic treats repeated trials from one patient as
    independent observations — that is pseudoreplication, and it is the most
-   likely reason the paper was rejected. `notes/limitations.md` has the correct
-   figure.
+   likely reason the paper was rejected.
 
 2. **The headline baseline is a straw man.** "Standard IK" is configured with no
    damping and a free trunk, yielding >300 mm error. Nobody runs IK that way;
@@ -66,19 +71,25 @@ capture, sparse 5-site marker set.
    reported *final* error of 44.97 mm is itself above what the field accepts.
 
 3. **Step 1 is not inverse kinematics.** The trunk angle is *prescribed* from the
-   SVD plate normal, not inferred. `paper/trunk_ik_development_log.md` states
-   this correctly across 11 phases; the manuscript's title does not.
+   SVD plate normal, not inferred. The development log (removed from the tree;
+   `git show 0c1da27:paper/trunk_ik_development_log.md`) states this correctly
+   across 11 phases; the manuscript's title does not.
 
 4. **One validation is circular.** §Pipeline Verification correlates the
    SVD-derived orientation against the raw chest-marker coordinates (r = 0.977) —
    that is the plate validated against itself. The dev log caught this exact
    tautology once and rejected it.
 
-5. **Numbers disagree between files.** `paper/FULL_CONTEXT.md` describes 3-tier
+5. **Numbers disagree between files.** `FULL_CONTEXT.md` (in git history) describes 3-tier
    damping and a 11.45° vs 6.32° trunk gap; the manuscript describes 2-tier
    damping and 4.25° vs 3.13°. The dev log concludes trunk damping is dead code
    (the trunk is pinned before the arm solve). Re-derive every number from one
    pinned commit before writing anything.
+
+6. **Every pre-2026-11-18 number carries a shoulder-position bug.** The CSV→TRC
+   step averaged `SA_1, SA_3, SA_3` for shoulder Z, placing it 5–14 mm too high.
+   On the reference trial the fix moved IK error from 26.18 to 23.53 mm and the
+   shoulder plane-of-elevation / rotation angles by up to ~29°.
 
 ---
 
@@ -137,8 +148,8 @@ section, where it is honest and sufficient. Requires Phases 1–3 above.
 Rehabilitation*, or *IEEE TNSRE*. Not *Journal of Biomechanics*.
 
 ### Path B — The negative result (optional, short)
-The most intellectually honest artefact here is
-`paper/trunk_ik_development_log.md`: *you cannot recover trunk angle from sparse
+The most intellectually honest artefact here is the trunk-IK development log
+(`git show 0c1da27:paper/trunk_ik_development_log.md`): *you cannot recover trunk angle from sparse
 arm markers; here is the Jacobian reason; here is why three plausible fixes fail.*
 That is a genuine, useful technical note. It needs a fair baseline, correct n, and
 no overclaiming in the title.
@@ -158,8 +169,9 @@ no overclaiming in the title.
 - [ ] Remove the circular pipeline-verification claim, or replace it with a
       genuinely independent reference (e.g. a second measurement modality).
 - [ ] Retitle so it does not claim IK for a prescribed coordinate.
-- [ ] Address the FMA 21–65 extrapolation gap stated in `notes/limitations.md`
-      prominently, not buried in a limitations list.
+- [ ] Address the FMA 21–65 extrapolation gap (no participants between the
+      stroke 16–20 and healthy 66 scores) prominently, not buried in a
+      limitations list.
 - [ ] Upload the processed dataset to **Zenodo** for a DOI. The current Data
       Availability statement ("available from the corresponding author upon
       reasonable request") reads as a soft negative to reviewers.
@@ -170,10 +182,12 @@ no overclaiming in the title.
 
 ```bash
 conda create -n myohemi python=3.11 && conda activate myohemi
-pip install -e ".[analysis]"
+pip install -e .
 ```
 
-MyoSuite is a **dependency** (>= 3.1), not a fork. Nothing here vendors its source.
+MyoSuite is a **dependency** (>= 3.1), not a fork. Nothing here vendors its source;
+`src/myohemi/models/` vendors only the MyoArm model files, plus marker sites and
+the trunk DOFs.
 
 > The old `MyoSuite` conda env (Python 3.9 / myosuite 2.11.6) is kept frozen so
 > the submitted manuscript's numbers stay reproducible. New work uses `myohemi`.
@@ -181,40 +195,46 @@ MyoSuite is a **dependency** (>= 3.1), not a fork. Nothing here vendors its sour
 ## Run the IK on one trial
 
 ```bash
+mkdir -p /tmp/run/stroke/trc
+python src/myohemi/data/convert_csv2trc.py \
+    data/kinematic/stroke/S5_12_1.csv /tmp/run/stroke/trc/S5_12_1.trc
 python -m myohemi.kinematics.ik_clean \
     src/myohemi/models/myo_sim/arm/myoarm_trunk.xml \
-    output/originals/stroke/trc/S5_12_1.trc \
-    /tmp/S5_12_1.mot
+    /tmp/run/stroke/trc/S5_12_1.trc \
+    /tmp/run/S5_12_1.mot
 ```
 
-Positional args 4–7: `max_iters`, `TR_DAMPING` (inert — the trunk is prescribed,
-not solved), `SC_DAMPING` (default 0.20), and `nosvd` to disable trunk
-prescription. `S5_12_1` is the reference trial and must be processed first in
-batch mode, as it seeds the initial pose.
+Keep the `<group>/trc/<trial>.trc` layout: the trunk prescription uses it to find
+`data/kinematic/<group>/<trial>.csv`, and without it the trunk silently stays at zero.
+
+Optional positional args 4–7: `max_iters` (`0` = config default), an ignored
+slot (formerly the trunk damping weight, which never affected the result),
+`sc_damping` (default 0.20), and `nosvd` to disable trunk prescription. Each
+trial is solved independently; no trial seeds another.
 
 ## Layout
 
 ```
 src/myohemi/        installable package
-  models/           myoarm_trunk.xml + the 41 assets it actually references
-  kinematics/       ik_clean.py — the two-step weighted IK
-  data/             CSV -> TRC conversion, batch processing
-  utils/            config, TRC parsing, markers, transforms
+  models/           myoarm_trunk.xml (the model) + myoarm.xml (stock, for comparison)
+  kinematics/       ik_clean.py (two-step IK), cs_plate.py (trunk angle), trc_data_scaler.py
+  data/             convert_csv2trc.py — raw CSV -> TRC
+  utils/            config loader, TRC parser
   impairment/       EMPTY — muscle-level deficit parameterisation
   envs/             EMPTY — the Gymnasium benchmark env
   analysis/         EMPTY — clinical metrics
-scripts/            experiment drivers, figures, validation
 config/             settings.yaml, paths relative to repo root
-paper/              trunk-IK manuscript, figures, dev log, part-1 dissertation
-notes/              Obsidian research vault
-data/               source mocap, 82 MB, gitignored
-output/             IK/ID results, 599 MB, gitignored
+paper/              rejected trunk-IK manuscript (LaTeX + figures)
+data/               source mocap (gitignored) + phase_indices/ (tracked)
+output/             generated results, gitignored (empty until you run the IK)
 ```
 
 ## A note on the data
 
 `data/kinematic/{healthy,stroke}` is 82 MB of source motion capture and is the
-only irreplaceable asset here. It is gitignored. The same files are also tracked
+only irreplaceable asset here, together with `data/phase_indices/` — the
+hand-clicked Pick / Drink / Place frames for each of the 77 trials, which no code
+can regenerate (they are tracked in git; the mocap is not). It is gitignored. The same files are also tracked
 in the archived fork repo, so a copy exists remotely — but **keep an independent
 backup**, because that is the single point of failure in this project.
 

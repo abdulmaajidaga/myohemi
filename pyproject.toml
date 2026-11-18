@@ -17,11 +17,8 @@ dependencies = [
     "matplotlib",
 ]
 
-[project.optional-dependencies]
-analysis = ["scikit-learn", "umap-learn", "tqdm"]
-
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-myohemi = ["models/**/*.xml", "models/**/*.stl", "models/**/*.png"]
+myohemi = ["models/**/*.xml", "models/**/*.stl", "models/**/*.png", "models/**/*.msh"]

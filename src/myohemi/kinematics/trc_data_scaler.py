@@ -1,6 +1,4 @@
-"""
-FILE: trc_data_scaler.py
-"""
+"""Scale subject marker trajectories to the model's segment lengths."""
 import numpy as np
 import mujoco
 
@@ -22,8 +20,7 @@ def apply_retargeting(sim, trc_data):
     """
     print("\n[trc_data_scaler] 📐 Scaling Motion Data...")
 
-    raw_model = sim.model.ptr if hasattr(sim.model, 'ptr') else sim.model
-    raw_data  = sim.data.ptr  if hasattr(sim.data,  'ptr') else sim.data
+    raw_model, raw_data = sim.model, sim.data
 
     # ── 1. Robot arm length ───────────────────────────────────────────────────
     sid_s = mujoco.mj_name2id(raw_model, mujoco.mjtObj.mjOBJ_SITE, 'V_Shoulder')
@@ -91,12 +88,7 @@ def apply_retargeting(sim, trc_data):
                   f"→ CS scale: {cs_scale:.4f}")
 
     # ── 4. Apply per-marker scale ─────────────────────────────────────────────
-    data_store = (getattr(trc_data, 'marker_data', None)
-                  or getattr(trc_data, 'markers', None)
-                  or getattr(trc_data, 'data', None))
-    if data_store is None or not isinstance(data_store, dict):
-        print("  [!] CRITICAL: Could not find marker dictionary.")
-        return trc_data
+    data_store = trc_data.marker_data
 
     ref_traj = data_store['V_Shoulder']
     for name in trc_data.get_marker_names():
