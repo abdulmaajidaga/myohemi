@@ -1,0 +1,53 @@
+# --- Byte-compiled ---
+__pycache__/
+*.py[cod]
+*.so
+.Python
+
+# --- Environments / packaging ---
+.venv/
+venv/
+env/
+*.egg-info/
+build/
+dist/
+
+# --- Source motion-capture data: large, local only, NEVER committed ---
+# NOTE: this is the irreplaceable asset. It needs a real backup outside git.
+/data/
+
+# --- Generated pipeline output ---
+/output/
+/experiments/*/output/
+/experiments/**/runs/
+*.mot
+*.trc
+*.mp4
+*.avi
+MUJOCO_LOG.TXT
+
+# --- LaTeX build artefacts ---
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.out
+*.toc
+*.synctex.gz
+*.spl
+
+# --- Figures are generated, EXCEPT the ones the manuscript needs ---
+*.png
+*.svg
+!paper/figures_and_tables/*.png
+!paper/latex_submission/*.png
+!src/myohemi/models/**/*.png
+!notes/**/*.png
+
+# --- Editor / OS ---
+.vscode/
+.claude/
+.DS_Store
+*.swp
+*~
