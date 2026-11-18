@@ -102,6 +102,11 @@ mirroring them could roughly double the stroke cohort. Unconfirmed.
    single whole-arm scale factor in `trc_data_scaler.py` and unused marker
    clusters (`H_1–6` upper arm, `RU_1–4` forearm) — both part of a fair baseline.
 
+8. **Seven trials get no trunk angle at all.** For healthy subjects 06 and 14 and
+   stroke S1_12_2, S1_12_3 and S4_12_2, the chest-plate normal swings ~170–179°
+   within the trial, so `cs_plate` rejects it and the trunk stays at 0. For the
+   stroke trials that erases exactly the compensation the method exists to measure.
+
 ---
 
 ## Roadmap: the platform
@@ -203,7 +208,22 @@ the trunk DOFs.
 > The old `MyoSuite` conda env (Python 3.9 / myosuite 2.11.6) is kept frozen so
 > the submitted manuscript's numbers stay reproducible. New work uses `myohemi`.
 
-## Run the IK on one trial
+## Run the IK
+
+All included trials (about 7 minutes on 16 cores):
+
+```bash
+python -m myohemi.kinematics.batch              # -> output/ik/
+python -m myohemi.kinematics.batch --trials S5_12_1 03_12_2 --out output/ik_try
+```
+
+This writes `<group>/trc/`, `<group>/mot/`, one solver log per trial under `logs/`,
+and `ik_report.csv` (overall and per-marker residuals). The printed summary averages
+per **subject** first, so subjects with more trials do not dominate. `15_12_1` is
+skipped: its medial-epicondyle marker has no data.
+
+One trial from Python: `run_ik(model_xml, trc, mot, csv_path=raw_csv)` in
+`myohemi.kinematics.ik_clean`. From the shell:
 
 ```bash
 mkdir -p /tmp/run/stroke/trc
@@ -211,30 +231,37 @@ python src/myohemi/data/convert_csv2trc.py \
     data/kinematic/stroke/S5_12_1.csv /tmp/run/stroke/trc/S5_12_1.trc
 python -m myohemi.kinematics.ik_clean \
     src/myohemi/models/myo_sim/arm/myoarm_trunk.xml \
-    /tmp/run/stroke/trc/S5_12_1.trc \
-    /tmp/run/S5_12_1.mot
+    /tmp/run/stroke/trc/S5_12_1.trc /tmp/run/S5_12_1.mot
 ```
 
-Keep the `<group>/trc/<trial>.trc` layout: the trunk prescription uses it to find
-`data/kinematic/<group>/<trial>.csv`, and without it the trunk silently stays at zero.
+On the shell path, keep the `<group>/trc/<trial>.trc` layout: the trunk
+prescription uses it to find the raw CSV, and without it the trunk silently stays
+at zero. Optional positional args 4–7: `max_iters` (`0` = config default), an
+ignored slot, `sc_damping` (default 0.20), and `nosvd`.
 
-Optional positional args 4–7: `max_iters` (`0` = config default), an ignored
-slot (formerly the trunk damping weight, which never affected the result),
-`sc_damping` (default 0.20), and `nosvd` to disable trunk prescription. Each
-trial is solved independently; no trial seeds another.
+## Tests
+
+```bash
+python -m unittest discover tests     # or: pytest tests
+```
+
+About 30 s. The end-to-end test rebuilds the reference trial from raw CSV and checks
+its MOT is bit-identical. It is skipped when `data/kinematic/` is absent.
 
 ## Layout
 
 ```
 src/myohemi/        installable package
   models/           myoarm_trunk.xml (the model) + myoarm.xml (stock, for comparison)
-  kinematics/       ik_clean.py (two-step IK), cs_plate.py (trunk angle), trc_data_scaler.py
+  kinematics/       ik_clean.py (two-step IK), cs_plate.py (trunk angle), trc_data_scaler.py,
+                    batch.py (all trials, parallel)
   data/             convert_csv2trc.py — raw CSV -> TRC
   utils/            config loader, TRC parser
   impairment/       EMPTY — muscle-level deficit parameterisation
   envs/             EMPTY — the Gymnasium benchmark env
   analysis/         EMPTY — clinical metrics
 config/             settings.yaml, paths relative to repo root
+tests/              unittest regression tests
 paper/              rejected trunk-IK manuscript (LaTeX + figures)
 data/               source mocap (gitignored) + phase_indices/ (tracked)
 output/             generated results, gitignored (empty until you run the IK)

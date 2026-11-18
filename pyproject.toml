@@ -17,6 +17,9 @@ dependencies = [
     "matplotlib",
 ]
 
+[project.optional-dependencies]
+dev = ["pytest"]   # optional: the tests are plain unittest (python -m unittest discover tests)
+
 [tool.setuptools.packages.find]
 where = ["src"]
 

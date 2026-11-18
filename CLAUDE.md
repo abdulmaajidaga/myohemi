@@ -19,14 +19,14 @@ reproducibility — do not install into it or upgrade it.
 - **Every output made before 2026-11-18 is stale.** `convert_csv2trc.py` averaged
   `SA_1, SA_3, SA_3` for shoulder Z (SA_2 missing), putting V_Shoulder 5–14 mm too
   high. All TRC/MOT files, result tables and manuscript figures from before the fix
-  inherit it. `output/` was cleared on that date; regenerate from `data/` (there
-  is no batch runner yet — see README "Run the IK on one trial").
+  inherit it. `output/` was cleared on that date; regenerate it from `data/` with
+  `python -m myohemi.kinematics.batch` (all trials -> `output/ik/`, ~7 min).
 
-- **The trunk prescription finds the raw CSV by path.** `_load_cs_tilt` derives
-  the group from the TRC's grandparent folder (`<anything>/<group>/trc/<trial>.trc`)
-  and reads `data/kinematic/<group>/<trial>.csv`. Any other layout or trial name
-  prints `[CS plate] no CSV found` and the trunk silently stays at zero — the run
-  still "succeeds" with a lower-quality result. Always check for that line.
+- **The trunk prescription needs the raw CSV.** `run_ik(..., csv_path=)` takes it
+  directly (the batch runner does this). Without it — always, on the CLI — the CSV
+  is inferred from the TRC's `<group>/trc/<trial>.trc` layout. Either way, a missing
+  CSV prints `[CS plate] no CSV found` and the trunk silently stays at zero while
+  the run still "succeeds". `run_ik` returns `cs_trunk`; check it.
 
 - **`ik_clean.py` argv[5] is an ignored slot.** It used to set the trunk damping
   weight, but the trunk column is masked out of the Jacobian, so it never
@@ -52,7 +52,9 @@ reproducibility — do not install into it or upgrade it.
   the manuscript are trial counts. Never quote them as participants.
 
 ## Verifying a change to the IK
-Rebuild the reference trial from source and check its hash (needs only `data/`):
+`python -m unittest discover tests` does this (~30 s), and checks per-marker
+residuals and the pinned joints too. Then rerun the batch and compare
+`output/ik/ik_report.csv` across all trials, not just the reference. By hand:
 
 ```bash
 mkdir -p /tmp/check/stroke/trc
@@ -65,7 +67,8 @@ sha256sum /tmp/check/S5_12_1.mot
 ```
 
 Expect `[CS plate] S5_12_1: range [-0.9, 5.0]°`, `FINAL_MEAN_ERROR: 37.7313`, and
-sha256 `9e538e1763c5e870f57b28304eecdad6a14844c855cff578903dc74e9d679602` (in the
+sha256 `9e538e1763c5e870f57b28304eecdad6a14844c855cff578903dc74e9d679602`
+(`REF_*` in `tests/test_pipeline.py` — update both together, in the
 `myohemi` env). History, so you do not compare against a stale value: 26.1790
 (before the shoulder-Z fix), 23.5328 (before the stock joint ranges and the wrist
 pin). The error went *up* honestly — the wrist was absorbing marker mismatch.

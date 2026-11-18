@@ -11,13 +11,18 @@ cost hierarchy (Cirstea & Levin 2000).  Arm DOFs are cheap (0.05), SC girdle
 is penalised 4x (0.20).  Trunk forward lean is prescribed from the CS plate
 normal before each solve and pinned during it; lateral lean is pinned at 0.
 
-Usage:
+Python:
+    from myohemi.kinematics.ik_clean import run_ik
+    stats = run_ik(model_xml, trc_path, mot_path, csv_path=raw_csv)
+
+CLI:
     python -m myohemi.kinematics.ik_clean MODEL.xml <group>/trc/TRIAL.trc OUT.mot \
         [max_iters] [ignored] [sc_damping] [nosvd]
 
 argv[5] used to set the trunk damping weight. The trunk column is masked out of
 the Jacobian, so that weight never affected the result; the slot is kept only so
-the positions of the later arguments do not shift.
+the positions of the later arguments do not shift. Without csv_path (always the
+case on the CLI) the raw CSV is found from the <group>/trc/<trial>.trc layout.
 """
 import os
 import sys
@@ -30,24 +35,13 @@ from myohemi.utils.trc_parser import TRCParser
 from myohemi.utils.config import get, get_project_root
 from myohemi.kinematics import trc_data_scaler
 
-if __name__ == '__main__' and len(sys.argv) < 4:
-    sys.exit(__doc__)
-MODEL_PATH  = sys.argv[1] if len(sys.argv) > 1 else None
-TRC_PATH    = sys.argv[2] if len(sys.argv) > 2 else None
-OUTPUT_PATH = sys.argv[3] if len(sys.argv) > 3 else None
-
-MAX_ITERS_OVERRIDE = None
-if len(sys.argv) > 4 and sys.argv[4] != "0":
-    MAX_ITERS_OVERRIDE = int(sys.argv[4])
-
 IKResult = collections.namedtuple('IKResult', ['qpos', 'err_norm', 'steps', 'success'])
 
 DAMPING    = 0.05   # base — arm DOFs (Tier 1)
-SC_DAMPING  = float(sys.argv[6]) if len(sys.argv) > 6 else 0.20   # shoulder girdle (Tier 2)
+SC_DAMPING = 0.20   # shoulder girdle (Tier 2) — default; run_ik(sc_damping=...) overrides
 # Trunk DOFs are masked out of the Jacobian, so their damping entry only has to be
 # non-zero to keep the normal-equation matrix non-singular. Its value is irrelevant.
 TRUNK_DAMPING = 1.0
-NO_SVD_TRUNK = len(sys.argv) > 7 and sys.argv[7] == "nosvd"       # skip CS prescription; trunk stays 0
 
 N_STARTS = 20
 IK_SKIP_MARKERS = {'V_Sternum'}
@@ -144,14 +138,15 @@ def _build_ik_cache(model, marker_names, dof_idxs):
 
 def solve_ik(model, data, target_vec, site_ids, dof_mask, phantom_qpos_idxs,
              limit_qidxs, limit_lo, limit_hi, sc_dofs, trunk_dofs,
-             max_steps=100, convergence_threshold=0.001, max_step_size=0.5):
+             max_steps=100, convergence_threshold=0.001, max_step_size=0.5,
+             sc_damping=SC_DAMPING):
     """Damped least squares on the DOFs left free by dof_mask (1 = free, 0 = pinned)."""
     nv = model.nv
     n_sites = len(site_ids)
 
     damping_diag = np.ones(nv) * DAMPING
     if sc_dofs.size:
-        damping_diag[sc_dofs]    = SC_DAMPING
+        damping_diag[sc_dofs]    = sc_damping
     if trunk_dofs.size:
         damping_diag[trunk_dofs] = TRUNK_DAMPING
     damping_matrix = np.diag(damping_diag)
@@ -180,24 +175,24 @@ def solve_ik(model, data, target_vec, site_ids, dof_mask, phantom_qpos_idxs,
     return IKResult(data.qpos.copy(), err_norm, max_steps, False)
 
 
-def _load_cs_tilt(trc_path, n_frames):
+def _load_cs_tilt(trc_path, n_frames, csv_path=None):
     """
     Load per-frame CS plate forward tilt from raw CSV via SVD plate normal.
     Returns delta-from-frame-0 array clipped to joint range, or None.
     """
-    group_dir = os.path.dirname(os.path.dirname(os.path.abspath(trc_path)))
-    group     = os.path.basename(group_dir)
-    root_dir  = get_project_root()
-    trial     = os.path.splitext(os.path.basename(trc_path))[0]
-    csv_path  = None
-    for candidate in [
-        os.path.join(root_dir, 'data', 'kinematic', group, trial + '.csv'),
-        os.path.join(root_dir, 'data', group, trial + '.csv'),
-    ]:
-        if os.path.exists(candidate):
-            csv_path = candidate
-            break
+    trial = os.path.splitext(os.path.basename(trc_path))[0]
     if csv_path is None:
+        group_dir = os.path.dirname(os.path.dirname(os.path.abspath(trc_path)))
+        group     = os.path.basename(group_dir)
+        root_dir  = get_project_root()
+        for candidate in [
+            os.path.join(root_dir, 'data', 'kinematic', group, trial + '.csv'),
+            os.path.join(root_dir, 'data', group, trial + '.csv'),
+        ]:
+            if os.path.exists(candidate):
+                csv_path = candidate
+                break
+    if csv_path is None or not os.path.exists(csv_path):
         print(f"  [CS plate] no CSV found for {trial}; trunk will be zero")
         return None
     try:
@@ -227,15 +222,27 @@ def _load_cs_tilt(trc_path, n_frames):
         return None
 
 
-def main():
-    os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
+def run_ik(model_path, trc_path, output_path, csv_path=None, max_iters=None,
+           sc_damping=SC_DAMPING, use_cs_trunk=True):
+    """
+    Solve one trial and write its MOT. Returns a dict of error statistics (mm)
+    and whether the CS-plate trunk prescription was applied.
 
-    sim = _Sim(MODEL_PATH)
-    trc = TRCParser(TRC_PATH)
+    csv_path: the trial's raw CSV, used for the trunk angle. If None it is
+    inferred from the <group>/trc/<trial>.trc layout.
+    max_iters: per-frame iteration cap (frame 0 gets 3x); None = config value.
+    """
+    out_dir = os.path.dirname(output_path)
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
+
+    sim = _Sim(model_path)
+    trc = TRCParser(trc_path)
     trc = trc_data_scaler.apply_retargeting(sim, trc)
 
-    max_iters       = MAX_ITERS_OVERRIDE or get("ik_solver", "max_iterations", default=100)
-    max_iters_first = MAX_ITERS_OVERRIDE * 3 if MAX_ITERS_OVERRIDE else get("ik_solver", "max_iterations_first_frame", default=1000)
+    max_iters_override = max_iters
+    max_iters       = max_iters_override or get("ik_solver", "max_iterations", default=100)
+    max_iters_first = max_iters_override * 3 if max_iters_override else get("ik_solver", "max_iterations_first_frame", default=1000)
     warn_thresh     = get("ik_solver", "error_warn_threshold",  default=0.030)
     fail_thresh     = get("ik_solver", "error_fail_threshold",  default=0.200)
     max_step_size   = get("ik_solver", "max_step_size",         default=0.5)
@@ -338,7 +345,7 @@ def main():
         return q
 
     # Load CS plate tilt trajectory — used as direct trunk signal in Pass 1
-    cs_tilt_rad = None if NO_SVD_TRUNK else _load_cs_tilt(TRC_PATH, n)
+    cs_tilt_rad = _load_cs_tilt(trc_path, n, csv_path) if use_cs_trunk else None
 
     # Two-pass IK: Pass 1 prescribes trunk_forward_lean from CS plate normal;
     # Pass 2 solves arm/SC DOFs with both trunk DOFs pinned.
@@ -360,7 +367,7 @@ def main():
                         arm_only_mask, phantom_qpos_idxs,
                         limit_qidxs, limit_lo, limit_hi, sc_dofs, trunk_dofs,
                         max_steps=max_s, convergence_threshold=convergence_threshold,
-                        max_step_size=max_step_size)
+                        max_step_size=max_step_size, sc_damping=sc_damping)
 
     def _solve_twopass(arm_tv, frame_i, max_s):
         trunk_val = _set_trunk(frame_i)         # sets fwd lean, resets lateral to 0
@@ -388,7 +395,7 @@ def main():
         mujoco.mj_forward(model_ptr, data_ptr)
         return IKResult(final_qpos, best_a.err_norm, best_a.steps, best_a.success)
 
-    qs, frame_errors = [], []
+    qs, frame_errors, marker_errors = [], [], []
     for i, (tv, arm_tv) in enumerate(zip(target_vecs, arm_target_vecs)):
         if i == 0:
             res = solve_frame0_multistart(arm_tv)
@@ -397,6 +404,10 @@ def main():
             res = _solve_twopass(arm_tv, i, max_iters)
         qs.append(res.qpos.copy())
         frame_errors.append(res.err_norm)
+        # Diagnostic only (does not affect the solve): residual per arm marker,
+        # measured at the pose actually written out.
+        fit = np.concatenate([data_ptr.site_xpos[sid] for sid in arm_site_ids])
+        marker_errors.append(np.linalg.norm((arm_tv - fit).reshape(-1, 3), axis=1))
 
     errs_mm = np.array(frame_errors) * 1000
     print(f"FINAL_MEAN_ERROR: {np.mean(errs_mm):.4f}")
@@ -408,7 +419,7 @@ def main():
              for i in range(model_ptr.njnt)]
     # Lateral lean is pinned at 0 throughout; zeroing it here is belt-and-braces.
     time_arr = np.arange(len(qs)) / trc.get_data_rate()
-    with open(OUTPUT_PATH, 'w') as f:
+    with open(output_path, 'w') as f:
         f.write("dataset\nversion=1\nnRows={}\nnColumns={}\ninDegrees=no\nendheader\n".format(
             len(qs), len(names) + 1))
         f.write("time\t" + "\t".join(names) + "\n")
@@ -416,6 +427,29 @@ def main():
             q_out = q.copy()
             q_out[lateral_dofs] = 0.0
             f.write(f"{time_arr[i]:.6f}\t" + "\t".join(f"{x:.6f}" for x in q_out) + "\n")
+
+    marker_mm = np.mean(marker_errors, axis=0) * 1000
+    # mean/p95/max_err_mm: per-frame residual norm over ALL arm markers stacked
+    # (what FINAL_MEAN_ERROR prints) — not a per-marker average.
+    return {
+        "n_frames": n,
+        **{f"{name}_mm": float(v) for name, v in zip(arm_ordered_names, marker_mm)},
+        "mean_err_mm": float(np.mean(errs_mm)),
+        "p95_err_mm": float(np.percentile(errs_mm, 95)),
+        "max_err_mm": float(np.max(errs_mm)),
+        "cs_trunk": cs_tilt_rad is not None,
+    }
+
+
+def main(argv=None):
+    argv = sys.argv if argv is None else argv
+    if len(argv) < 4:
+        sys.exit(__doc__)
+    max_iters = int(argv[4]) if len(argv) > 4 and argv[4] != "0" else None
+    sc_damping = float(argv[6]) if len(argv) > 6 else SC_DAMPING
+    use_cs_trunk = not (len(argv) > 7 and argv[7] == "nosvd")
+    run_ik(argv[1], argv[2], argv[3], max_iters=max_iters,
+           sc_damping=sc_damping, use_cs_trunk=use_cs_trunk)
 
 
 if __name__ == '__main__':

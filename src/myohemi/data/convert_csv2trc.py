@@ -121,27 +121,25 @@ def save_to_trc(df, trc_filepath, data_rate=200):
     print(f"✓ Successfully saved refined data to: {trc_filepath}")
 
 # --- Main Execution Block ---
+def convert(csv_path, trc_path, data_rate=DATA_RATE):
+    """Raw CSV -> filtered virtual-joint TRC. Raises if the CSV cannot be read."""
+    raw = process_kinematic_data(csv_path)
+    if raw is None:
+        raise RuntimeError(f"could not read {csv_path}")
+    # A marker with no data at all cannot be gap-filled, and every virtual joint
+    # built from it would be NaN (e.g. healthy 15_12_1 has no ELB_M).
+    required = ["WRA", "WRB", "ELB_L", "ELB_M", "SA_1", "SA_2", "SA_3",
+                "CS_1", "CS_2", "CS_3", "CS_4"]
+    empty = [m for m in required if m not in raw or raw[m].isna().all().all()]
+    if empty:
+        raise ValueError(f"{os.path.basename(csv_path)}: no data for marker(s) {', '.join(empty)}")
+    out_dir = os.path.dirname(trc_path)
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
+    save_to_trc(calculate_virtual_joints(filter_data(raw)), trc_path, data_rate=data_rate)
+
+
 if __name__ == "__main__":
     if len(sys.argv) != 3:
         sys.exit(__doc__)
-    INPUT_CSV, OUTPUT_TRC = sys.argv[1], sys.argv[2]
-    os.makedirs(os.path.dirname(OUTPUT_TRC) if os.path.dirname(OUTPUT_TRC) else '.', exist_ok=True)
-
-    # Load and process the raw data
-    raw_kinematic_df = process_kinematic_data(INPUT_CSV)
-
-    if raw_kinematic_df is not None:
-        print("1. Successfully loaded raw kinematic data.")
-        
-        # Filter the data to remove noise
-        filtered_df = filter_data(raw_kinematic_df)
-        print("2. Applied Butterworth filter to smooth the data.")
-        
-        # Calculate virtual joint centers for accuracy
-        refined_df = calculate_virtual_joints(filtered_df)
-        print("3. Calculated virtual joint centers (V_Shoulder, V_Elbow, V_Wrist).")
-        
-        # Save the final data to a .trc file
-        save_to_trc(refined_df, OUTPUT_TRC, data_rate=DATA_RATE)
-        
-        print("\nPipeline complete. You are now ready to proceed with Inverse Kinematics.")
+    convert(sys.argv[1], sys.argv[2])

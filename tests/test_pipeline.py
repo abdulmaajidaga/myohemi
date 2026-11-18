@@ -1,0 +1,142 @@
+"""
+Regression tests for the IK pipeline.
+
+    python -m unittest discover tests        # or: pytest tests
+
+The reference-trial test needs data/kinematic/ (gitignored) and takes ~30 s;
+it is skipped when the mocap is not present.
+"""
+import hashlib
+import json
+import os
+import re
+import tempfile
+import unittest
+
+import numpy as np
+import pandas as pd
+
+from myohemi.utils.config import get_path, get_project_root
+
+ROOT = get_project_root()
+MODEL = get_path("mujoco_arm_model")
+BODY = os.path.join(ROOT, "src/myohemi/models/myo_sim/arm/assets/myoarm_body.xml")
+REF_CSV = os.path.join(get_path("data_stroke"), "S5_12_1.csv")
+
+# Update all three together, deliberately, when the IK is meant to change.
+# Keep CLAUDE.md "Verifying a change to the IK" in sync.
+REF_SHA256 = "9e538e1763c5e870f57b28304eecdad6a14844c855cff578903dc74e9d679602"
+REF_MEAN_ERR_MM = 37.7313
+REF_PER_MARKER_MM = {"V_Shoulder": 3.38, "V_Elbow": 26.19, "V_Wrist": 14.12, "V_Vector": 19.79}
+
+
+def read_mot(path):
+    with open(path) as f:
+        lines = f.read().splitlines()
+    return pd.read_csv(path, sep="\t", skiprows=lines.index("endheader") + 1)
+
+
+@unittest.skipUnless(os.path.exists(REF_CSV), "needs data/kinematic/ (gitignored mocap)")
+class TestReferenceTrial(unittest.TestCase):
+    """End-to-end: raw CSV -> TRC -> MOT on S5_12_1 must be bit-identical."""
+
+    @classmethod
+    def setUpClass(cls):
+        from contextlib import redirect_stdout
+        from myohemi.data.convert_csv2trc import convert
+        from myohemi.kinematics.ik_clean import run_ik
+
+        cls.tmp = tempfile.TemporaryDirectory()
+        trc = os.path.join(cls.tmp.name, "S5_12_1.trc")      # no <group>/trc layout:
+        cls.mot = os.path.join(cls.tmp.name, "S5_12_1.mot")  # csv_path is passed instead
+        with open(os.devnull, "w") as null, redirect_stdout(null):
+            convert(REF_CSV, trc)
+            cls.stats = run_ik(MODEL, trc, cls.mot, csv_path=REF_CSV)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_trunk_prescription_applied(self):
+        # The failure mode this guards: CSV not found -> trunk silently zero.
+        self.assertTrue(self.stats["cs_trunk"])
+
+    def test_mean_error(self):
+        self.assertAlmostEqual(self.stats["mean_err_mm"], REF_MEAN_ERR_MM, places=3)
+
+    def test_per_marker_error(self):
+        for k, v in REF_PER_MARKER_MM.items():
+            self.assertAlmostEqual(self.stats[f"{k}_mm"], v, places=1, msg=k)
+
+    def test_mot_bit_identical(self):
+        with open(self.mot, "rb") as f:
+            digest = hashlib.sha256(f.read()).hexdigest()
+        self.assertEqual(digest, REF_SHA256,
+                         "IK output changed. If intended, update REF_* here and in CLAUDE.md.")
+
+    def test_unobservable_joints_pinned(self):
+        from myohemi.kinematics.ik_clean import PINNED_JOINTS
+        q = read_mot(self.mot)
+        for j in PINNED_JOINTS:
+            self.assertTrue((q[j] == 0).all(), j)
+        self.assertTrue((q["trunk_lateral_lean"] == 0).all())
+        self.assertGreater(q["trunk_forward_lean"].abs().max(), 0.0)
+
+
+class TestVirtualJoints(unittest.TestCase):
+    def test_shoulder_is_centroid_of_all_three_acromial_markers(self):
+        # Regression: Z once averaged SA_1, SA_3, SA_3.
+        from myohemi.data.convert_csv2trc import calculate_virtual_joints
+        markers = ["WRA", "WRB", "ELB_L", "ELB_M", "SA_1", "SA_2", "SA_3",
+                   "CS_1", "CS_2", "CS_3", "CS_4"]
+        cols = pd.MultiIndex.from_product([markers, ["X", "Y", "Z"]])
+        df = pd.DataFrame(np.zeros((1, len(cols))), columns=cols)
+        for ax, (a, b, c) in zip("XYZ", [(1, 2, 3), (4, 5, 6), (7, 8, 30)]):
+            df[("SA_1", ax)], df[("SA_2", ax)], df[("SA_3", ax)] = a, b, c
+        out = calculate_virtual_joints(df)
+        for ax, want in zip("XYZ", [2.0, 5.0, 15.0]):
+            self.assertAlmostEqual(out[("V_Shoulder", ax)].iloc[0], want, msg=ax)
+
+
+class TestModel(unittest.TestCase):
+    def test_joint_ranges_match_myosuite(self):
+        # Our body file may add marker sites, never change MyoSuite's joint ranges.
+        import myosuite
+        upstream = os.path.join(os.path.dirname(myosuite.__file__),
+                                "envs/myo/assets/arm/assets/myoarm_body.xml")
+        pat = re.compile(r'<joint[^>]*name="([^"]+)"[^>]*range="([^"]+)"')
+        with open(BODY) as a, open(upstream) as b:
+            ours, theirs = dict(pat.findall(a.read())), dict(pat.findall(b.read()))
+        self.assertEqual(ours, theirs)
+
+    def test_trunk_model_loads(self):
+        import mujoco
+        m = mujoco.MjModel.from_xml_path(MODEL)
+        self.assertEqual((m.njnt, m.nu), (40, 63))
+        for s in ["V_Shoulder", "V_Elbow", "V_Wrist", "V_Vector", "CS_1", "CS_2", "CS_3", "CS_4"]:
+            self.assertNotEqual(mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, s), -1, s)
+
+
+@unittest.skipUnless(os.path.exists(REF_CSV), "needs data/kinematic/ (gitignored mocap)")
+class TestTrialDiscovery(unittest.TestCase):
+    def test_counts_and_subfolders_excluded(self):
+        from myohemi.kinematics.batch import find_trials, subject_of
+        self.assertEqual(len(find_trials(include_excluded=True)), 77)
+        trials = find_trials()
+        groups = [g for g, _, _ in trials]
+        self.assertEqual((groups.count("stroke"), groups.count("healthy")), (24, 52))
+        self.assertEqual(len({subject_of(t) for g, t, _ in trials if g == "stroke"}), 9)
+        self.assertEqual(len({subject_of(t) for g, t, _ in trials if g == "healthy"}), 18)
+        self.assertTrue(all(os.path.dirname(p) == get_path(f"data_{g}") for g, _, p in trials))
+
+    def test_every_trial_has_phase_labels(self):
+        from myohemi.kinematics.batch import find_trials
+        for g in ("stroke", "healthy"):
+            with open(get_path(f"phase_indices_{g}")) as f:
+                labels = json.load(f)
+            for _, t, _ in find_trials([g], include_excluded=True):
+                self.assertEqual(len(labels.get(t + ".csv", [])), 3, t)
+
+
+if __name__ == "__main__":
+    unittest.main()
