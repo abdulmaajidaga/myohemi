@@ -7,19 +7,10 @@
 # and remain in git history.
 
 paths:
-  mujoco_arm_model: "src/myohemi/models/myo_sim/arm/myoarm_trunk.xml"
+  mujoco_arm_model: "src/myohemi/models/myo_sim/arm/myoarm_ik.xml"
   data_healthy: "data/kinematic/healthy"
   data_stroke: "data/kinematic/stroke"
   # Hand-labelled Pick / Drink / Place frames per trial (not regenerable).
   phase_indices_healthy: "data/phase_indices/healthy_phase_indices.json"
   phase_indices_stroke: "data/phase_indices/stroke_phase_indices.json"
   output_dir: "output"
-
-# Read by kinematics/ik_clean.py
-ik_solver:
-  max_iterations: 100
-  max_iterations_first_frame: 1000
-  convergence_threshold: 0.001     # metres (1 mm)
-  max_step_size: 0.5               # max radians per iteration
-  error_warn_threshold: 0.030      # 30 mm
-  error_fail_threshold: 0.200      # 200 mm

@@ -17,7 +17,7 @@ something cannot be measured with this marker set, say so instead of assuming it
 | **Right arms only.** The pipeline uses the 76 top-level right-arm trials. All 30 left-arm trials sit in set-aside folders and are not used. | Protocol: healthy tested on the dominant hand, stroke on the impaired arm. The 2 left-handed healthy subjects (02, 10) and 8 left-affected stroke patients (S2, S6–S9, S18, S20, S21) are exactly the `tl = left` folders. | `data/audit.py` |
 | **Cohort is 18 healthy / 9 stroke subjects** in the used trials (52 / 24 trials). Across all folders there are 20 / 19 subjects. | Stage-1 audit, `output/audit/summary.md`. | `d759d9b` |
 | **`dl` / `tl` in folder names = dominant / tested limb.** | Matches the protocol paper's handedness and affected-side counts exactly. | — |
-| **`15_12_1` and `S12_12_1` cannot be processed.** `15_12_1` has no `ELB_M` at all (moved to `healthy/corrupted/`); `S12_12_1` captures `ELB_M` in 3 frames, too few to measure the subject's upper arm. | Audit; stage 3/4 report them as skipped. | — |
+| **`15_12_1` is not used** (no `ELB_M` at all; moved to `healthy/corrupted/`). **`S12_12_1` gets no model-free angles** (stage 3 needs `ELB_M` for the elbow centre; it is seen in 3 frames) **but is processed by the IK**, which does not use `ELB_M`. | Audit; stage 3 reports it as skipped. | — |
 | **Phase labels are hand-made and irreplaceable.** Pick / Drink / Place frames per trial, kept in `data/phase_indices/` and tracked in git. | Clicked in the old `phase_selector.py`; no code can regenerate them. | — |
 
 ## 1. Lab frame
@@ -83,17 +83,17 @@ something cannot be measured with this marker set, say so instead of assuming it
 
 | Decision | Evidence | Where |
 |---|---|---|
-| **Scaling: the model is scaled to the subject**, upper arm and forearm separately (GH → elbow centre, elbow centre → wrist centre). | The data are no longer squeezed to fit the model. Factors 0.86–1.13. | `ik.calibrate` |
+| **Scaling: the model is scaled to the subject**, upper arm and forearm separately: GH → `ELB_L` and `ELB_L` → `WRA`/`WRB` midpoint, against the same landmarks on MyoArm (its own lateral-epicondyle and styloid marker sites). | The data are no longer squeezed to fit the model. Using `ELB_L` rather than the epicondyle midpoint removes the IK's last use of `ELB_M` (so `S12_12_1` runs); factors differ from the midpoint version by 3.2% / 2.0% median, and marker RMS is unchanged (healthy 5.16 → 5.22 mm, stroke without S12 4.44 → 4.51 mm). | `ik.segment_lengths`, `ik.model_lengths` |
 | **Calibration at rest:** pose the model from anatomical landmarks only (GH, epicondyles, styloids, matched to MyoArm's own marker sites), then place every marker's site where it sits on its bone (median over rest frames). | | |
 | **Trunk from the chest plate alone, then the arm with the trunk held** (each segment's pose from its own markers). | With one global fit, trunk forward lean agreed poorly with the plate (r = 0.10 on 6 subjects): the plate's markers are 3–5 cm apart, so tilting the model's trunk costs little error at the plate and buys a lot at the arm. | `ik.track` |
 | **Sternoclavicular joints free of the rhythm.** | MyoArm's fixed rhythm cannot follow a shoulder that shrugs or pushes forward. With the trunk from the plate and the full rhythm, shoulder residuals rose to 7.6 mm; freeing the two sternoclavicular joints brings them back (5 mm) while the trunk stays exact. Freeing them alone, in a global fit, did nothing: the trunk was absorbing the shoulder movement. The collarbone moves ~4–6° from rest to mouth. | `ik.Kin(free_girdle=True)` |
 | **Solver: bounded nonlinear least squares per frame** (scipy TRF), analytic MuJoCo Jacobians, equal marker weights, warm start. | Replaces the old damped solver with hand-set damping weights, 20 random restarts and recovery thresholds. | |
 | **Variant comparison (6 subjects)** | (a) global fit, full rhythm: RMS 3.9 mm, trunk vs plate r = 0.10. (c) plate trunk, full rhythm: 6.8 mm, acromion 7.6 mm. **(d) plate trunk, free sternoclavicular: 4.7 mm, trunk r = 1.00, shoulder elevation r = 0.99 (chosen).** | `ba81d3f`; viewer: IK shoulder comparison artifact |
 
-**Result (75 trials, `output/ik4/ik_report.csv`):** marker RMS 5.2 mm healthy, 4.4 mm stroke
-(subject means). Against the model-free angles (`output/ik4/validation.csv`): trunk r = 0.99–1.00,
-shoulder elevation r = 0.97–0.99 (1.6–2.3° RMS), elbow r = 1.00 (< 1°), pronation r = 0.88–0.96
-(different zero).
+**Result (all 76 trials, `output/ik4/ik_report.csv`):** marker RMS 5.2 mm healthy, 4.8 mm stroke
+(subject means; S12 alone is 6.8 mm). Against the model-free angles (`output/ik4/validation.csv`):
+trunk r = 1.00, shoulder elevation r = 0.99 (1.9° RMS), elbow r = 1.00 (< 1°), pronation r = 0.89
+(different zero). The IK motion can be rendered on MyoArm with `python -m myohemi.viz.replay <trial>`.
 
 `python -m myohemi.kinematics.ik --no-trunk-from-plate --no-free-girdle` reproduces variant (a).
 
@@ -103,5 +103,4 @@ shoulder elevation r = 0.97–0.99 (1.6–2.3° RMS), elbow r = 1.00 (< 1°), pr
 
 - **Subject 08's shoulder centre** varies ~17 mm between trials (smallest shoulder movement in the cohort).
 - **Left-arm trials** (10 more stroke patients): need mirroring into the right-arm model before use.
-- **The old pipeline** (`ik_clean.py`, `cs_plate.py`, `trc_data_scaler.py`, `--original`, `output/ik/`) still exists for comparison and is to be deleted.
-- **README / CLAUDE.md** still describe parts of the old pipeline.
+- **The old pipeline** (`ik_clean.py`, `cs_plate.py`, `trc_data_scaler.py`, `batch.py`, `convert_csv2trc.py`, `output/ik/`) was deleted on 2026-11-18; it is in git history. The "original method" baseline for the paper is therefore not runnable from this tree; the fair baseline has to be built anew.

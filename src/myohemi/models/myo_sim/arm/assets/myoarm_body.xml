@@ -36,13 +36,6 @@
         <site name="LAT3_LAT3-P5" pos="-0.11157 -0.19387 0.05532"/>
         <site name="LAT3_LAT3-P6" pos="-0.07117 -0.24858 0.00907"/>
         <site class="marker" name="C7_marker" pos="-0.05613 0.05528 -0.00151"/>
-        <site name="V_Sternum" pos="0.10500 -0.12000 0.00000" size="0.01" rgba="0 1 0 1"/>
-        <!-- CS_1–CS_4: chest cluster markers, calibrated from mean subject data.
-             Evaluated in shoulder-relative global frame (coord swap +rel[2]) in ik_clean.py. -->
-        <site name="CS_1" pos="0.0704 -0.1011 0.0209" size="0.008" rgba="0.2 0.8 0.2 1"/>
-        <site name="CS_2" pos="0.0599 -0.0748 0.0207" size="0.008" rgba="0.2 0.8 0.2 1"/>
-        <site name="CS_3" pos="0.0608 -0.0736 -0.0214" size="0.008" rgba="0.2 0.8 0.2 1"/>
-        <site name="CS_4" pos="0.0725 -0.0986 -0.0220" size="0.008" rgba="0.2 0.8 0.2 1"/>
         <site name="TMAJ_LAT_PEC_CORBhh_sphere_PECM2_2_sidesite" pos="0.0510248 -0.016092 -0.0573453" rgba="1 0 0 0"/>
     </body>
 
@@ -66,8 +59,6 @@
                 <joint axis="-0.754084 0.297594 0.585487" name="acromioclavicular_r3" pos="0 0 0" range="0.0 1.228" user="3.80592e-06"/>
                 <joint axis="0.6377 0.1186 0.7611" name="acromioclavicular_r1" pos="0 0 0" range="0.0 0.552" user="1.71073e-06"/>
                 <geom mesh="scapula_geom_1_scapula" name="scapula_geom_1" type="mesh"/>
-                <!-- myohemi: IK marker site -->
-                <site name="V_Shoulder" pos="-0.00955 -0.034 0.009" size="0.01" rgba="1 0 0 1"/>
                 <geom class="wrap" name="Deltoid2_ellipsoid" pos="-0.0058 -0.0378 0.0096" quat="-0.423842 0.568442 0.433325 -0.556293" size="0.033"/>
                 <geom class="wrap" name="Delt3_torus" pos="-0.0973 -0.0428 -0.037" quat="0.916494 0.246518 0.233162 -0.211903" size="0.04"/>
                 <geom class="wrap" name="INFSP_torus" pos="-0.0561 -0.0199 -0.0112" quat="0.953924 0.0340622 0.288198 0.0762223" size="0.008"/>
@@ -299,8 +290,6 @@
                                 <site class="marker" name="R.Bicep_marker" pos="0.01591 -0.181 -0.00553"/>
                                 <site class="marker" name="R.Elbow.Lateral_marker" pos="0.00509 -0.2806 0.02884"/>
                                 <site class="marker" name="R.Elbow.Medial_marker" pos="-0.00407 -0.2844 -0.05408"/>
-                                <!-- myohemi: IK marker site -->
-                                <site name="V_Elbow" pos="0.0061 -0.2904 -0.0123" size="0.01" rgba="0 1 0 1"/>
                                 <body name="ulna" pos="0.0061 -0.2904 -0.0123" childclass="elbow">
                                     <inertial diaginertia="0.00543663 0.00523521 0.001" mass="1.1053" pos="0.00971783 -0.0959509 0.024286" quat="0.792048 0.609078 0.0156735 0.0379256"/>
                                     <joint axis="0.0494004 0.0366003 0.998108" name="elbow_flexion" pos="0 0 0" range="0 2.269" user="1.05676"/>
@@ -417,12 +406,6 @@
                                         <site name="BRD_BRD-P3" pos="0.0419 -0.221 0.0224"/>
                                         <site class="marker" name="R.Forearm_marker" pos="0.03828 -0.1133 0.0174"/>
                                         <site class="marker" name="R.Radius_marker" pos="0.05749 -0.2272 0.02738"/>
-                                        <!-- myohemi: IK marker site -->
-                                        <site name="V_Wrist" pos="0.018 -0.242 0.025" size="0.01" rgba="0 0 1 1"/>
-                                        <!-- myohemi: IK marker site. Data point is WRB (ulnar side of the wrist bar, on the
-                                             distal forearm), so it lives on the forearm, not the hand. Moved here from
-                                             the capitate (same default-pose position) on 2026-11-18. -->
-                                        <site name="V_Vector" pos="-0.01301 -0.25705 0.02733" size="0.01" rgba="1 0 0 1"/>
                                         <body name="lunate" pos="0.018 -0.242 0.025" childclass="wrist">
                                             <joint axis="0 0 1" name="deviation" pos="0 0 0" range="-0.174533 0.436332" damping="0.25"/>
                                             <joint axis="1 0 0" name="flexion" pos="0 0 0" range="-0.785398 0.785398" damping="0.25"/>

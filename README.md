@@ -27,22 +27,20 @@ contribution.
 ### Data
 
 The MHH subset of the U-Limb dataset (Averta et al., 2021): a standardised
-sagittal drinking task (reach, lift to mouth, return), 200 Hz passive optical
-capture, sparse 5-site marker set.
+sagittal drinking task (reach, lift to mouth, return), 200 Hz Vicon capture,
+21 markers (chest plate, acromion triad, upper-arm and forearm clusters,
+epicondyles, wrist bar), 3 s of rest before and after each task.
 
-| Group | Trials | Unique subjects | FMA-UE |
+| Group | Trials used | Subjects | FMA-UE |
 |---|---|---|---|
 | Stroke | 24 | **9** | 16–20 (severe) |
-| Healthy | 53 | **18** | 66 |
+| Healthy | 52 | **18** | 66 |
 
-**Read that table carefully** — see *Known problems* below.
-
-Those counts are only the top-level CSVs the pipeline reads. `data/kinematic/stroke/`
-also holds 33 set-aside trials (`outlier/`, `corrupted (dl=right , tl=right)/`,
-`don't focus rn/<dl/tl>/`) covering **10 further stroke patients** (S2, S6–S9,
-S17–S21), and `healthy/tl = left/` holds 6 more trials. `dl`/`tl` appear to mean
-dominant / tested limb; if most were set aside because the model is a right arm,
-mirroring them could roughly double the stroke cohort. Unconfirmed.
+**Right arms only.** The used trials are the top-level CSVs. Set-aside folders
+hold 40 more trials: 30 left-arm trials (healthy 02 and 10; stroke S2, S6–S9,
+S18, S20, S21, i.e. 8 more stroke patients) that would need mirroring onto the
+right-arm model, plus right-arm trials marked corrupted or outlier. `dl`/`tl` in
+folder names are dominant / tested limb (confirmed against the protocol paper).
 
 ---
 
@@ -50,111 +48,38 @@ mirroring them could roughly double the stroke cohort. Unconfirmed.
 
 | Component | State |
 |---|---|
-| `src/myohemi/kinematics/` | **Working.** Two-step weighted IK, rebuilt 2026-11-18 (see *IK method changes* below). Subject-mean error 24.4 mm stroke / 19.9 mm healthy over 76 trials, better than the original on 74. Every earlier result is stale. |
-| `src/myohemi/models/` | **Working.** `myoarm_trunk.xml` — MyoSuite 3.1's MyoArm (identical muscles and joint ranges) plus IK marker sites and two trunk DOFs on an L4/L5 hinge (40 DoF, 63 muscles, vs 38 for stock MyoArm). |
-| `paper/` | Manuscript. **Rejected from Journal of Biomechanics.** Its numbers predate the shoulder-Z fix. |
-| `src/myohemi/impairment/` | **Empty. The core contribution still to build.** |
-| `src/myohemi/envs/` | **Empty.** |
+| `data/audit.py` | Stage 1. Measures the raw data: cohort, gaps, chest plate, noise. |
+| `data/preprocess.py` | Stage 2. Raw markers with no filter or interpolation; marker names assigned by position; `ELB_M` rebuilt by rigid body where needed. |
+| `kinematics/landmark_angles.py` | Stage 3. Model-free joint angles from landmarks: the independent reference. |
+| `kinematics/ik.py` | Stage 4. IK on MyoSuite's MyoArm, scaled and calibrated per subject. 76 trials, marker RMS 5.2 mm healthy / 4.8 mm stroke; agrees with stage 3 at r = 0.99–1.00 (trunk, elbow) and 0.99 (shoulder elevation). |
+| `viz/replay.py` | Renders the IK motion on MyoArm (MP4 or live MuJoCo viewer). |
+| `paper/` | Manuscript. **Rejected from Journal of Biomechanics.** Every number in it came from the old pipeline (below). |
+| `impairment/`, `envs/` | **Empty.** The core contribution still to build. |
 
-### Known problems (do not skip this)
+**Every decision from the raw files to the IK, with its evidence, is in
+[`notes/decision.md`](notes/decision.md).** Read it before changing a stage.
 
-1. **The manuscript's cohort counts are trials, not participants.** It claims
-   "73 participants: 24 individuals with chronic unilateral stroke and 49 healthy
-   controls". The data contains **9 unique stroke patients** and 18 healthy
-   subjects. Every group statistic treats repeated trials from one patient as
-   independent observations — that is pseudoreplication, and it is the most
-   likely reason the paper was rejected.
+### Problems with the rejected manuscript
 
-2. **The headline baseline is a straw man.** "Standard IK" is configured with no
-   damping and a free trunk, yielding >300 mm error. Nobody runs IK that way;
-   properly scaled OpenSim IK on sparse markers gives 15–30 mm. Worse, the
-   reported *final* error of 44.97 mm is itself above what the field accepts.
-
-3. **Step 1 is not inverse kinematics.** The trunk angle is *prescribed* from the
-   SVD plate normal, not inferred. The development log (removed from the tree;
-   `git show 0c1da27:paper/trunk_ik_development_log.md`) states this correctly
-   across 11 phases; the manuscript's title does not.
-
-4. **One validation is circular.** §Pipeline Verification correlates the
-   SVD-derived orientation against the raw chest-marker coordinates (r = 0.977) —
-   that is the plate validated against itself. The dev log caught this exact
-   tautology once and rejected it.
-
-5. **Numbers disagree between files.** `FULL_CONTEXT.md` (in git history) describes 3-tier
-   damping and a 11.45° vs 6.32° trunk gap; the manuscript describes 2-tier
-   damping and 4.25° vs 3.13°. The dev log concludes trunk damping is dead code
-   (the trunk is pinned before the arm solve). Re-derive every number from one
-   pinned commit before writing anything.
-
-6. **Every pre-2026-11-18 number carries a shoulder-position bug.** The CSV→TRC
-   step averaged `SA_1, SA_3, SA_3` for shoulder Z, placing it 5–14 mm too high.
-   On the reference trial the fix moved IK error from 26.18 to 23.53 mm and the
-   shoulder plane-of-elevation / rotation angles by up to ~29°.
-
-7. **Every reported wrist angle is an artefact, and the low IK error was partly
-   bought with them.** The marker set has nothing on the hand, but the model
-   attached the WRB-derived `V_Vector` to a hand bone and had widened the elbow
-   (−11° to 149°) and wrist ranges. The solver bent the wrist to 26–69° flexion /
-   14–34° deviation for the whole trial to absorb marker error; fingers took random
-   multistart values. With stock ranges, the wrist pinned and `V_Vector` on the
-   forearm, the reference error is 37.7 mm instead of 23.5 mm. The remaining error
-   was mostly the elbow marker; see *IK method changes* for how it was fixed.
-
-8. **Seven trials get no trunk angle at all.** For healthy subjects 06 and 14 and
-   stroke S1_12_2, S1_12_3 and S4_12_2, the chest-plate normal swings ~170–179°
-   within the trial, so `cs_plate` rejects it and the trunk stays at 0. For the
-   stroke trials that erases exactly the compensation the method exists to measure.
-
-9. **The original IK reported shoulder angles in a tilted world.** It rotated each
-   trial so the frame-0 upper arm hung straight down, but the task starts with the
-   hand on the table (upper arm ~60° forward-flexed). Gravity was tilted ~65° on
-   average, resting shoulder elevation came out ~0°, and every shoulder angle in
-   the manuscript is relative to the start pose rather than the trunk.
-
-10. **The whole IK pipeline assumed the wrong vertical axis.** The lab frame is
-    Vicon's default: **Z up**, X from the subject's right to left, −Y anterior.
-    `ik_clean.py`, `cs_plate.py` and the upright alignment below all assumed Y
-    up. Evidence (76 trials): the chest plate's CS_1→CS_2 edge, vertical in the
-    protocol's Figure 3, lies 0.91 along Z; CS_1→CS_4 lies 0.99 along X; the
-    table-to-mouth hand movement is 0.80 along Z; the hand rests in front (−Y) of
-    the acromion in 76/76 trials. With Z up, the plate stands on the sternum
-    leaning back ~22°, as anatomy predicts. This is the real cause of known
-    problem 8 (the trunk formula measured tilt about the plate's own normal) and
-    of the "65° tilt" in known problem 9. **Every trunk angle and every
-    orientation-dependent result so far is invalid**, including the "current"
-    IK numbers below; they remain only as a record until the rebuilt pipeline
-    (data audit → preprocessing → ISB angles → IK) replaces them.
-
-### IK method changes (2026-11-18)
-
-Measured over the 76 processable trials, per-marker residual averaged per subject:
-
-| | Shoulder | Elbow | Wrist | V_Vector | **Mean** | Worst trial |
-|---|---|---|---|---|---|---|
-| Original, stroke | 11.8 | 45.4 | 17.5 | 19.8 | **56.8** | 102.5 |
-| Current, stroke | 4.2 | 12.1 | 12.0 | 14.4 | **24.4** | 43.7 |
-| Original, healthy | 6.5 | 29.7 | 10.6 | 17.0 | **38.6** | 78.5 |
-| Current, healthy | 3.4 | 9.1 | 9.8 | 12.8 | **19.9** | 32.7 |
-
-1. **Per-segment scaling** (`scaling="segment"`). One whole-arm factor made the
-   upper arm 24 mm (healthy) / 38 mm (stroke) too long, because subjects'
-   upper-arm/forearm ratio (1.35 / 1.52) differs from the model's (1.13); that misfit
-   correlated r = 0.94 with the elbow residual. Lengths are whole-trial medians —
-   the first 10 frames (used before) carry filter-edge and gap-fill artefacts.
-2. **Lost-tracking recovery** (`recover=True`). Warm-started frames that jump in
-   error are re-solved from fresh starts.
-3. **Trunk-moved shoulder anchor** (`anchor_shoulder=True`). The prescribed trunk
-   lean moves the model shoulder; targets now move with it (shoulder residual vs
-   trunk-lean range had r = 0.61).
-4. **Upright alignment** (`alignment="upright"`). See known problem 9. Resting
-   pose now reads as ~90° elevation plane (sagittal), ~64° shoulder elevation.
-
-`batch --original` / `run_ik(..., scaling="arm", recover=False,
-anchor_shoulder=False, alignment="arm")` still reproduces the original exactly.
-
-**Open: the elbow limit.** With honest geometry, hand-to-mouth needs more than
-MyoSuite's 130° elbow-flexion cap: it binds in 60 of 76 trials (~12–17% of frames).
-Normal anatomical flexion reaches ~145–150°.
+1. **The cohort counts are trials, not participants.** It claims "73 participants:
+   24 individuals with chronic unilateral stroke and 49 healthy controls". The data
+   holds **9 stroke patients** and 18 healthy subjects. Every group statistic treats
+   repeated trials from one patient as independent (pseudoreplication).
+2. **The headline baseline is a straw man.** "Standard IK" was run with no damping
+   and a free trunk (>300 mm error). Properly scaled IK on sparse markers gives
+   15–30 mm.
+3. **The trunk angle was prescribed, not solved**, while the title claims IK.
+4. **One validation is circular:** the plate orientation correlated with its own
+   markers (r = 0.977).
+5. **Numbers disagree between files** (3-tier vs 2-tier damping; different trunk gaps).
+6. **The pipeline that produced every number was wrong in ways that change the
+   results:** it assumed Y was up (the lab is Z-up), averaged `SA_1, SA_3, SA_3`
+   for the shoulder, used acromion labels that are swapped in 5 trials, widened
+   MyoSuite's joint ranges and bent the wrist to hide marker error, rotated each
+   trial so the resting upper arm hung vertically (tilting gravity ~65°), filled
+   `ELB_M` gaps by straight lines (one trial from a single frame), and low-passed
+   real movement at 2 Hz. The old pipeline was removed on 2026-11-18; it is in git
+   history before that date. Details and evidence: `notes/decision.md`.
 
 ---
 
@@ -188,7 +113,7 @@ and joint torques. Report fit quality honestly per FMA level; with 9 patients,
 leave-one-subject-out is the only defensible validation.
 
 ### Phase 3 — Wrap as an environment
-A Gymnasium env in `src/myohemi/envs/`: drinking task, `myoarm_trunk.xml`,
+A Gymnasium env in `src/myohemi/envs/`: drinking task, `myoarm_ik.xml` (MyoArm + trunk),
 `fma_score` as a constructor argument that sets the Phase-1 parameters. Fixed
 episode length, a documented reward, a scripted baseline policy, and a scoring
 script so results are comparable across users.
@@ -250,44 +175,28 @@ conda create -n myohemi python=3.11 && conda activate myohemi
 pip install -e .
 ```
 
-MyoSuite is a **dependency** (>= 3.1), not a fork. Nothing here vendors its source;
-`src/myohemi/models/` vendors only the MyoArm model files, plus marker sites and
-the trunk DOFs.
+MyoSuite is a **dependency** (>= 3.1), not a fork. `src/myohemi/models/` vendors
+MyoSuite 3.1's MyoArm files unchanged (a test enforces it) plus `myoarm_ik.xml`,
+which puts the trunk on a movable base. Marker sites, per-subject scaling and the
+relaxed elbow limit are applied at load time.
 
 > The old `MyoSuite` conda env (Python 3.9 / myosuite 2.11.6) is kept frozen so
 > the submitted manuscript's numbers stay reproducible. New work uses `myohemi`.
 
-## Run the IK
-
-All included trials (about 7 minutes on 16 cores):
+## Run
 
 ```bash
-python -m myohemi.kinematics.batch              # -> output/ik/
-python -m myohemi.kinematics.batch --trials S5_12_1 03_12_2 --out output/ik_try
+python -m myohemi.data.audit                     # stage 1 -> output/audit/
+python -m myohemi.kinematics.landmark_angles     # stage 3 -> output/angles/
+python -m myohemi.kinematics.ik                  # stage 4 -> output/ik4/  (~4 min)
+python -m myohemi.analysis.validate_ik           # IK vs stage 3 -> output/ik4/validation.csv
+python -m myohemi.viz.replay S5_12_1             # -> output/renders/S5_12_1.mp4
+python -m myohemi.viz.replay S5_12_1 --live      # MuJoCo viewer on the desktop
 ```
 
-This writes `<group>/trc/`, `<group>/mot/`, one solver log per trial under `logs/`,
-and `ik_report.csv` (overall and per-marker residuals). `--original` runs the
-original method for comparison. The printed summary averages
-per **subject** first, so subjects with more trials do not dominate. `15_12_1` is
-skipped: its medial-epicondyle marker has no data.
-
-One trial from Python: `run_ik(model_xml, trc, mot, csv_path=raw_csv)` in
-`myohemi.kinematics.ik_clean`. From the shell:
-
-```bash
-mkdir -p /tmp/run/stroke/trc
-python src/myohemi/data/convert_csv2trc.py \
-    data/kinematic/stroke/S5_12_1.csv /tmp/run/stroke/trc/S5_12_1.trc
-python -m myohemi.kinematics.ik_clean \
-    src/myohemi/models/myo_sim/arm/myoarm_trunk.xml \
-    /tmp/run/stroke/trc/S5_12_1.trc /tmp/run/S5_12_1.mot
-```
-
-On the shell path, keep the `<group>/trc/<trial>.trc` layout: the trunk
-prescription uses it to find the raw CSV, and without it the trunk silently stays
-at zero. Optional positional args 4–7: `max_iters` (`0` = config default), an
-ignored slot, `sc_damping` (default 0.20), and `nosvd`.
+`python -m myohemi.kinematics.ik --subjects S5 03` runs selected subjects.
+`--no-trunk-from-plate --no-free-girdle` reproduces the single global fit with
+MyoSuite's full shoulder rhythm, for comparison.
 
 ## Tests
 
@@ -295,38 +204,35 @@ ignored slot, `sc_damping` (default 0.20), and `nosvd`.
 python -m unittest discover tests     # or: pytest tests
 ```
 
-About 30 s. The end-to-end test rebuilds the reference trial from raw CSV and checks
-its MOT is bit-identical. It is skipped when `data/kinematic/` is absent.
+About 10 s. Covers the model (identical to MyoSuite), the cohort, the lab frame,
+the marker-name rules, the model-free angles and the IK on subject S5. Tests that
+need `data/kinematic/` are skipped without it.
 
 ## Layout
 
 ```
 src/myohemi/        installable package
-  models/           myoarm_trunk.xml (the model) + myoarm.xml (stock, for comparison)
-  kinematics/       ik_clean.py (two-step IK), cs_plate.py (trunk angle), trc_data_scaler.py,
-                    batch.py (all trials, parallel)
-  data/             convert_csv2trc.py — raw CSV -> TRC
-  utils/            config loader, TRC parser
+  data/             audit.py (stage 1), preprocess.py (stage 2: names, ELB_M rebuild)
+  kinematics/       functional.py (SCoRE/SARA), landmark_angles.py (stage 3), ik.py (stage 4)
+  models/           MyoSuite 3.1 MyoArm (unchanged) + myoarm_ik.xml (trunk on a movable base)
+  analysis/         elbow_limit_check.py, validate_ik.py
+  viz/              replay.py (render IK motion on MyoArm)
+  utils/            config loader
   impairment/       EMPTY — muscle-level deficit parameterisation
   envs/             EMPTY — the Gymnasium benchmark env
-  analysis/         EMPTY — clinical metrics
 config/             settings.yaml, paths relative to repo root
 tests/              unittest regression tests
+notes/              decision.md — every pipeline decision and its evidence
 paper/              rejected trunk-IK manuscript (LaTeX + figures)
 data/               source mocap (gitignored) + phase_indices/ (tracked)
-output/             generated results, gitignored (empty until you run the IK)
+output/             generated results; small tables tracked, per-frame files not
 ```
 
 ## A note on the data
 
 `data/kinematic/{healthy,stroke}` is 82 MB of source motion capture and is the
-only irreplaceable asset here, together with `data/phase_indices/` — the
-hand-clicked Pick / Drink / Place frames for each of the 77 trials, which no code
-can regenerate (they are tracked in git; the mocap is not). It is gitignored. The same files are also tracked
-in the archived fork repo, so a copy exists remotely — but **keep an independent
-backup**, because that is the single point of failure in this project.
-
-The old fork also held 9.4 GB under `data/kinematic/cutoff/` (351,565 files of
-SMOTE/DTW/linear augmentation). That is *generated* data, reproducible from the
-82 MB of source via the `generate_augmented_*.py` scripts preserved in the fork's
-history. It was deliberately not carried over.
+only irreplaceable asset here, together with `data/phase_indices/`: the
+hand-clicked Pick / Drink / Place frames for each trial, which no code can
+regenerate (they are tracked in git; the mocap is not). The same mocap files are
+tracked in the archived fork repo, so a copy exists remotely, but **keep an
+independent backup**: that is the single point of failure in this project.

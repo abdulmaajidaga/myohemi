@@ -1,16 +1,15 @@
 """
-Regression tests for the IK pipeline.
+Regression tests for the pipeline: raw data -> names -> model-free angles -> IK.
 
     python -m unittest discover tests        # or: pytest tests
 
-The reference-trial test needs data/kinematic/ (gitignored) and takes ~30 s;
-it is skipped when the mocap is not present.
+Tests that need the mocap (data/kinematic/, gitignored) are skipped without it.
+The decisions these tests guard are recorded in notes/decision.md.
 """
-import hashlib
+import glob
 import json
 import os
 import re
-import tempfile
 import unittest
 
 import numpy as np
@@ -21,172 +20,93 @@ from myohemi.utils.config import get_path, get_project_root
 ROOT = get_project_root()
 MODEL = get_path("mujoco_arm_model")
 BODY = os.path.join(ROOT, "src/myohemi/models/myo_sim/arm/assets/myoarm_body.xml")
-REF_CSV = os.path.join(get_path("data_stroke"), "S5_12_1.csv")
-
-# Update together, deliberately, when the IK is meant to change.
-# Keep CLAUDE.md "Verifying a change to the IK" in sync.
-REF_SHA256 = "1da4b2133a33bed4045eefe9336162fd1ce879424486a31047c4c2435c7c6773"
-REF_MEAN_ERR_MM = 23.5802
-REF_PER_MARKER_MM = {"V_Shoulder": 3.74, "V_Elbow": 5.56, "V_Wrist": 14.06, "V_Vector": 16.98}
-
-# The original (manuscript) method, kept reproducible for the fair-baseline
-# comparison: scaling="arm", recover=False, anchor_shoulder=False, alignment="arm".
-ORIGINAL = dict(scaling="arm", recover=False, anchor_shoulder=False, alignment="arm")
-ORIGINAL_SHA256 = "9e538e1763c5e870f57b28304eecdad6a14844c855cff578903dc74e9d679602"
+HAVE_DATA = os.path.exists(os.path.join(get_path("data_stroke"), "S5_12_1.csv"))
+need_data = unittest.skipUnless(HAVE_DATA, "needs data/kinematic/ (gitignored mocap)")
 
 
-def read_mot(path):
-    with open(path) as f:
-        lines = f.read().splitlines()
-    return pd.read_csv(path, sep="\t", skiprows=lines.index("endheader") + 1)
-
-
-@unittest.skipUnless(os.path.exists(REF_CSV), "needs data/kinematic/ (gitignored mocap)")
-class TestReferenceTrial(unittest.TestCase):
-    """End-to-end: raw CSV -> TRC -> MOT on S5_12_1 must be bit-identical."""
-
-    @classmethod
-    def setUpClass(cls):
-        from contextlib import redirect_stdout
-        from myohemi.data.convert_csv2trc import convert
-        from myohemi.kinematics.ik_clean import run_ik
-
-        cls.tmp = tempfile.TemporaryDirectory()
-        trc = os.path.join(cls.tmp.name, "S5_12_1.trc")      # no <group>/trc layout:
-        cls.mot = os.path.join(cls.tmp.name, "S5_12_1.mot")  # csv_path is passed instead
-        with open(os.devnull, "w") as null, redirect_stdout(null):
-            convert(REF_CSV, trc)
-            cls.stats = run_ik(MODEL, trc, cls.mot, csv_path=REF_CSV)
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.tmp.cleanup()
-
-    def test_trunk_prescription_applied(self):
-        # The failure mode this guards: CSV not found -> trunk silently zero.
-        self.assertTrue(self.stats["cs_trunk"])
-
-    def test_mean_error(self):
-        self.assertAlmostEqual(self.stats["mean_err_mm"], REF_MEAN_ERR_MM, places=3)
-
-    def test_per_marker_error(self):
-        for k, v in REF_PER_MARKER_MM.items():
-            self.assertAlmostEqual(self.stats[f"{k}_mm"], v, places=1, msg=k)
-
-    def test_mot_bit_identical(self):
-        with open(self.mot, "rb") as f:
-            digest = hashlib.sha256(f.read()).hexdigest()
-        self.assertEqual(digest, REF_SHA256,
-                         "IK output changed. If intended, update REF_* here and in CLAUDE.md.")
-
-    def test_unobservable_joints_pinned(self):
-        from myohemi.kinematics.ik_clean import PINNED_JOINTS
-        q = read_mot(self.mot)
-        for j in PINNED_JOINTS:
-            self.assertTrue((q[j] == 0).all(), j)
-        self.assertTrue((q["trunk_lateral_lean"] == 0).all())
-        self.assertGreater(q["trunk_forward_lean"].abs().max(), 0.0)
-
-    def test_rest_pose_is_anatomical(self):
-        # Upright alignment: hand on the table in front means the upper arm is
-        # forward-flexed at rest (sagittal plane, well clear of the shoulder_elv=0
-        # singularity the original arm-based alignment parked every trial at).
-        q = read_mot(self.mot)
-        self.assertAlmostEqual(np.degrees(q["elv_angle"].iloc[0]), 90, delta=20)
-        self.assertGreater(np.degrees(q["shoulder_elv"].min()), 30)
-
-
-@unittest.skipUnless(os.path.exists(REF_CSV), "needs data/kinematic/ (gitignored mocap)")
-class TestOriginalMethod(unittest.TestCase):
-    def test_original_method_still_bit_identical(self):
-        from contextlib import redirect_stdout
-        from myohemi.data.convert_csv2trc import convert
-        from myohemi.kinematics.ik_clean import run_ik
-        with tempfile.TemporaryDirectory() as tmp:
-            trc, mot = os.path.join(tmp, "S5_12_1.trc"), os.path.join(tmp, "S5_12_1.mot")
-            with open(os.devnull, "w") as null, redirect_stdout(null):
-                convert(REF_CSV, trc)
-                run_ik(MODEL, trc, mot, csv_path=REF_CSV, **ORIGINAL)
-            with open(mot, "rb") as f:
-                self.assertEqual(hashlib.sha256(f.read()).hexdigest(), ORIGINAL_SHA256)
-
-
-class TestVirtualJoints(unittest.TestCase):
-    def test_shoulder_is_centroid_of_all_three_acromial_markers(self):
-        # Regression: Z once averaged SA_1, SA_3, SA_3.
-        from myohemi.data.convert_csv2trc import calculate_virtual_joints
-        markers = ["WRA", "WRB", "ELB_L", "ELB_M", "SA_1", "SA_2", "SA_3",
-                   "CS_1", "CS_2", "CS_3", "CS_4"]
-        cols = pd.MultiIndex.from_product([markers, ["X", "Y", "Z"]])
-        df = pd.DataFrame(np.zeros((1, len(cols))), columns=cols)
-        for ax, (a, b, c) in zip("XYZ", [(1, 2, 3), (4, 5, 6), (7, 8, 30)]):
-            df[("SA_1", ax)], df[("SA_2", ax)], df[("SA_3", ax)] = a, b, c
-        out = calculate_virtual_joints(df)
-        for ax, want in zip("XYZ", [2.0, 5.0, 15.0]):
-            self.assertAlmostEqual(out[("V_Shoulder", ax)].iloc[0], want, msg=ax)
-
-
+# ------------------------------------------------------------------ model
 class TestModel(unittest.TestCase):
-    def test_joint_ranges_match_myosuite(self):
-        # Our body file may add marker sites, never change MyoSuite's joint ranges.
+    def test_body_file_identical_to_myosuite(self):
+        # Our marker sites, scaling and the elbow limit are applied at load time;
+        # the MyoArm body file itself must stay MyoSuite 3.1's.
         import myosuite
-        upstream = os.path.join(os.path.dirname(myosuite.__file__),
-                                "envs/myo/assets/arm/assets/myoarm_body.xml")
-        pat = re.compile(r'<joint[^>]*name="([^"]+)"[^>]*range="([^"]+)"')
-        with open(BODY) as a, open(upstream) as b:
-            ours, theirs = dict(pat.findall(a.read())), dict(pat.findall(b.read()))
-        self.assertEqual(ours, theirs)
+        upstream = os.path.join(os.path.dirname(myosuite.__file__), "envs/myo/assets/arm/assets/myoarm_body.xml")
+        strip = lambda path: [l.strip() for l in open(path) if l.strip()]
+        self.assertEqual(strip(BODY), strip(upstream))
 
-    def test_trunk_model_loads(self):
+    def test_ik_model_loads(self):
         import mujoco
         m = mujoco.MjModel.from_xml_path(MODEL)
-        self.assertEqual((m.njnt, m.nu), (40, 63))
-        for s in ["V_Shoulder", "V_Elbow", "V_Wrist", "V_Vector", "CS_1", "CS_2", "CS_3", "CS_4"]:
-            self.assertNotEqual(mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, s), -1, s)
+        self.assertEqual(m.nu, 63)                                   # MyoArm's muscles
+        for j in ("root_tx", "root_ty", "root_tz", "trunk_axial_rotation",
+                  "trunk_lateral_lean", "trunk_forward_lean"):
+            self.assertNotEqual(mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, j), -1, j)
 
 
-@unittest.skipUnless(os.path.exists(REF_CSV), "needs data/kinematic/ (gitignored mocap)")
-class TestTrialDiscovery(unittest.TestCase):
-    def test_counts_and_subfolders_excluded(self):
-        from myohemi.kinematics.batch import find_trials, subject_of
-        # 15_12_1 (no ELB_M at all) was moved to healthy/corrupted/ on 2026-11-18.
-        self.assertEqual(len(find_trials(include_excluded=True)), 76)
-        self.assertNotIn("15_12_1", [t for _, t, _ in find_trials(include_excluded=True)])
-        trials = find_trials()
-        groups = [g for g, _, _ in trials]
+# ------------------------------------------------------------------ data
+@need_data
+class TestData(unittest.TestCase):
+    def test_included_trials_are_right_arms(self):
+        from myohemi.data.audit import list_trials
+        inc = [(g, p) for g, folder, p in list_trials() if folder == ""]
+        groups = [g for g, _ in inc]
         self.assertEqual((groups.count("stroke"), groups.count("healthy")), (24, 52))
-        self.assertEqual(len({subject_of(t) for g, t, _ in trials if g == "stroke"}), 9)
-        self.assertEqual(len({subject_of(t) for g, t, _ in trials if g == "healthy"}), 18)
-        self.assertTrue(all(os.path.dirname(p) == get_path(f"data_{g}") for g, _, p in trials))
+        subj = lambda g: {os.path.basename(p).split("_")[0] for gg, p in inc if gg == g}
+        self.assertEqual((len(subj("stroke")), len(subj("healthy"))), (9, 18))
+        left = [p for g, folder, p in list_trials() if "tl = left" in folder]
+        self.assertEqual(len(left), 30)
+        self.assertFalse(set(left) & {p for _, p in inc})
 
-    def test_every_trial_has_phase_labels(self):
-        from myohemi.kinematics.batch import find_trials
+    def test_every_included_trial_has_phase_labels(self):
+        from myohemi.data.audit import list_trials
+        labels = {}
         for g in ("stroke", "healthy"):
             with open(get_path(f"phase_indices_{g}")) as f:
-                labels = json.load(f)
-            for _, t, _ in find_trials([g], include_excluded=True):
-                self.assertEqual(len(labels.get(t + ".csv", [])), 3, t)
+                labels.update(json.load(f))
+        for _, folder, p in list_trials():
+            if folder == "":
+                self.assertEqual(len(labels.get(os.path.basename(p), [])), 3, p)
+
+    def test_lab_frame_is_z_up(self):
+        # CS_1 -> CS_2 is the plate's vertical edge (protocol Figure 3).
+        from myohemi.data.audit import read_raw
+        M = read_raw(os.path.join(get_path("data_stroke"), "S5_12_1.csv"))
+        e = np.nanmedian(M["CS_2"] - M["CS_1"], axis=0)
+        self.assertGreater(abs(e[2]) / np.linalg.norm(e), 0.8)
 
 
-if __name__ == "__main__":
-    unittest.main()
+# ------------------------------------------------------------------ marker names
+@need_data
+class TestMarkerNames(unittest.TestCase):
+    def test_acromion_rule_changes_exactly_the_five_swapped_trials(self):
+        from myohemi.data.audit import list_trials, read_raw
+        from myohemi.data.preprocess import assign_acromion_by_position
+        changed = sorted(os.path.basename(p)[:-4] for _, _, p in list_trials()
+                         if assign_acromion_by_position(read_raw(p)))
+        self.assertEqual(changed, ["03_12_2", "03_12_4", "04_12_4", "06_12_2", "06_12_4"])
+
+    def test_forearm_rule_renames_right_arms_only(self):
+        from myohemi.data.audit import list_trials, read_raw
+        from myohemi.data.preprocess import assign_forearm_by_position
+        for _, folder, p in list_trials():
+            self.assertEqual(bool(assign_forearm_by_position(read_raw(p))), "tl = left" not in folder, p)
 
 
-@unittest.skipUnless(os.path.exists(REF_CSV), "needs data/kinematic/ (gitignored mocap)")
+# ------------------------------------------------------------------ stage 3
+@need_data
 class TestLandmarkAngles(unittest.TestCase):
-    """Stage 3b on one subject (S5): verified facts hold and angles are continuous."""
+    """Model-free angles on subject S5: verified facts hold and angles are continuous."""
 
     @classmethod
     def setUpClass(cls):
-        import glob
-        from myohemi.data.preprocess import read_raw, rebuild_marker
+        from myohemi.data.preprocess import read_raw, rebuild_marker, assign_acromion_by_position
         from myohemi.kinematics.landmark_angles import subject_gh, trial_angles, heading_frame
         with open(get_path("phase_indices_stroke")) as f:
             cls.phase = json.load(f)
-        paths = sorted(glob.glob(os.path.join(get_path("data_stroke"), "S5_*.csv")))
         Ms = []
-        for p in paths:
+        for p in sorted(glob.glob(os.path.join(get_path("data_stroke"), "S5_*.csv"))):
             M = read_raw(p)
+            assign_acromion_by_position(M)
             _, _, info = rebuild_marker(M)
             M["ELB_M"] = info["pred"]
             Ms.append(M)
@@ -213,7 +133,6 @@ class TestLandmarkAngles(unittest.TestCase):
             self.assertLess(self.A[c].diff().abs().max(), 5, c)
 
     def test_forearm_between_supination_and_pronation(self):
-        # Grasping a glass on a table: forearm between neutral-ish and pronated.
         p = self.A.forearm_pronation[self.rest].mean()
         self.assertTrue(20 < p < 180, p)
 
@@ -223,36 +142,17 @@ class TestLandmarkAngles(unittest.TestCase):
         self.assertGreater(at("humerus_elevation", self.i1) - self.A.humerus_elevation[self.rest].mean(), 5)
 
 
-@unittest.skipUnless(os.path.exists(REF_CSV), "needs data/kinematic/ (gitignored mocap)")
-class TestAcromionLabels(unittest.TestCase):
-    def test_position_rule_changes_exactly_the_five_swapped_trials(self):
-        from myohemi.data.audit import list_trials, read_raw
-        from myohemi.data.preprocess import assign_acromion_by_position
-        changed = sorted(os.path.basename(p)[:-4] for _, _, p in list_trials()
-                         if assign_acromion_by_position(read_raw(p)))
-        self.assertEqual(changed, ["03_12_2", "03_12_4", "04_12_4", "06_12_2", "06_12_4"])
-
-
-    def test_forearm_rule_renames_right_arms_only(self):
-        from myohemi.data.audit import list_trials, read_raw
-        from myohemi.data.preprocess import assign_forearm_by_position
-        for _, folder, p in list_trials():
-            left = "tl = left" in folder
-            self.assertEqual(bool(assign_forearm_by_position(read_raw(p))), not left, p)
-
-
-@unittest.skipUnless(os.path.exists(REF_CSV), "needs data/kinematic/ (gitignored mocap)")
+# ------------------------------------------------------------------ stage 4
+@need_data
 class TestStage4IK(unittest.TestCase):
-    """Stage-4 IK on subject S5: fit quality, joint limits, and agreement with stage 3."""
+    """IK on subject S5: fit quality, model constraints, agreement with stage 3."""
 
     @classmethod
     def setUpClass(cls):
-        import glob
         import myohemi.kinematics.ik as ik
         from myohemi.kinematics.landmark_angles import subject_gh
         cls.ik = ik
-        paths = sorted(glob.glob(os.path.join(get_path("data_stroke"), "S5_*.csv")))
-        cls.trials = ik.load_subject(paths)
+        cls.trials = ik.load_subject(sorted(glob.glob(os.path.join(get_path("data_stroke"), "S5_*.csv"))))
         ph = ik._phase()
         cls.rests = []
         for t, M in cls.trials.items():
@@ -263,12 +163,29 @@ class TestStage4IK(unittest.TestCase):
         cls.model, cls.kin, cls.info = ik.calibrate(cls.trials, ghs, cls.rests)
         M, rest = cls.trials["S5_12_1"], cls.rests[0]
         cls.A, cls.res = ik.track(cls.kin, M, rest, ik.rest_pose(cls.kin, M, rest))
+        p = os.path.join(get_path("output_dir"), "angles", "stroke", "S5_12_1.csv")
+        cls.L = pd.read_csv(p) if os.path.exists(p) else None
 
     def test_marker_fit(self):
         self.assertLess(np.sqrt(np.nanmean(self.res ** 2)), 6.0)
 
+    def test_elb_m_not_used(self):
+        self.assertNotIn("ELB_M", self.ik.TRACKED)
+
     def test_scaling_plausible(self):
         self.assertTrue(0.8 < self.info["s_upper"] < 1.25 and 0.8 < self.info["s_fore"] < 1.25)
+
+    def test_elbow_limit_not_reached(self):
+        self.assertLess(self.A.elbow_flexion.max(), self.ik.ELBOW_MAX_DEG - 0.05)
+
+    def test_wrist_and_hand_pinned(self):
+        import mujoco
+        m, d = self.kin.m, self.kin.d
+        x = self.A.iloc[300][self.kin.names].values.astype(float)
+        x = np.array([v / 1000.0 if c.startswith("root_t") else np.radians(v) for c, v in zip(self.kin.names, x)])
+        self.kin.set(x)
+        for j in self.ik.PINNED:
+            self.assertEqual(d.qpos[m.jnt_qposadr[mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, j)]], 0.0, j)
 
     def test_girdle_rhythm_except_sternoclavicular(self):
         import mujoco
@@ -277,25 +194,23 @@ class TestStage4IK(unittest.TestCase):
         names = self.kin.names
         self.assertIn("sternoclavicular_r2", names)            # free by default
         x = self.A.iloc[100][names].values.astype(float)
-        for i, c in enumerate(names):
-            x[i] = x[i] / 1000.0 if c.startswith("root_t") else np.radians(x[i])
+        x = np.array([v / 1000.0 if c.startswith("root_t") else np.radians(v) for c, v in zip(names, x)])
         self.kin.set(x)
-        # the other couplings still hold exactly, e.g. acromioclavicular_r3 = 0.396 * shoulder_elv
         self.assertAlmostEqual(d.qpos[jid("acromioclavicular_r3")], 0.396 * d.qpos[jid("shoulder_elv")], places=9)
 
     def test_trunk_matches_plate(self):
-        p = os.path.join(get_path("output_dir"), "angles", "stroke", "S5_12_1.csv")
-        if not os.path.exists(p):
+        if self.L is None:
             self.skipTest("stage-3 angles not generated")
-        L, n, i0 = pd.read_csv(p), None, self.rests[0].sum()
-        n = min(len(L), len(self.A))
+        n, i0 = min(len(self.L), len(self.A)), self.rests[0].sum()
         a = self.A.trunk_forward_lean.values[:n] - self.A.trunk_forward_lean.values[:i0].mean()
-        self.assertGreater(np.corrcoef(a, L.trunk_flexion.values[:n])[0, 1], 0.99)
+        self.assertGreater(np.corrcoef(a, self.L.trunk_flexion.values[:n])[0, 1], 0.99)
 
     def test_elbow_matches_landmarks(self):
-        L = pd.read_csv(os.path.join(get_path("output_dir"), "angles", "stroke", "S5_12_1.csv")) \
-            if os.path.exists(os.path.join(get_path("output_dir"), "angles", "stroke", "S5_12_1.csv")) else None
-        if L is None:
+        if self.L is None:
             self.skipTest("stage-3 angles not generated")
-        n = min(len(L), len(self.A))
-        self.assertGreater(np.corrcoef(self.A.elbow_flexion[:n], L.elbow_flexion[:n])[0, 1], 0.99)
+        n = min(len(self.L), len(self.A))
+        self.assertGreater(np.corrcoef(self.A.elbow_flexion[:n], self.L.elbow_flexion[:n])[0, 1], 0.99)
+
+
+if __name__ == "__main__":
+    unittest.main()

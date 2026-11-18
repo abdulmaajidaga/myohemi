@@ -17,9 +17,10 @@ Per subject (included right-arm trials only):
 1. Names: acromion and forearm-cluster markers assigned by position
    (preprocess.assign_acromion_by_position / assign_forearm_by_position).
 2. Scaling: upper arm and forearm scaled separately so that the model's
-   shoulder-centre -> elbow-centre and elbow-centre -> wrist-centre lengths equal
-   the subject's (GH from pooled SCoRE; elbow centre = epicondyle midpoint,
-   frames where ELB_M was captured; wrist centre = WRA/WRB midpoint). Bodies
+   GH -> lateral-epicondyle and lateral-epicondyle -> styloid-midpoint lengths
+   (MyoArm's own marker sites) equal the subject's GH -> ELB_L and
+   ELB_L -> WRA/WRB-midpoint (GH from pooled SCoRE). ELB_M is not used anywhere
+   in the IK. Bodies
    and sites on each segment scale uniformly; meshes and muscle paths are not
    touched (kinematics only).
 3. Calibration, at rest (frames before the labelled Pick):
@@ -231,25 +232,27 @@ def load_subject(paths):
 
 
 def segment_lengths(trials, ghs):
-    """Subject's GH->elbow and elbow->wrist lengths (m), frames with ELB_M captured."""
-    up, fo = [], []
-    for M, gh in zip(trials.values(), ghs):
-        vis = ~np.isnan(M["ELB_M"]).any(axis=1)
-        ejc = 0.5 * (M["ELB_L"] + M["ELB_M"])
-        wjc = 0.5 * (M["WRA"] + M["WRB"])
-        up.append(np.linalg.norm(ejc - gh, axis=1)[vis])
-        fo.append(np.linalg.norm(wjc - ejc, axis=1)[vis])
-    up, fo = np.concatenate(up), np.concatenate(fo)
-    if len(up) < 50:
-        raise ValueError("ELB_M captured in < 50 frames across the subject's trials")
-    return float(np.median(up)) / 1000.0, float(np.median(fo)) / 1000.0
+    """Subject's GH -> ELB_L and ELB_L -> wrist-centre lengths (m), all frames.
+
+    Uses the lateral epicondyle marker, not the epicondyle midpoint, so the IK
+    never needs ELB_M (S12_12_1 sees it in 3 frames). Compared like-for-like with
+    MyoArm's own lateral-epicondyle and styloid marker sites (model_lengths).
+    Versus the earlier midpoint-based scaling: within 3.2% (upper arm) and 2.0%
+    (forearm) median over subjects.
+    """
+    up = np.concatenate([np.linalg.norm(M["ELB_L"] - gh, axis=1) for M, gh in zip(trials.values(), ghs)])
+    fo = np.concatenate([np.linalg.norm(0.5 * (M["WRA"] + M["WRB"]) - M["ELB_L"], axis=1) for M in trials.values()])
+    return float(np.nanmedian(up)) / 1000.0, float(np.nanmedian(fo)) / 1000.0
 
 
 def model_lengths(m):
+    """Model's GH -> lateral-epicondyle site and lateral-epicondyle -> styloid-midpoint (m), default pose."""
     d = mujoco.MjData(m)
     mujoco.mj_kinematics(m, d)
-    b = lambda n: d.xpos[mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, n)]
-    return float(np.linalg.norm(b("ulna") - b("humerus"))), float(np.linalg.norm(b("lunate") - b("ulna")))
+    s = lambda n: d.site_xpos[mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, n)]
+    el = s(ANATOMICAL["ELB_L"])
+    wr = 0.5 * (s(ANATOMICAL["WRA"]) + s(ANATOMICAL["WRB"]))
+    return float(np.linalg.norm(el - s("GH_centre"))), float(np.linalg.norm(wr - el))
 
 
 def calibrate(trials, ghs, rest_masks, step=5, free_girdle=True):

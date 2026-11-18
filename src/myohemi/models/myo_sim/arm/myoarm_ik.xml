@@ -1,5 +1,5 @@
 <mujoco model="MyoArm_ik">
-<!-- Stage-4 IK model: myoarm_trunk.xml with a movable base.
+<!-- Stage-4 IK model: MyoArm with the trunk (lateral and forward lean at L4/L5) on a movable base.
 
      root (at the L4/L5 hinge): x/y/z slides + trunk_axial_rotation (about vertical),
      then trunk_base keeps trunk_lateral_lean and trunk_forward_lean. So the trunk's

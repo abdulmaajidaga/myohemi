@@ -59,7 +59,7 @@ def get(section, key=None, default=None):
     Get a config value from any section.
 
     Usage:
-        val = get("ik_solver", "max_iterations", default=100)
+        val = get("paths", "output_dir")
     """
     cfg = load_config()
     if key is None:
