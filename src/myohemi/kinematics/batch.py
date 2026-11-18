@@ -59,7 +59,8 @@ def find_trials(groups=GROUPS, only=None, include_excluded=False):
     return out
 
 
-def process_trial(group, trial, csv_path, out_root, model_path, max_iters=None):
+def process_trial(group, trial, csv_path, out_root, model_path, max_iters=None,
+                  scaling="segment", recover=True, anchor_shoulder=True, alignment="upright"):
     """CSV -> TRC -> MOT for one trial. Never raises; failures go in the row."""
     trc = os.path.join(out_root, group, "trc", trial + ".trc")
     mot = os.path.join(out_root, group, "mot", trial + ".mot")
@@ -70,7 +71,9 @@ def process_trial(group, trial, csv_path, out_root, model_path, max_iters=None):
     with open(log, "w") as fh, contextlib.redirect_stdout(fh):
         try:
             convert(csv_path, trc)
-            row.update(run_ik(model_path, trc, mot, csv_path=csv_path, max_iters=max_iters))
+            row.update(run_ik(model_path, trc, mot, csv_path=csv_path,
+                              max_iters=max_iters, scaling=scaling, recover=recover,
+                              anchor_shoulder=anchor_shoulder, alignment=alignment))
             row["status"] = "ok"
         except Exception:
             traceback.print_exc(file=fh)
@@ -80,7 +83,7 @@ def process_trial(group, trial, csv_path, out_root, model_path, max_iters=None):
 
 
 def write_report(rows, path):
-    keys = ["group", "subject", "trial", "status", "cs_trunk", "n_frames",
+    keys = ["group", "subject", "trial", "status", "cs_trunk", "recovered_frames", "n_frames",
             "mean_err_mm", "p95_err_mm", "max_err_mm"]
     extra = sorted({k for r in rows for k in r if k.endswith("_mm") and k not in keys})
     keys += extra + ["seconds"]
@@ -124,7 +127,19 @@ def main(argv=None):
     ap.add_argument("--jobs", type=int, default=os.cpu_count())
     ap.add_argument("--max-iters", type=int, default=None)
     ap.add_argument("--model", default=get_path("mujoco_arm_model"))
+    # Defaults = current method. The original (manuscript) method is
+    #   --scaling arm --no-recover --no-anchor-shoulder --alignment arm   (or --original)
+    ap.add_argument("--scaling", choices=["arm", "segment"], default="segment")
+    ap.add_argument("--recover", action=argparse.BooleanOptionalAction, default=True,
+                    help="re-solve frames where tracking was lost")
+    ap.add_argument("--anchor-shoulder", action=argparse.BooleanOptionalAction, default=True,
+                    help="anchor arm targets at the trunk-moved shoulder")
+    ap.add_argument("--alignment", choices=["arm", "upright"], default="upright")
+    ap.add_argument("--original", action="store_true",
+                    help="the original method: shorthand for the four flags above")
     a = ap.parse_args(argv)
+    if a.original:
+        a.scaling, a.recover, a.anchor_shoulder, a.alignment = "arm", False, False, "arm"
 
     trials = find_trials(a.groups, set(a.trials) if a.trials else None)
     for t, why in EXCLUDED_TRIALS.items():
@@ -137,7 +152,8 @@ def main(argv=None):
 
     rows, t0 = [], time.time()
     with ProcessPoolExecutor(max_workers=a.jobs) as ex:
-        futs = [ex.submit(process_trial, g, t, p, out_root, a.model, a.max_iters)
+        futs = [ex.submit(process_trial, g, t, p, out_root, a.model, a.max_iters, a.scaling,
+                          a.recover, a.anchor_shoulder, a.alignment)
                 for g, t, p in trials]
         for i, f in enumerate(as_completed(futs), 1):
             r = f.result()

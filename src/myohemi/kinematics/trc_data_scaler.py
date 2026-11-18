@@ -5,19 +5,28 @@ import mujoco
 CS_MARKER_NAMES = ['CS_1', 'CS_2', 'CS_3', 'CS_4']
 
 
-def apply_retargeting(sim, trc_data):
-    """
-    Segment-aware scaling:
-      - Arm markers (V_Shoulder, V_Elbow, V_Wrist, V_Vector):
-          scaled by robot_arm_length / lab_arm_length  (shoulder+elbow to wrist)
-      - CS chest markers (CS_1–CS_4):
-          scaled by robot_shoulder_to_CS / lab_shoulder_to_CS
-          so the chest cluster sits at the correct distance from the shoulder
-          regardless of the subject's arm length.
+FOREARM_MARKERS = ['V_Wrist', 'V_Vector']
 
-    All scaling is shoulder-pivoted: the relative vector from shoulder to each
-    marker is scaled, then added back to the (unscaled) shoulder position.
+
+def apply_retargeting(sim, trc_data, mode="arm"):
     """
+    Scale subject markers to the model, shoulder-pivoted.
+
+    mode="arm" (original): every arm marker scaled by one factor,
+        model (upper arm + forearm) / subject (upper arm + forearm).
+        Subjects' upper-arm/forearm ratio (1.1-2.1) differs from the model's
+        (1.13), so this leaves the elbow 24-38 mm off on average.
+    mode="segment": upper arm and forearm scaled separately, from whole-trial
+        median segment lengths —
+        V_Elbow:            shoulder + (elbow - shoulder) * upper_scale
+        V_Wrist, V_Vector:  elbow'   + (marker - elbow)   * forearm_scale
+        so both segment lengths match the model's at the reference frames.
+
+    CS chest markers (CS_1–CS_4) are scaled by model / subject
+    shoulder-to-CS-centroid distance in both modes.
+    """
+    if mode not in ("arm", "segment"):
+        raise ValueError(f"mode must be 'arm' or 'segment', not {mode!r}")
     print("\n[trc_data_scaler] 📐 Scaling Motion Data...")
 
     raw_model, raw_data = sim.model, sim.data
@@ -91,6 +100,33 @@ def apply_retargeting(sim, trc_data):
     data_store = trc_data.marker_data
 
     ref_traj = data_store['V_Shoulder']
+
+    if mode == "segment":
+        upper_robot = np.linalg.norm(m_e - m_s)
+        fore_robot  = np.linalg.norm(m_w - m_e)
+        # Median over the WHOLE trial: the first frames carry filter edge effects
+        # and gap-fill artefacts (one trial's forearm read 181 mm there vs 238 mm
+        # median), which the 10-frame mean used in "arm" mode is exposed to.
+        upper_data = np.nanmedian(np.linalg.norm(trc_e - trc_s, axis=1)) / scale_unit
+        fore_data  = np.nanmedian(np.linalg.norm(trc_w - trc_e, axis=1)) / scale_unit
+        upper_scale, fore_scale = upper_robot / upper_data, fore_robot / fore_data
+        print(f"  > Segment scale: upper arm {upper_scale:.4f}, forearm {fore_scale:.4f}")
+        elbow_raw = data_store['V_Elbow'].copy()
+        elbow_new = ref_traj + (elbow_raw - ref_traj) * upper_scale
+        for name in trc_data.get_marker_names():
+            if name not in data_store or name == 'V_Shoulder':
+                continue
+            traj = data_store[name]
+            if name == 'V_Elbow':
+                data_store[name] = elbow_new
+            elif name in FOREARM_MARKERS:
+                data_store[name] = elbow_new + (traj - elbow_raw) * fore_scale
+            else:
+                sf = cs_scale if name in CS_MARKER_NAMES else arm_scale
+                data_store[name] = ref_traj + (traj - ref_traj) * sf
+        print("  > ✅ Data scaled successfully.")
+        return trc_data
+
     for name in trc_data.get_marker_names():
         if name not in data_store:
             continue

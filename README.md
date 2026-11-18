@@ -50,7 +50,7 @@ mirroring them could roughly double the stroke cohort. Unconfirmed.
 
 | Component | State |
 |---|---|
-| `src/myohemi/kinematics/` | **Working, but the fit is poor.** Two-step weighted IK. On 2026-11-18: shoulder-Z bug fixed, stock joint ranges restored, wrist and fingers pinned. Reference-trial error 37.7 mm (6-trial range 38–56 mm), dominated by the elbow marker. Every earlier result is stale. Reference check in `CLAUDE.md`. |
+| `src/myohemi/kinematics/` | **Working.** Two-step weighted IK, rebuilt 2026-11-18 (see *IK method changes* below). Subject-mean error 24.4 mm stroke / 19.9 mm healthy over 76 trials, better than the original on 74. Every earlier result is stale. |
 | `src/myohemi/models/` | **Working.** `myoarm_trunk.xml` — MyoSuite 3.1's MyoArm (identical muscles and joint ranges) plus IK marker sites and two trunk DOFs on an L4/L5 hinge (40 DoF, 63 muscles, vs 38 for stock MyoArm). |
 | `paper/` | Manuscript. **Rejected from Journal of Biomechanics.** Its numbers predate the shoulder-Z fix. |
 | `src/myohemi/impairment/` | **Empty. The core contribution still to build.** |
@@ -98,14 +98,49 @@ mirroring them could roughly double the stroke cohort. Unconfirmed.
    14–34° deviation for the whole trial to absorb marker error; fingers took random
    multistart values. With stock ranges, the wrist pinned and `V_Vector` on the
    forearm, the reference error is 37.7 mm instead of 23.5 mm. The remaining error
-   is mostly the elbow marker (26–47 mm across six trials), which points at the
-   single whole-arm scale factor in `trc_data_scaler.py` and unused marker
-   clusters (`H_1–6` upper arm, `RU_1–4` forearm) — both part of a fair baseline.
+   was mostly the elbow marker; see *IK method changes* for how it was fixed.
 
 8. **Seven trials get no trunk angle at all.** For healthy subjects 06 and 14 and
    stroke S1_12_2, S1_12_3 and S4_12_2, the chest-plate normal swings ~170–179°
    within the trial, so `cs_plate` rejects it and the trunk stays at 0. For the
    stroke trials that erases exactly the compensation the method exists to measure.
+
+9. **The original IK reported shoulder angles in a tilted world.** It rotated each
+   trial so the frame-0 upper arm hung straight down, but the task starts with the
+   hand on the table (upper arm ~60° forward-flexed). Gravity was tilted ~65° on
+   average, resting shoulder elevation came out ~0°, and every shoulder angle in
+   the manuscript is relative to the start pose rather than the trunk.
+
+### IK method changes (2026-11-18)
+
+Measured over the 76 processable trials, per-marker residual averaged per subject:
+
+| | Shoulder | Elbow | Wrist | V_Vector | **Mean** | Worst trial |
+|---|---|---|---|---|---|---|
+| Original, stroke | 11.8 | 45.4 | 17.5 | 19.8 | **56.8** | 102.5 |
+| Current, stroke | 4.2 | 12.1 | 12.0 | 14.4 | **24.4** | 43.7 |
+| Original, healthy | 6.5 | 29.7 | 10.6 | 17.0 | **38.6** | 78.5 |
+| Current, healthy | 3.4 | 9.1 | 9.8 | 12.8 | **19.9** | 32.7 |
+
+1. **Per-segment scaling** (`scaling="segment"`). One whole-arm factor made the
+   upper arm 24 mm (healthy) / 38 mm (stroke) too long, because subjects'
+   upper-arm/forearm ratio (1.35 / 1.52) differs from the model's (1.13); that misfit
+   correlated r = 0.94 with the elbow residual. Lengths are whole-trial medians —
+   the first 10 frames (used before) carry filter-edge and gap-fill artefacts.
+2. **Lost-tracking recovery** (`recover=True`). Warm-started frames that jump in
+   error are re-solved from fresh starts.
+3. **Trunk-moved shoulder anchor** (`anchor_shoulder=True`). The prescribed trunk
+   lean moves the model shoulder; targets now move with it (shoulder residual vs
+   trunk-lean range had r = 0.61).
+4. **Upright alignment** (`alignment="upright"`). See known problem 9. Resting
+   pose now reads as ~90° elevation plane (sagittal), ~64° shoulder elevation.
+
+`batch --original` / `run_ik(..., scaling="arm", recover=False,
+anchor_shoulder=False, alignment="arm")` still reproduces the original exactly.
+
+**Open: the elbow limit.** With honest geometry, hand-to-mouth needs more than
+MyoSuite's 130° elbow-flexion cap: it binds in 60 of 76 trials (~12–17% of frames).
+Normal anatomical flexion reaches ~145–150°.
 
 ---
 
@@ -218,7 +253,8 @@ python -m myohemi.kinematics.batch --trials S5_12_1 03_12_2 --out output/ik_try
 ```
 
 This writes `<group>/trc/`, `<group>/mot/`, one solver log per trial under `logs/`,
-and `ik_report.csv` (overall and per-marker residuals). The printed summary averages
+and `ik_report.csv` (overall and per-marker residuals). `--original` runs the
+original method for comparison. The printed summary averages
 per **subject** first, so subjects with more trials do not dominate. `15_12_1` is
 skipped: its medial-epicondyle marker has no data.
 

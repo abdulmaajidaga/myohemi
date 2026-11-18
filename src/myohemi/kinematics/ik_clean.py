@@ -44,6 +44,15 @@ SC_DAMPING = 0.20   # shoulder girdle (Tier 2) — default; run_ik(sc_damping=..
 TRUNK_DAMPING = 1.0
 
 N_STARTS = 20
+
+# Lost-tracking recovery (run_ik(recover=True)). The warm-started solve can get
+# stuck against a joint limit — typically shoulder_elv at 0°, where the plane of
+# elevation is singular — and stay there for the rest of the trial. A frame whose
+# error exceeds both thresholds is re-solved from fresh starts; the best wins.
+RECOVER_ABS_M  = 0.030   # residual norm above which a frame is a candidate (30 mm)
+RECOVER_REL    = 1.5     # ... and above this multiple of the recent median error
+RECOVER_WINDOW = 25      # frames in that running median
+RECOVER_STARTS = 10      # random restarts, plus the frame-0 pose
 IK_SKIP_MARKERS = {'V_Sternum'}
 
 # CS markers are evaluated in the shoulder-relative frame to drive trunk_forward_lean.
@@ -223,7 +232,8 @@ def _load_cs_tilt(trc_path, n_frames, csv_path=None):
 
 
 def run_ik(model_path, trc_path, output_path, csv_path=None, max_iters=None,
-           sc_damping=SC_DAMPING, use_cs_trunk=True):
+           sc_damping=SC_DAMPING, use_cs_trunk=True, scaling="segment", recover=True,
+           anchor_shoulder=True, alignment="upright"):
     """
     Solve one trial and write its MOT. Returns a dict of error statistics (mm)
     and whether the CS-plate trunk prescription was applied.
@@ -231,6 +241,27 @@ def run_ik(model_path, trc_path, output_path, csv_path=None, max_iters=None,
     csv_path: the trial's raw CSV, used for the trunk angle. If None it is
     inferred from the <group>/trc/<trial>.trc layout.
     max_iters: per-frame iteration cap (frame 0 gets 3x); None = config value.
+
+    Defaults are the 2026-11-18 method. The original (manuscript) method is
+    scaling="arm", recover=False, anchor_shoulder=False, alignment="arm".
+    Over 76 trials, subject-mean error: stroke 56.8 -> 24.4 mm, healthy
+    38.6 -> 19.9 mm; better on 74 trials.
+    scaling: "arm" (one whole-arm factor) or "segment" (upper arm and forearm
+    separately); see trc_data_scaler.apply_retargeting.
+    recover: re-solve frames where tracking was lost (see RECOVER_*).
+    anchor_shoulder: place each frame's shoulder-relative arm targets at the
+    model shoulder as moved by that frame's prescribed trunk lean, instead of at
+    the default-pose shoulder. Without it, trunk lean pulls the model shoulder
+    away from targets that stay put (V_Shoulder residual vs trunk range r = 0.61).
+    alignment: how the lab frame is rotated into the model frame.
+      "arm"    (original): minimal rotation taking the subject's frame-0
+               shoulder->elbow vector onto the model's hanging upper arm. The task
+               starts with the hand on the table, so this tilts lab vertical by
+               ~65° (up to 88°), reports shoulder elevation relative to the start
+               pose, and parks frame 0 at the shoulder_elv = 0 singularity.
+      "upright": vertical kept; rotation about vertical only, turning the
+               subject's anterior (table side of the hand-to-mouth axis) onto
+               the model thorax's anterior.
     """
     out_dir = os.path.dirname(output_path)
     if out_dir:
@@ -238,7 +269,7 @@ def run_ik(model_path, trc_path, output_path, csv_path=None, max_iters=None,
 
     sim = _Sim(model_path)
     trc = TRCParser(trc_path)
-    trc = trc_data_scaler.apply_retargeting(sim, trc)
+    trc = trc_data_scaler.apply_retargeting(sim, trc, mode=scaling)
 
     max_iters_override = max_iters
     max_iters       = max_iters_override or get("ik_solver", "max_iterations", default=100)
@@ -261,7 +292,25 @@ def run_ik(model_path, trc_path, output_path, csv_path=None, max_iters=None,
     t_s   = ref_s_traj[0] / 1000.0
     t_e   = trc.get_marker_data('V_Elbow')[0] / 1000.0
     t_vec = np.array([t_e[0], -t_e[2], t_e[1]]) - np.array([t_s[0], -t_s[2], t_s[1]])
-    rot, _ = Rotation.align_vectors(a=[r_vec], b=[t_vec])
+    if alignment == "arm":
+        rot, _ = Rotation.align_vectors(a=[r_vec], b=[t_vec])
+    elif alignment == "upright":
+        # Heading only; vertical is kept. The wrist's largest horizontal excursion
+        # from frame 0 is the cup reaching the MOUTH, i.e. a movement towards the
+        # body, so the subject's anterior is the reverse of it (hand starts on the
+        # table in front). Model anterior = the thorax body's x-axis (OpenSim
+        # convention). The shoulder->chest-plate direction was tried and rejected:
+        # it sits 89-124° from the movement axis in the data vs 70° in the model.
+        swap = lambda a: np.stack([a[:, 0], -a[:, 2], a[:, 1]], axis=1)
+        w = swap(trc.get_marker_data('V_Wrist'))
+        exc = np.linalg.norm(w[:, :2] - w[0, :2], axis=1)
+        data_fwd = w[0] - w[int(np.nanargmax(exc))]
+        thorax = mujoco.mj_name2id(model_ptr, mujoco.mjtObj.mjOBJ_BODY, 'thorax')
+        model_fwd = data_ptr.xmat[thorax].reshape(3, 3)[:, 0]
+        yaw = np.arctan2(model_fwd[1], model_fwd[0]) - np.arctan2(data_fwd[1], data_fwd[0])
+        rot = Rotation.from_rotvec([0.0, 0.0, yaw])
+    else:
+        raise ValueError(f"alignment must be 'arm' or 'upright', not {alignment!r}")
 
     active_markers = [m for m in markers if m not in IK_SKIP_MARKERS]
 
@@ -395,13 +444,60 @@ def run_ik(model_path, trc_path, output_path, csv_path=None, max_iters=None,
         mujoco.mj_forward(model_ptr, data_ptr)
         return IKResult(final_qpos, best_a.err_norm, best_a.steps, best_a.success)
 
+    recover_rng = np.random.default_rng(1234)   # separate stream: leaves frame 0 untouched
+
+    if anchor_shoulder:
+        # Shoulder position with only the trunk moved (everything else at default),
+        # per frame, as a shift from the default-pose shoulder used to build targets.
+        d_anchor = mujoco.MjData(model_ptr)
+        shift = np.zeros((n, 3))
+        for i in range(n):
+            d_anchor.qpos[:] = default_qpos
+            d_anchor.qpos[trunk_dofs] = float(cs_tilt_rad[i]) if cs_tilt_rad is not None else 0.0
+            mujoco.mj_kinematics(model_ptr, d_anchor)
+            shift[i] = d_anchor.site_xpos[sid_s] - robot_s
+        n_arm = len(arm_site_ids)
+        arm_target_vecs = [tv + np.tile(shift[i], n_arm) for i, tv in enumerate(arm_target_vecs)]
+
+    def _recover(arm_tv, frame_i, current):
+        """Re-solve frame_i from the frame-0 pose and random poses; keep the best."""
+        trunk_val = _set_trunk(frame_i)
+        best = current
+        starts = [qs[0]] + [None] * RECOVER_STARTS
+        for q0 in starts:
+            if q0 is None:
+                q0 = default_qpos.copy()
+                for qidx, limited, lo, hi in free_joints:
+                    q0[qidx] = recover_rng.uniform(lo, hi) if limited else recover_rng.uniform(-1.0, 1.0)
+            q = q0.copy()
+            q[trunk_dofs]   = trunk_val
+            q[lateral_dofs] = 0.0
+            data_ptr.qpos[:] = q
+            mujoco.mj_forward(model_ptr, data_ptr)
+            r = _solve_arms(arm_tv, max_iters_first)
+            if r.err_norm < best.err_norm:
+                best = IKResult(r.qpos.copy(), r.err_norm, r.steps, r.success)
+        final = best.qpos.copy()
+        final[trunk_dofs] = trunk_val
+        data_ptr.qpos[:] = final
+        mujoco.mj_forward(model_ptr, data_ptr)
+        return IKResult(final, best.err_norm, best.steps, best.success)
+
     qs, frame_errors, marker_errors = [], [], []
+    n_recovered = 0
     for i, (tv, arm_tv) in enumerate(zip(target_vecs, arm_target_vecs)):
         if i == 0:
             res = solve_frame0_multistart(arm_tv)
             print(f"  Frame 0 best ({N_STARTS} starts): {res.err_norm*1000:.2f} mm")
         else:
             res = _solve_twopass(arm_tv, i, max_iters)
+            if recover:
+                recent = np.median(frame_errors[-RECOVER_WINDOW:])
+                if res.err_norm > RECOVER_ABS_M and res.err_norm > RECOVER_REL * recent:
+                    better = _recover(arm_tv, i, res)
+                    if better.err_norm < res.err_norm:
+                        n_recovered += 1
+                    res = better
         qs.append(res.qpos.copy())
         frame_errors.append(res.err_norm)
         # Diagnostic only (does not affect the solve): residual per arm marker,
@@ -438,6 +534,7 @@ def run_ik(model_path, trc_path, output_path, csv_path=None, max_iters=None,
         "p95_err_mm": float(np.percentile(errs_mm, 95)),
         "max_err_mm": float(np.max(errs_mm)),
         "cs_trunk": cs_tilt_rad is not None,
+        "recovered_frames": n_recovered,
     }
 
 

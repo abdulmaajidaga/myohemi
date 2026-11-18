@@ -40,6 +40,14 @@ reproducibility — do not install into it or upgrade it.
   the radius, not the hand. Unpinning them lets the solver bend the wrist to its
   limits to hide marker error, and the fingers take random multistart values.
 
+- **Alignment keeps lab vertical vertical (`alignment="upright"`).** The original
+  `"arm"` alignment rotated each trial so the frame-0 upper arm hung straight down.
+  The task starts with the hand on the table, so that tilted gravity by ~65° (up to
+  88°), reported shoulder angles relative to the start pose, and parked every trial
+  at the `shoulder_elv = 0` singularity where the solver then got stuck. The
+  wrist's largest excursion from rest is towards the MOUTH (posterior); anterior is
+  its reverse — getting that sign wrong puts the arm 60–80° behind the body.
+
 - **Joint ranges must match MyoSuite 3.1's MyoArm.** `myoarm_body.xml` may differ
   from `myosuite/envs/myo/assets/arm/assets/myoarm_body.xml` only by added marker
   sites. Widened ranges were found and reverted on 2026-11-18.
@@ -66,9 +74,13 @@ python -m myohemi.kinematics.ik_clean \
 sha256sum /tmp/check/S5_12_1.mot
 ```
 
-Expect `[CS plate] S5_12_1: range [-0.9, 5.0]°`, `FINAL_MEAN_ERROR: 37.7313`, and
-sha256 `9e538e1763c5e870f57b28304eecdad6a14844c855cff578903dc74e9d679602`
-(`REF_*` in `tests/test_pipeline.py` — update both together, in the
-`myohemi` env). History, so you do not compare against a stale value: 26.1790
-(before the shoulder-Z fix), 23.5328 (before the stock joint ranges and the wrist
-pin). The error went *up* honestly — the wrist was absorbing marker mismatch.
+Expect `[CS plate] S5_12_1: range [-0.9, 5.0]°`, `FINAL_MEAN_ERROR: 23.5802`, and
+sha256 `1da4b2133a33bed4045eefe9336162fd1ce879424486a31047c4c2435c7c6773`
+(`REF_*` in `tests/test_pipeline.py` — update both together, in the `myohemi` env).
+
+The original (manuscript) method must stay reproducible for the fair-baseline
+comparison: `run_ik(..., scaling="arm", recover=False, anchor_shoulder=False,
+alignment="arm")` / `batch --original` gives 37.7313 mm, sha256 `9e538e17...`
+(`ORIGINAL_SHA256`). Earlier reference values, so you do not compare against a
+stale one: 26.1790 (before the shoulder-Z fix), 23.5328 (before stock joint ranges
+and the wrist pin; that value was low because the wrist absorbed marker error).

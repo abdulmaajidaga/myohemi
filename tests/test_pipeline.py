@@ -23,11 +23,16 @@ MODEL = get_path("mujoco_arm_model")
 BODY = os.path.join(ROOT, "src/myohemi/models/myo_sim/arm/assets/myoarm_body.xml")
 REF_CSV = os.path.join(get_path("data_stroke"), "S5_12_1.csv")
 
-# Update all three together, deliberately, when the IK is meant to change.
+# Update together, deliberately, when the IK is meant to change.
 # Keep CLAUDE.md "Verifying a change to the IK" in sync.
-REF_SHA256 = "9e538e1763c5e870f57b28304eecdad6a14844c855cff578903dc74e9d679602"
-REF_MEAN_ERR_MM = 37.7313
-REF_PER_MARKER_MM = {"V_Shoulder": 3.38, "V_Elbow": 26.19, "V_Wrist": 14.12, "V_Vector": 19.79}
+REF_SHA256 = "1da4b2133a33bed4045eefe9336162fd1ce879424486a31047c4c2435c7c6773"
+REF_MEAN_ERR_MM = 23.5802
+REF_PER_MARKER_MM = {"V_Shoulder": 3.74, "V_Elbow": 5.56, "V_Wrist": 14.06, "V_Vector": 16.98}
+
+# The original (manuscript) method, kept reproducible for the fair-baseline
+# comparison: scaling="arm", recover=False, anchor_shoulder=False, alignment="arm".
+ORIGINAL = dict(scaling="arm", recover=False, anchor_shoulder=False, alignment="arm")
+ORIGINAL_SHA256 = "9e538e1763c5e870f57b28304eecdad6a14844c855cff578903dc74e9d679602"
 
 
 def read_mot(path):
@@ -81,6 +86,29 @@ class TestReferenceTrial(unittest.TestCase):
             self.assertTrue((q[j] == 0).all(), j)
         self.assertTrue((q["trunk_lateral_lean"] == 0).all())
         self.assertGreater(q["trunk_forward_lean"].abs().max(), 0.0)
+
+    def test_rest_pose_is_anatomical(self):
+        # Upright alignment: hand on the table in front means the upper arm is
+        # forward-flexed at rest (sagittal plane, well clear of the shoulder_elv=0
+        # singularity the original arm-based alignment parked every trial at).
+        q = read_mot(self.mot)
+        self.assertAlmostEqual(np.degrees(q["elv_angle"].iloc[0]), 90, delta=20)
+        self.assertGreater(np.degrees(q["shoulder_elv"].min()), 30)
+
+
+@unittest.skipUnless(os.path.exists(REF_CSV), "needs data/kinematic/ (gitignored mocap)")
+class TestOriginalMethod(unittest.TestCase):
+    def test_original_method_still_bit_identical(self):
+        from contextlib import redirect_stdout
+        from myohemi.data.convert_csv2trc import convert
+        from myohemi.kinematics.ik_clean import run_ik
+        with tempfile.TemporaryDirectory() as tmp:
+            trc, mot = os.path.join(tmp, "S5_12_1.trc"), os.path.join(tmp, "S5_12_1.mot")
+            with open(os.devnull, "w") as null, redirect_stdout(null):
+                convert(REF_CSV, trc)
+                run_ik(MODEL, trc, mot, csv_path=REF_CSV, **ORIGINAL)
+            with open(mot, "rb") as f:
+                self.assertEqual(hashlib.sha256(f.read()).hexdigest(), ORIGINAL_SHA256)
 
 
 class TestVirtualJoints(unittest.TestCase):
