@@ -17,7 +17,16 @@ dist/
 /data/
 
 # --- Generated pipeline output ---
-/output/
+# Bulk artefacts (MOT/TRC/video/figures) are excluded, but the small result
+# tables and reports under output/ ARE results and must be versioned. Git cannot
+# re-include a file whose parent directory is excluded, so exclude the contents
+# with /output/** and keep directory traversal open with !output/**/.
+/output/**
+!output/**/
+!output/**/*.csv
+!output/**/*.txt
+!output/**/*.md
+!output/**/*.json
 /experiments/*/output/
 /experiments/**/runs/
 *.mot
