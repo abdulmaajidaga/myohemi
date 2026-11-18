@@ -33,6 +33,9 @@ EMG_DIR = os.path.join(get_project_root(), "data", "emg")
 EXCLUDED_SUBJECTS = {
     "1": "strong 50 Hz mains on every channel in every trial; most low-SNR channels",
 }
+EXCLUDED_FILES = {      # whole files: reason
+    "S2_13_2": "median channel peak 2189 uV (S2's other 89 files: 17-72 uV), pronator 817 mV: artefact",
+}
 EXCLUDED_CHANNELS = {   # (subject, muscle): reason
     ("S19", "deltoid_clav"): "baseline ~2.5 mV (~100x normal): ECG/electrode contamination",
     ("S20", "deltoid_clav"): "baseline ~2.4 mV (~100x normal): ECG/electrode contamination",
@@ -46,7 +49,8 @@ def subject_of(emg_trial):
 
 def usable(emg_trial, muscle):
     s = subject_of(emg_trial)
-    return s not in EXCLUDED_SUBJECTS and (s, muscle) not in EXCLUDED_CHANNELS
+    return (s not in EXCLUDED_SUBJECTS and emg_trial not in EXCLUDED_FILES
+            and (s, muscle) not in EXCLUDED_CHANNELS)
 
 
 def kinematics_name(emg_trial):
@@ -138,21 +142,79 @@ def audit(task=12, out_dir=None):
     return Q, XT
 
 
-def trial_patterns(task=12, points=101):
+PEAKS_CSV = os.path.join(get_path("output_dir"), "emg_audit", "subject_peaks.csv")
+FILE_PEAKS_CSV = os.path.join(get_path("output_dir"), "emg_audit", "file_peaks.csv")
+
+
+def _file_peak(path):
+    env = envelope(read_emg(path))
+    return os.path.splitext(os.path.basename(path))[0], env.max(axis=0)
+
+
+def file_peaks(jobs=None, recompute=False):
+    """Peak envelope (volts) of every channel of every EMG file, all 30 tasks. Cached."""
+    if os.path.exists(FILE_PEAKS_CSV) and not recompute:
+        return pd.read_csv(FILE_PEAKS_CSV, dtype={"subject": str, "emg_trial": str})
+    from concurrent.futures import ProcessPoolExecutor
+    files = sorted(glob.glob(os.path.join(EMG_DIR, "*", "*.csv")))
+    with ProcessPoolExecutor(max_workers=jobs or os.cpu_count()) as ex:
+        res = list(ex.map(_file_peak, files, chunksize=8))
+    rows = [dict(group=os.path.basename(os.path.dirname(f)), emg_trial=t, subject=subject_of(t),
+                 task=int(t.split("_")[1]), **dict(zip(MUSCLES, pk)))
+            for f, (t, pk) in zip(files, res)]
+    T = pd.DataFrame(rows)
+    os.makedirs(os.path.dirname(FILE_PEAKS_CSV), exist_ok=True)
+    T.to_csv(FILE_PEAKS_CSV, index=False)
+    return T
+
+
+def subject_peaks(jobs=None, recompute=False):
+    """
+    Normalisation reference: each subject's peak envelope per muscle over ALL 30
+    tasks (the dataset has no MVC trials; this is the peak-dynamic method).
+    Excluded subjects, files and channels are left out (NaN). Also records the
+    task that set the peak and the ratio of the peak to the highest peak of any
+    *other* task (a single-file artefact shows up as a large ratio).
+    Cached to output/emg_audit/subject_peaks.csv. Returns {subject: (12,) volts}.
+    """
+    if os.path.exists(PEAKS_CSV) and not recompute:
+        T = pd.read_csv(PEAKS_CSV, dtype={"subject": str})
+        return {r.subject: np.array([getattr(r, m) for m in MUSCLES]) for r in T.itertuples()}
+    F = file_peaks(jobs, recompute)
+    F = F[~F.subject.isin(EXCLUDED_SUBJECTS) & ~F.emg_trial.isin(EXCLUDED_FILES)]
+    rows = []
+    for s, G in F.groupby("subject"):
+        r = dict(group=G.group.iloc[0], subject=s)
+        for m in MUSCLES:
+            if (s, m) in EXCLUDED_CHANNELS:
+                r[m], r[f"{m}_task"], r[f"{m}_ratio"] = np.nan, np.nan, np.nan
+                continue
+            per_task = G.groupby("task")[m].max().sort_values(ascending=False)
+            r[m], r[f"{m}_task"] = per_task.iloc[0], per_task.index[0]
+            r[f"{m}_ratio"] = per_task.iloc[0] / per_task.iloc[1]
+        rows.append(r)
+    os.makedirs(os.path.dirname(PEAKS_CSV), exist_ok=True)
+    pd.DataFrame(rows).to_csv(PEAKS_CSV, index=False)
+    return subject_peaks()
+
+
+def trial_patterns(task=12, points=101, normalise="all_tasks"):
     """
     Time-normalised activation patterns for every usable task trial.
 
     Returns (patterns, index): patterns is (n_trials, 12, points) envelopes, each
     resampled over the whole recording (0-100%; the EMG has no phase labels) and
-    divided by that subject's peak envelope for that muscle across their trials
-    of this task. Excluded subjects are dropped; excluded channels are NaN.
+    divided by that subject's peak envelope for that muscle: across all 30 tasks
+    (normalise="all_tasks", the decision of 2026-11-19) or across their trials of
+    this task only (normalise="task"). Excluded subjects are dropped; excluded
+    channels are NaN.
     index is a DataFrame of group / emg_trial / kin_trial / subject.
     """
     recs, envs = [], []
     for g in ("healthy", "stroke"):
         for p in sorted(glob.glob(os.path.join(EMG_DIR, g, f"*_{task}_*.csv"))):
             t = os.path.splitext(os.path.basename(p))[0]
-            if subject_of(t) in EXCLUDED_SUBJECTS:
+            if subject_of(t) in EXCLUDED_SUBJECTS or t in EXCLUDED_FILES:
                 continue
             env = envelope(read_emg(p))
             x = np.linspace(0, 1, len(env))
@@ -163,9 +225,10 @@ def trial_patterns(task=12, points=101):
             recs.append(dict(group=g, emg_trial=t, kin_trial=kinematics_name(t), subject=subject_of(t)))
             envs.append(res)
     idx, P = pd.DataFrame(recs), np.array(envs)
+    ref = subject_peaks() if normalise == "all_tasks" else None
     for s in idx.subject.unique():
         rows = np.where(idx.subject.values == s)[0]
-        peak = np.nanmax(P[rows], axis=(0, 2))                  # per muscle
+        peak = ref[s] if ref is not None else np.nanmax(P[rows], axis=(0, 2))
         P[rows] /= np.where(peak > 0, peak, np.nan)[None, :, None]
     return P, idx
 
