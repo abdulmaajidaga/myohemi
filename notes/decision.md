@@ -97,6 +97,15 @@ trunk r = 1.00, shoulder elevation r = 0.99 (1.9° RMS), elbow r = 1.00 (< 1°),
 
 `python -m myohemi.kinematics.ik --no-trunk-from-plate --no-free-girdle` reproduces variant (a).
 
+## 9. Impairment: weakness (Phase 1)
+
+| Decision | Evidence | Where |
+|---|---|---|
+| **Build on MyoSuite's extension points, not beside them.** | MyoSuite 3.1 already has uniform sarcopenia, 3CC-r fatigue, motor noise, reafferentation and an `ExcitationStage` hook (README's earlier "nothing in MyoSuite" claim was wrong and is corrected). | `impairment/weakness.py` |
+| **Two weakness mechanisms, kept separate:** muscle loss = scale a group's peak force (active and passive drop together, MuJoCo's muscle model); reduced neural drive = cap a group's excitation (passive unchanged), as a MyoSuite `ExcitationStage`. | Post-stroke weakness has both causes; keeping them apart lets calibration test which the data support. Tested: active torque of the weakened group scales exactly by the factor, other groups unchanged, factor 1 changes nothing, and the ceiling works inside `myoArmReachRandom-v0` through MyoSuite's `ExcitationStageWrapper`. | `apply_force_weakness`, `ActivationCeiling` |
+| **Muscle groups from the model's moment arms**, not from names. Elbow/forearm/wrist: largest generalised moment arm, direction anchored to one anatomically unambiguous muscle per hinge (brachialis, pronator quadratus, FCR, ECU) because hinge signs differ between MyoArm versions. Shoulder: 3D moment about the glenohumeral joint recovered by least squares (the shoulder axes are not orthogonal), read in anatomical axes from the scapula's neutral frame (OpenSim convention), at near-anatomical postures (15–30° elevation). | The vendored MyoArm and MyoSuite 3.1's arm (different joint/body names and sign conventions) now agree on all 50 shared muscles. Three earlier versions were wrong and caught by anatomy checks: hard-coded hinge signs, summing non-orthogonal axes, and an anterior axis taken from the radius origin (56° off). | `muscle_groups`, `output/impairment/muscle_groups.csv` |
+| **Open: two-joint muscles and ambiguous shoulder muscles.** By largest moment arm, short biceps → shoulder adductor and long triceps → shoulder external rotator; middle deltoid and supraspinatus → flexor (flexion and abduction moment arms are close); subscapularis → abductor. | Model-derived; differs from textbook primary actions. To decide. | |
+
 ---
 
 ## Open

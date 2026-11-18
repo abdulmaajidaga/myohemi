@@ -20,9 +20,13 @@ Levin, 2000) that clinicians track as a marker of impairment. This project:
 The second goal is the point. Today, if you want to test assistive control,
 rehabilitation robotics, or a motor-control hypothesis against an impaired human,
 there is no standard environment to do it in. MyoSuite 3.1 ships healthy models
-and a fatigue model, but searching all 1,136 files at `v3.1.0` returns **zero**
-hits for `stroke`, `hemi`, `impair`, `weak` or `sarcopenia`. That gap is the
-contribution.
+plus four generic muscle conditions -- sarcopenia (every muscle's peak force times
+one factor), 3CC-r fatigue, motor noise and reafferentation -- and an
+"excitation stage" extension point for custom transforms of the muscle commands.
+It has nothing stroke-specific: no weakness that differs by muscle group, no
+spasticity, no abnormal flexor synergy, no co-contraction, and no severity tied to
+the Fugl-Meyer score. That gap is the contribution, built on MyoSuite's own
+extension points rather than beside them.
 
 ### Data
 
@@ -54,7 +58,8 @@ folder names are dominant / tested limb (confirmed against the protocol paper).
 | `kinematics/ik.py` | Stage 4. IK on MyoSuite's MyoArm, scaled and calibrated per subject. 76 trials, marker RMS 5.2 mm healthy / 4.8 mm stroke; agrees with stage 3 at r = 0.99–1.00 (trunk, elbow) and 0.99 (shoulder elevation). |
 | `viz/replay.py` | Renders the IK motion on MyoArm (MP4 or live MuJoCo viewer). |
 | `paper/` | Manuscript. **Rejected from Journal of Biomechanics.** Every number in it came from the old pipeline (below). |
-| `impairment/`, `envs/` | **Empty.** The core contribution still to build. |
+| `impairment/weakness.py` | Phase 1, mechanism 1 of 4. Group-specific weakness as muscle loss (peak force) or reduced neural drive (activation ceiling, a MyoSuite excitation stage); muscle groups derived from each model's moment arms. Works on the vendored MyoArm and MyoSuite 3.1's own arm env. |
+| `envs/` | **Empty.** |
 
 **Every decision from the raw files to the IK, with its evidence, is in
 [`notes/decision.md`](notes/decision.md).** Read it before changing a stage.
