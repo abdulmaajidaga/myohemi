@@ -10,9 +10,6 @@ Only measured quantities and verified facts are used:
   - the rest period is the frames before the hand-labelled Pick event
     (data/phase_indices; the protocol has 3 s of rest before each task).
 
-Marker labels: whole-trial label swaps within a subject's session are undone
-first (preprocess.fix_label_swaps; SA_2 <-> SA_3 in 03_12_3, 04_12_4, 06_12_3).
-
 Landmarks:
   GH   shoulder centre: SCoRE between the humerus cluster (H_1-6) and the
        acromion triad (SA_1-3), pooled over the subject's included trials.
@@ -71,7 +68,7 @@ import pandas as pd
 from scipy.spatial.transform import Rotation
 
 from myohemi.data.audit import list_trials, read_raw, UP
-from myohemi.data.preprocess import kabsch, rebuild_marker, fix_label_swaps
+from myohemi.data.preprocess import kabsch, rebuild_marker
 from myohemi.kinematics.functional import CLUSTERS, score
 from myohemi.utils.config import get_path
 
@@ -196,9 +193,9 @@ def run(out_dir):
     rows = []
     for (g, subj), paths in sorted(by_subject.items()):
         Ms, kept = [], []
-        raw = {os.path.splitext(os.path.basename(p))[0]: read_raw(p) for p in paths}
-        swaps = {t: f"{cl}: {m} ({b}->{a} mm)" for t, cl, m, b, a in fix_label_swaps(raw)}
-        for t, M in raw.items():
+        for p in paths:
+            M = read_raw(p)
+            t = os.path.splitext(os.path.basename(p))[0]
             try:
                 _, rebuilt, info = rebuild_marker(M)
                 M["ELB_M"] = info["pred"]          # rebuilt in every frame (see EJC above)
@@ -227,7 +224,6 @@ def run(out_dir):
             H = heading_frame(M, rest)
             hand = 0.5 * (M["WRA"] + M["WRB"])[rest].mean(axis=0) - gh[rest].mean(axis=0)
             rows.append(dict(group=g, subject=subj, trial=t, status="ok", rest_frames=int(i0),
-                             label_swap_fixed=swaps.get(t, ""),
                              hand_anterior_at_rest_mm=round(float(hand @ H[:, 0]), 1),
                              elb_m_rebuilt_pct=round(100 * M["_rebuilt"].mean(), 1),
                              **{k: round(v, 2) for k, v in ginfo.items()}))
