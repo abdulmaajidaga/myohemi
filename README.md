@@ -111,6 +111,20 @@ mirroring them could roughly double the stroke cohort. Unconfirmed.
    average, resting shoulder elevation came out ~0°, and every shoulder angle in
    the manuscript is relative to the start pose rather than the trunk.
 
+10. **The whole IK pipeline assumed the wrong vertical axis.** The lab frame is
+    Vicon's default: **Z up**, X from the subject's right to left, −Y anterior.
+    `ik_clean.py`, `cs_plate.py` and the upright alignment below all assumed Y
+    up. Evidence (76 trials): the chest plate's CS_1→CS_2 edge, vertical in the
+    protocol's Figure 3, lies 0.91 along Z; CS_1→CS_4 lies 0.99 along X; the
+    table-to-mouth hand movement is 0.80 along Z; the hand rests in front (−Y) of
+    the acromion in 76/76 trials. With Z up, the plate stands on the sternum
+    leaning back ~22°, as anatomy predicts. This is the real cause of known
+    problem 8 (the trunk formula measured tilt about the plate's own normal) and
+    of the "65° tilt" in known problem 9. **Every trunk angle and every
+    orientation-dependent result so far is invalid**, including the "current"
+    IK numbers below; they remain only as a record until the rebuilt pipeline
+    (data audit → preprocessing → ISB angles → IK) replaces them.
+
 ### IK method changes (2026-11-18)
 
 Measured over the 76 processable trials, per-marker residual averaged per subject:

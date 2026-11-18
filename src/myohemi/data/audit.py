@@ -27,6 +27,15 @@ from scipy.signal import butter, filtfilt
 from myohemi.utils.config import get_path
 
 FS = 200.0
+
+# Lab frame (Vicon Nexus default, verified 2026-11-18): Z is UP, X runs from the
+# subject's right to left, Y points posterior. Evidence over 76 trials: the
+# chest plate's CS_1->CS_2 edge (vertical in the protocol's Figure 3) is 0.91
+# along Z, CS_1->CS_4 is 0.99 along X, and the table-to-mouth hand movement is
+# 0.80 along Z. (Everything before this was written assuming Y up.)
+UP = np.array([0.0, 0.0, 1.0])
+ANTERIOR = np.array([0.0, -1.0, 0.0])   # hand rests on the table at lower Y than the shoulder
+LEFT = np.array([1.0, 0.0, 0.0])        # subject's right -> left
 CORE_MARKERS = ["WRA", "WRB", "ELB_L", "ELB_M", "SA_1", "SA_2", "SA_3",
                 "CS_1", "CS_2", "CS_3", "CS_4",
                 "H_1", "H_2", "H_3", "H_4", "H_5", "H_6",
@@ -81,12 +90,12 @@ def gap_runs(missing):
 
 
 def anterior_axis(M):
-    """Horizontal anterior unit vector: reverse of the wrist's largest excursion
-    from rest (that excursion is the cup reaching the mouth). Lab Y is up."""
+    """Horizontal anterior unit vector: reverse of the wrist's largest horizontal
+    excursion from rest (that excursion is the cup coming to the mouth)."""
     w = np.nanmean([M["WRA"], M["WRB"]], axis=0)
-    exc = np.linalg.norm((w - w[0])[:, [0, 2]], axis=1)
+    exc = np.linalg.norm((w - w[0])[:, :2], axis=1)
     a = w[0] - w[int(np.nanargmax(exc))]
-    a[1] = 0.0
+    a[2] = 0.0
     return a / np.linalg.norm(a)
 
 
@@ -119,8 +128,8 @@ def audit(out_dir):
         # Chest plate at rest (first 0.25 s), in an anatomical-ish lab frame.
         cs = np.stack([M[f"CS_{i}"] for i in (1, 2, 3, 4)], axis=1)[:50].mean(axis=0)
         sa = np.mean([M[f"SA_{i}"] for i in (1, 2, 3)], axis=0)[:50].mean(axis=0)
-        ant, up = anterior_axis(M), np.array([0.0, 1.0, 0.0])
-        lat = np.cross(up, ant)
+        ant, up, lat = ANTERIOR, UP, LEFT
+        hand_in_front = bool((np.nanmean([M["WRA"], M["WRB"]], axis=0)[:50].mean(axis=0) - sa) @ ant > 0)
         c = cs.mean(axis=0)
         _, S, Vt = np.linalg.svd(cs - c)
         nrm, off = Vt[-1], c - sa
@@ -128,7 +137,7 @@ def audit(out_dir):
                           normal_up=round(abs(nrm @ up), 3), normal_anterior=round(abs(nrm @ ant), 3),
                           normal_lateral=round(abs(nrm @ lat), 3),
                           below_acromion_mm=round(-off @ up, 1), anterior_of_acromion_mm=round(off @ ant, 1),
-                          medial_lateral_of_acromion_mm=round(off @ lat, 1),
+                          left_of_acromion_mm=round(off @ lat, 1), hand_in_front_at_rest=hand_in_front,
                           out_of_plane_rms_mm=round(S[2] / 2, 2)))
         for m in ("WRA", "ELB_L", "SA_1", "CS_1", "H_1", "RU_1"):
             x = M[m]
@@ -151,7 +160,9 @@ def audit(out_dir):
 
 
 def summarise(T, G, Pl, N):
-    L = ["# Data audit", ""]
+    L = ["# Data audit", "",
+         "Lab frame: **Z up**, X subject right -> left, Y posterior (Vicon default; "
+         "see UP in audit.py for the evidence).", ""]
     L.append("## Cohort")
     L.append("")
     L.append("| group | folder | trials | subjects |")
@@ -178,8 +189,10 @@ def summarise(T, G, Pl, N):
                      f"longest gap {d.longest_gap_s.max():.2f} s; missing in the first frame in "
                      f"{d.missing_at_start.sum()} trials; entirely missing in {(d.missing_pct >= 100).sum()}.")
     L += ["", "## Chest plate (CS_1-4) at rest, included trials", ""]
+    L.append(f"Hand in front of the acromion at rest (checks anterior = -Y): "
+             f"{int(Pl.hand_in_front_at_rest.sum())}/{len(Pl)} trials.")
     for c in ["normal_up", "normal_anterior", "normal_lateral", "below_acromion_mm",
-              "anterior_of_acromion_mm", "medial_lateral_of_acromion_mm", "out_of_plane_rms_mm"]:
+              "anterior_of_acromion_mm", "left_of_acromion_mm", "out_of_plane_rms_mm"]:
         L.append(f"- {c}: mean {Pl[c].mean():.2f} (range {Pl[c].min():.2f} to {Pl[c].max():.2f})")
     L += ["", "## Noise (residual analysis, 4th-order Butterworth, zero-lag)", "",
           "RMS(raw - filtered), mm, mean over markers and trials:", "",

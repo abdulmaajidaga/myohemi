@@ -1,5 +1,7 @@
 # Data audit
 
+Lab frame: **Z up**, X subject right -> left, Y posterior (Vicon default; see UP in audit.py for the evidence).
+
 ## Cohort
 
 | group | folder | trials | subjects |
@@ -28,12 +30,13 @@ Markers with any gap: ELB_M. All other markers are complete in every included tr
 
 ## Chest plate (CS_1-4) at rest, included trials
 
-- normal_up: mean 0.90 (range 0.71 to 1.00)
-- normal_anterior: mean 0.33 (range 0.01 to 0.69)
-- normal_lateral: mean 0.17 (range 0.01 to 0.40)
-- below_acromion_mm: mean 74.52 (range 39.80 to 118.80)
-- anterior_of_acromion_mm: mean -13.66 (range -75.90 to 102.90)
-- medial_lateral_of_acromion_mm: mean -158.14 (range -187.20 to -132.20)
+Hand in front of the acromion at rest (checks anterior = -Y): 76/76 trials.
+- normal_up: mean 0.37 (range 0.00 to 0.69)
+- normal_anterior: mean 0.90 (range 0.71 to 1.00)
+- normal_lateral: mean 0.08 (range 0.01 to 0.20)
+- below_acromion_mm: mean 44.95 (range 0.80 to 92.30)
+- anterior_of_acromion_mm: mean 74.52 (range 39.80 to 118.80)
+- left_of_acromion_mm: mean 153.83 (range 131.80 to 183.40)
 - out_of_plane_rms_mm: mean 0.51 (range 0.01 to 1.43)
 
 ## Noise (residual analysis, 4th-order Butterworth, zero-lag)

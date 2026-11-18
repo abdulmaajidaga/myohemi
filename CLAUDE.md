@@ -11,6 +11,11 @@ reproducibility — do not install into it or upgrade it.
 
 ## Non-obvious things that will bite you
 
+- **The lab frame is Z-up** (Vicon default): X = subject's right -> left, -Y =
+  anterior. `ik_clean.py` and `cs_plate.py` predate this finding and assume Y up;
+  they are being replaced stage by stage (`data/audit.py` -> `data/preprocess.py`
+  -> ...). Do not build anything new on them.
+
 - **`_Sim` in `kinematics/ik_clean.py` must call `mujoco.mj_forward`.** MyoSuite's
   `SimScene` (removed in 3.x) did this implicitly. Without it `data.site_xpos` is
   all zeros and marker scaling silently collapses to a zero scale factor — the
