@@ -56,6 +56,8 @@ folder names are dominant / tested limb (confirmed against the protocol paper).
 | `viz/replay.py` | Renders the IK motion on MyoArm (MP4 or live MuJoCo viewer). |
 | `paper/` | Manuscript. **Rejected from Journal of Biomechanics.** Every number in it came from the old pipeline (below). |
 | `impairment/weakness.py` | Phase 1, mechanism 1 of 4. Group-specific weakness as muscle loss (peak force) or reduced neural drive (activation ceiling, a MyoSuite excitation stage); muscle groups derived from each model's moment arms. Works on the vendored MyoArm and MyoSuite 3.1's own arm env. |
+| `impairment/cocontraction.py` | Phase 1, mechanism 2 of 4. Antagonist co-activation proportional to agonist drive, plus a tonic floor, as a MyoSuite excitation stage. |
+| `data/emg.py`, `analysis/cocontraction_emg.py` | EMG reader, quality audit, all-task normalisation; co-contraction measured per subject (elbow CCI 0.40 healthy vs 0.67 stroke, p = 0.02). |
 | `envs/` | **Empty.** |
 
 **Every decision from the raw files to the IK, with its evidence, is in
@@ -103,6 +105,7 @@ patterns — and which deficit matters most?
 - Data audit, preprocessing, marker naming, model-free reference angles (stage 1–3).
 - IK on MyoArm, validated against the reference angles (stage 4).
 - Weakness mechanisms (`impairment/weakness.py`), MyoSuite-compatible.
+- Co-contraction mechanism (`impairment/cocontraction.py`); EMG audited, normalised, and elbow co-contraction measured in the patients.
 
 ### Step 1 — Deficits, parameterised from the literature
 All four as independent, switchable modifiers on MyoSuite's extension points.
@@ -213,7 +216,7 @@ src/myohemi/        installable package
   analysis/         elbow_limit_check.py, validate_ik.py
   viz/              replay.py (render IK motion on MyoArm)
   utils/            config loader
-  impairment/       EMPTY — muscle-level deficit parameterisation
+  impairment/       weakness.py, cocontraction.py (MyoSuite excitation stages)
   envs/             EMPTY — the Gymnasium benchmark env
 config/             settings.yaml, paths relative to repo root
 tests/              unittest regression tests

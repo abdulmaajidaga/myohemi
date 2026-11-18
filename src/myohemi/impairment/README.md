@@ -1,17 +1,14 @@
 # Impairment modelling
 
-Currently empty — this is the core research contribution still to be built.
+Post-stroke deficits as switchable modifiers on MyoSuite's extension points.
 
-Today the project's hemiparesis is **kinematic**: generated joint angles that
-look impaired. A benchmark needs it modelled at the muscle and neural level:
+| Deficit | Module | Form |
+|---|---|---|
+| Weakness | `weakness.py` | peak-force scaling (muscle loss) or `ActivationCeiling` excitation stage (reduced drive) |
+| Co-contraction | `cocontraction.py` | `CoContraction` excitation stage: antagonist drive = k × agonist drive, plus tonic floor |
+| Flexor synergy | — | to do (cross-joint coupling; same matrix form as co-contraction) |
+| Spasticity | — | to do (stretch reflex on fibre length and velocity) |
 
-- reduced max isometric force (weakness)
-- velocity-dependent stretch reflex (spasticity)
-- abnormal flexor-synergy coupling
-- elevated antagonist co-contraction
-
-The contribution is *calibrating* these parameters so simulated motion
-reproduces the FMA-stratified patient kinematics in `data/`.
-
-Precedent to follow: `myosuite.physics.fatigue` (the 3CC-r model) shows how
-MyoSuite parameterises a progressive physiological deficit.
+Muscle groups come from each model's moment arms (`weakness.muscle_groups`), so
+the stages work on the vendored MyoArm and on MyoSuite 3.1's own arm env.
+Decisions and evidence: `notes/decision.md` §9, §9b.
