@@ -270,14 +270,27 @@ class TestStage4IK(unittest.TestCase):
     def test_scaling_plausible(self):
         self.assertTrue(0.8 < self.info["s_upper"] < 1.25 and 0.8 < self.info["s_fore"] < 1.25)
 
-    def test_girdle_follows_myoarm_rhythm(self):
+    def test_girdle_rhythm_except_sternoclavicular(self):
+        import mujoco
         m, d = self.kin.m, self.kin.d
-        jid = lambda n: m.jnt_qposadr[__import__("mujoco").mj_name2id(m, __import__("mujoco").mjtObj.mjOBJ_JOINT, n)]
-        x = self.A.iloc[100][self.ik.INDEPENDENT].values.astype(float)
-        deg = [i for i, c in enumerate(self.ik.INDEPENDENT) if not c.startswith("root_t")]
-        x[deg] = np.radians(x[deg]); x[:3] /= 1000.0
+        jid = lambda n: m.jnt_qposadr[mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, n)]
+        names = self.kin.names
+        self.assertIn("sternoclavicular_r2", names)            # free by default
+        x = self.A.iloc[100][names].values.astype(float)
+        for i, c in enumerate(names):
+            x[i] = x[i] / 1000.0 if c.startswith("root_t") else np.radians(x[i])
         self.kin.set(x)
-        self.assertAlmostEqual(d.qpos[jid("sternoclavicular_r2")], -0.242 * d.qpos[jid("shoulder_elv")], places=9)
+        # the other couplings still hold exactly, e.g. acromioclavicular_r3 = 0.396 * shoulder_elv
+        self.assertAlmostEqual(d.qpos[jid("acromioclavicular_r3")], 0.396 * d.qpos[jid("shoulder_elv")], places=9)
+
+    def test_trunk_matches_plate(self):
+        p = os.path.join(get_path("output_dir"), "angles", "stroke", "S5_12_1.csv")
+        if not os.path.exists(p):
+            self.skipTest("stage-3 angles not generated")
+        L, n, i0 = pd.read_csv(p), None, self.rests[0].sum()
+        n = min(len(L), len(self.A))
+        a = self.A.trunk_forward_lean.values[:n] - self.A.trunk_forward_lean.values[:i0].mean()
+        self.assertGreater(np.corrcoef(a, L.trunk_flexion.values[:n])[0, 1], 0.99)
 
     def test_elbow_matches_landmarks(self):
         L = pd.read_csv(os.path.join(get_path("output_dir"), "angles", "stroke", "S5_12_1.csv")) \

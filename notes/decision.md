@@ -1,0 +1,107 @@
+# Pipeline decisions, from raw files to IK
+
+Every choice made between the raw MHH motion-capture CSVs and the joint angles,
+with the evidence behind it and the alternatives rejected. Ordered as the data
+flows. Recorded 2026-11-18. Numbers are reproducible from the commands given;
+commit hashes point at the change.
+
+Principle throughout: use only measured quantities and verified facts. Where
+something cannot be measured with this marker set, say so instead of assuming it.
+
+---
+
+## 0. Data and cohort
+
+| Decision | Evidence | Where |
+|---|---|---|
+| **Right arms only.** The pipeline uses the 76 top-level right-arm trials. All 30 left-arm trials sit in set-aside folders and are not used. | Protocol: healthy tested on the dominant hand, stroke on the impaired arm. The 2 left-handed healthy subjects (02, 10) and 8 left-affected stroke patients (S2, S6–S9, S18, S20, S21) are exactly the `tl = left` folders. | `data/audit.py` |
+| **Cohort is 18 healthy / 9 stroke subjects** in the used trials (52 / 24 trials). Across all folders there are 20 / 19 subjects. | Stage-1 audit, `output/audit/summary.md`. | `d759d9b` |
+| **`dl` / `tl` in folder names = dominant / tested limb.** | Matches the protocol paper's handedness and affected-side counts exactly. | — |
+| **`15_12_1` and `S12_12_1` cannot be processed.** `15_12_1` has no `ELB_M` at all (moved to `healthy/corrupted/`); `S12_12_1` captures `ELB_M` in 3 frames, too few to measure the subject's upper arm. | Audit; stage 3/4 report them as skipped. | — |
+| **Phase labels are hand-made and irreplaceable.** Pick / Drink / Place frames per trial, kept in `data/phase_indices/` and tracked in git. | Clicked in the old `phase_selector.py`; no code can regenerate them. | — |
+
+## 1. Lab frame
+
+| Decision | Evidence | Where |
+|---|---|---|
+| **Z is up**, X runs from the subject's right to left, −Y is anterior (Vicon's default). | The chest plate's `CS_1→CS_2` edge (vertical in the protocol's Figure 3) lies 0.91 along Z; `CS_1→CS_4` lies 0.99 along X; the table-to-mouth hand movement is 0.80 along Z; the resting hand is in front (−Y) of the acromion in 76/76 trials. | `4f3fb42` |
+| *Rejected: Y up.* The original pipeline assumed it. That made the chest plate look "flat", broke the trunk formula (it measured tilt about the plate's own normal) and produced the old "65° tilt" alignment. Every orientation result made before this is invalid. | | |
+
+## 2. Reading the markers (stage 2)
+
+| Decision | Evidence | Where |
+|---|---|---|
+| **No low-pass filter.** | Residual analysis: filtering at 6 Hz changes markers by 0.01 mm RMS (4 Hz: 0.06 mm). The data were smoothed before release; the old 2 Hz filter removed only real movement (0.6 mm RMS). | `data/preprocess.py`, `8cc5124` |
+| **No interpolation of gaps.** | Only `ELB_M` ever has gaps (65/76 trials, 30% of frames on average, up to 99.9%); the other 20 markers are complete, i.e. gap-filled by the dataset authors. Straight-line filling invented elbow trajectories (in `S12_12_1` from a single visible frame). | `8cc5124` |
+| *Rejected: the old pipeline's averaging of the three acromion markers into a "shoulder" point.* It sits on the skin over the acromion, not at the joint. Individual markers are used instead. | | |
+
+## 3. Marker names
+
+| Decision | Evidence | Where |
+|---|---|---|
+| **Acromion markers named by position:** most anterior = `SA_2`, most posterior = `SA_1`, the one on top = `SA_3`. Applied to every trial; changes 5 (`03_12_2`, `03_12_4`, `04_12_4`, `06_12_2`, `06_12_4`), whose released names of `SA_2` and `SA_3` are swapped. | 111/116 trials share that arrangement (protocol Figure 3 and the user's reading of `S16_12_1`). In the 5, `SA_3` is in front and `SA_2` on top; relative to the chest plate their positions are exchanged to within 0.2–1.6 mm. Front/back is used, not height: `SA_1` and `SA_3` are nearly level and their height order flips in 30 trials with front/back unchanged. | `preprocess.assign_acromion_by_position`, `3e3ffa6` |
+| *Rejected: majority vote within a subject.* It "fixed" the one correct trial of subjects 03 and 06 to match their two wrong ones. Reverted in `590ffdf`. | | |
+| **Forearm cluster named by position:** `RU_2` (distal) and `RU_1` (proximal) on the `WRA` side, `RU_3` and `RU_4` on the `WRB` side, as in the protocol figure (palm forward). | Measured along the `WRA→WRB` line perpendicular to the forearm, the released names match in all 30 left-arm trials and are mirrored in all 86 right-arm trials (26–64 mm margins; the two pairs never disagree). The names follow the cluster, not the anatomy. | `preprocess.assign_forearm_by_position`, `40d5c19` |
+| **`WRA` is the thumb (radial) side, `WRB` the other side.** | Protocol figure; Vicon's standard wrist-bar convention. Two physical tests from the data were inconclusive, so this rests on the protocol. | — |
+| **Not a ladder.** Only `WRA`/`WRB` and `ELB_L`/`ELB_M` straddle the limb. `RU_1–4` and `H_1–6` are patches on the outer side of the forearm and upper arm (`RU_1` and `RU_4` are both nearer `ELB_L` than `ELB_M` in 106–108/108 trials; the `H` "rungs" run front-to-back, 88° from the epicondyle line). | | |
+
+## 4. `ELB_M` (medial epicondyle)
+
+| Decision | Evidence | Where |
+|---|---|---|
+| **Excluded from IK tracking.** | The upper-arm cluster (`H_1–6`) and `ELB_L` already fix the humerus; using `ELB_M` only where seen would make the fit switch between data sets frame to frame. | `kinematics/ik.py` (`TRACKED`) |
+| **Rebuilt for the model-free angles (stage 3) only**, from the rigid body `ELB_L + H_1–6` (Kabsch), and **used rebuilt in every frame**, not only where occluded. | Held-out error 6–9 mm median (time-separated split). Mixing measured and rebuilt positions put steps into the forearm angle: 1.67°/frame at the switches vs 0.055° elsewhere. | `preprocess.rebuild_marker`, `landmark_angles.py` |
+| *Rejected: rebuilding from the opposite pairs' widths and directions ("ladder").* Off by 74–116 mm, because the neighbouring pairs are not parallel to the epicondyle line. A distance-only version (trilateration to `ELB_L`, `H_1–6`) works (8–10 mm) but is slightly worse than the rigid body. | | |
+| *Rejected: functional elbow axis (SARA) as a substitute.* It lies 11–16° from the epicondyle line. | | |
+
+## 5. Shoulder centre (GH)
+
+| Decision | Evidence | Where |
+|---|---|---|
+| **Functional centre (SCoRE)** between the upper-arm cluster and the acromion triad, **pooled over the subject's trials**. | Per trial it is poorly determined (estimates from the two halves of a trial differ by 23 mm) because the humerus moves only 12–14° relative to the scapula, mostly in one plane. Pooled, leaving one trial out moves it 4.0 mm (median over subjects); after the acromion naming fix subject 03 went from 50 to 3.3 mm. Worst: subject 08 (~17 mm, smallest shoulder movement). | `kinematics/functional.py`, `landmark_angles.subject_gh` |
+
+## 6. Model-free angles (stage 3: the independent reference)
+
+| Decision | Evidence | Where |
+|---|---|---|
+| **Arm angles relative to gravity and the measured heading**, not to a thorax anatomical frame. Heading per trial from the chest plate's across-chest edge. | The marker set has no thorax landmarks (C7, T8, IJ, PX). The chest plate sits 2–42° off vertical depending on the subject, so its axes are not anatomical axes. | `kinematics/landmark_angles.py` |
+| **Trunk angles are change from rest** (the frames before the labelled Pick; the protocol has 3 s of rest), in 3 axes: forward lean, sideways lean, twist. Signs: + forward, + towards the right, + turning left. | Absolute trunk posture is not measurable with this marker set. A sign error in forward lean (stage 3 had it backwards) was caught by comparing with stage 4 and fixed in `ba81d3f`. | |
+| *Rejected: the first 5 frames as the baseline, ±40° clipping, rejecting tilts > 30°, sideways lean forced to 0.* | Arbitrary choices in the old pipeline. | |
+| **Pronation: 0 = palm forward**, as the angle from the lateral→medial epicondyle line to the radial→ulnar wrist line about the forearm axis. | Valid because `WRA` is the thumb side. Subject means: 115–126° at rest. | `d49a892` |
+| **Elbow flexion = angle between the upper-arm and forearm axes.** | Matches the ISB flexion component; the carrying angle lowers the 3D value slightly. | |
+
+## 7. Model
+
+| Decision | Evidence | Where |
+|---|---|---|
+| **MyoSuite 3.1's MyoArm, with its joint ranges unchanged**, plus our trunk on a movable base (x/y/z, twist, then sideways and forward lean at L4/L5). | The user checked MyoSuite's ranges against their paper. Widened ranges found in the vendored model (elbow −11° to 149°, wrist ±69°/±34°) were reverted (`404fc6c`); a test enforces identity with MyoSuite. | `models/.../myoarm_ik.xml` |
+| **Elbow flexion limit relaxed to 150° at load time, for the experiments.** | Model-free peak flexion exceeds MyoSuite's 130° in 29/75 trials (max 147.8°). Not caused by the `ELB_M` rebuild (measured `ELB_M` gives the same peak), the definition, or the shoulder centre; after a worst-case skin-artefact allowance, 19 trials from 9 subjects still exceed 130°. The IK never reaches 150°. | `analysis/elbow_limit_check.py`, `a692969` |
+| **Wrist flexion/deviation and the 20 finger joints pinned at 0.** | No marker on the hand. Left free, the solver bent the wrist to its limits to hide marker error and the fingers kept random start values. | |
+| **Shoulder rhythm: 9 of MyoArm's 11 joint couplings enforced; the 2 sternoclavicular joints are free.** | See stage 4. | |
+
+## 8. IK (stage 4)
+
+| Decision | Evidence | Where |
+|---|---|---|
+| **Scaling: the model is scaled to the subject**, upper arm and forearm separately (GH → elbow centre, elbow centre → wrist centre). | The data are no longer squeezed to fit the model. Factors 0.86–1.13. | `ik.calibrate` |
+| **Calibration at rest:** pose the model from anatomical landmarks only (GH, epicondyles, styloids, matched to MyoArm's own marker sites), then place every marker's site where it sits on its bone (median over rest frames). | | |
+| **Trunk from the chest plate alone, then the arm with the trunk held** (each segment's pose from its own markers). | With one global fit, trunk forward lean agreed poorly with the plate (r = 0.10 on 6 subjects): the plate's markers are 3–5 cm apart, so tilting the model's trunk costs little error at the plate and buys a lot at the arm. | `ik.track` |
+| **Sternoclavicular joints free of the rhythm.** | MyoArm's fixed rhythm cannot follow a shoulder that shrugs or pushes forward. With the trunk from the plate and the full rhythm, shoulder residuals rose to 7.6 mm; freeing the two sternoclavicular joints brings them back (5 mm) while the trunk stays exact. Freeing them alone, in a global fit, did nothing: the trunk was absorbing the shoulder movement. The collarbone moves ~4–6° from rest to mouth. | `ik.Kin(free_girdle=True)` |
+| **Solver: bounded nonlinear least squares per frame** (scipy TRF), analytic MuJoCo Jacobians, equal marker weights, warm start. | Replaces the old damped solver with hand-set damping weights, 20 random restarts and recovery thresholds. | |
+| **Variant comparison (6 subjects)** | (a) global fit, full rhythm: RMS 3.9 mm, trunk vs plate r = 0.10. (c) plate trunk, full rhythm: 6.8 mm, acromion 7.6 mm. **(d) plate trunk, free sternoclavicular: 4.7 mm, trunk r = 1.00, shoulder elevation r = 0.99 (chosen).** | `ba81d3f`; viewer: IK shoulder comparison artifact |
+
+**Result (75 trials, `output/ik4/ik_report.csv`):** marker RMS 5.2 mm healthy, 4.4 mm stroke
+(subject means). Against the model-free angles (`output/ik4/validation.csv`): trunk r = 0.99–1.00,
+shoulder elevation r = 0.97–0.99 (1.6–2.3° RMS), elbow r = 1.00 (< 1°), pronation r = 0.88–0.96
+(different zero).
+
+`python -m myohemi.kinematics.ik --no-trunk-from-plate --no-free-girdle` reproduces variant (a).
+
+---
+
+## Open
+
+- **Subject 08's shoulder centre** varies ~17 mm between trials (smallest shoulder movement in the cohort).
+- **Left-arm trials** (10 more stroke patients): need mirroring into the right-arm model before use.
+- **The old pipeline** (`ik_clean.py`, `cs_plate.py`, `trc_data_scaler.py`, `--original`, `output/ik/`) still exists for comparison and is to be deleted.
+- **README / CLAUDE.md** still describe parts of the old pipeline.

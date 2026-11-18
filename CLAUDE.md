@@ -1,5 +1,10 @@
 # CLAUDE.md
 
+## Pipeline decisions
+`notes/decision.md` records every choice from the raw CSVs to the IK (lab frame,
+marker naming, ELB_M, shoulder centre, model, solver) with its evidence. Read it
+before changing any stage, and add to it when a decision changes.
+
 ## Read README.md first
 It holds the project description, current state, the known problems with the
 rejected manuscript, and the platform/paper roadmaps. Do not duplicate it here.

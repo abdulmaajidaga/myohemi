@@ -8,9 +8,9 @@ Model: models/myo_sim/arm/myoarm_ik.xml (MyoArm + trunk on a movable base).
 Solved per frame: 11 independent coordinates --
     root_tx/ty/tz, trunk_axial_rotation, trunk_lateral_lean, trunk_forward_lean,
     elv_angle, shoulder_elv, shoulder_rot, elbow_flexion, pro_sup.
-Shoulder girdle: MyoArm's 11 joint-equality constraints (scapulohumeral rhythm)
-are enforced exactly -- the girdle joints are functions of shoulder_elv and
-elv_angle, not free. Wrist flexion/deviation and the 20 finger DOFs are pinned at
+Shoulder girdle: MyoArm's joint-equality constraints (scapulohumeral rhythm)
+are enforced exactly except the two sternoclavicular ones, which are solved as
+free coordinates (see Tracking). Wrist flexion/deviation and the 20 finger DOFs are pinned at
 0 (no marker on the hand).
 
 Per subject (included right-arm trials only):
@@ -30,10 +30,16 @@ Per subject (included right-arm trials only):
       chest plate;
    b. place every marker's site where it sits on its body in that pose
       (median over rest frames of the subject's trials).
-4. Tracking: per frame, bounded nonlinear least squares (scipy TRF) on all
-   markers except ELB_M, equal weights, analytic Jacobian from MuJoCo, started
-   from the previous frame (frame 0 from the calibrated rest pose). No damping,
-   no restarts, no thresholds.
+4. Tracking (defaults chosen 2026-11-18, see notes/decision.md):
+   per frame, the trunk/base coordinates are solved from the four chest-plate
+   markers alone; then the arm (all other markers except ELB_M) with the trunk
+   held. Bounded nonlinear least squares (scipy TRF), equal weights, analytic
+   MuJoCo Jacobians, warm start; no damping, restarts or thresholds.
+   The two sternoclavicular joints are free of MyoArm's shoulder rhythm (the
+   other 9 couplings are enforced): with the rhythm fixed and one global fit,
+   shoulder-girdle motion was absorbed as fake trunk lean (trunk vs plate
+   r = 0.10). --no-trunk-from-plate --no-free-girdle restores the global fit
+   with MyoSuite's full rhythm.
 
 Joint limits: MyoSuite's, except elbow flexion relaxed to 150 deg (measured
 model-free flexion exceeds 130 deg in 29/75 trials; analysis/elbow_limit_check).
@@ -115,9 +121,9 @@ FREE_GIRDLE_JOINTS = ["sternoclavicular_r2", "sternoclavicular_r3"]
 class Kin:
     """Independent-coordinate kinematics with MyoArm's joint couplings enforced.
 
-    free_girdle=True (experimental, option b): the two sternoclavicular joints are
-    released from their couplings to shoulder_elv and solved as independent
-    coordinates (appended after INDEPENDENT); every other coupling stays.
+    free_girdle=True (the default used by calibrate/run): the two sternoclavicular
+    joints are released from their couplings to shoulder_elv and solved as
+    independent coordinates (appended after INDEPENDENT); the other 9 couplings stay.
     """
 
     def __init__(self, m, free_girdle=False):
@@ -246,7 +252,7 @@ def model_lengths(m):
     return float(np.linalg.norm(b("ulna") - b("humerus"))), float(np.linalg.norm(b("lunate") - b("ulna")))
 
 
-def calibrate(trials, ghs, rest_masks, step=5, free_girdle=False):
+def calibrate(trials, ghs, rest_masks, step=5, free_girdle=True):
     """Scale the model and place marker sites for one subject. Returns (model, kin, info)."""
     m0 = build_model()
     mu, mf = model_lengths(m0)
@@ -297,7 +303,7 @@ TRUNK_COORDS = ["root_tx", "root_ty", "root_tz", "trunk_axial_rotation",
 THORAX_MARKERS = ["CS_1", "CS_2", "CS_3", "CS_4"]
 
 
-def track(kin, M, rest, x_rest, trunk_from_plate=False):
+def track(kin, M, rest, x_rest, trunk_from_plate=True):
     """Solve every frame of one trial. Returns (angles DataFrame, residual (n, k) mm).
 
     trunk_from_plate: solve the trunk/base coordinates from the chest-plate
@@ -355,7 +361,7 @@ def rest_pose(kin, M, rest):
     return x
 
 
-def run(out_dir, subjects=None, free_girdle=False, trunk_from_plate=False):
+def run(out_dir, subjects=None, free_girdle=True, trunk_from_plate=True):
     ph = _phase()
     by = defaultdict(list)
     for g, folder, p in list_trials():
@@ -402,10 +408,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Stage 4 IK")
     ap.add_argument("--out", default=os.path.join(get_path("output_dir"), "ik4"))
     ap.add_argument("--subjects", nargs="+", default=None)
-    ap.add_argument("--free-girdle", action="store_true",
-                    help="experimental: release the sternoclavicular joints from the shoulder rhythm")
-    ap.add_argument("--trunk-from-plate", action="store_true",
-                    help="trunk from the chest plate alone, then the arm with the trunk held")
+    ap.add_argument("--free-girdle", action=argparse.BooleanOptionalAction, default=True,
+                    help="sternoclavicular joints free of the shoulder rhythm (default; --no-free-girdle = MyoSuite's rhythm)")
+    ap.add_argument("--trunk-from-plate", action=argparse.BooleanOptionalAction, default=True,
+                    help="trunk from the chest plate alone, then the arm (default; --no-trunk-from-plate = one global fit)")
     a = ap.parse_args(argv)
     run(a.out, set(a.subjects) if a.subjects else None, free_girdle=a.free_girdle,
         trunk_from_plate=a.trunk_from_plate)
