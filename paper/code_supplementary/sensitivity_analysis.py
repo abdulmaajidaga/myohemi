@@ -12,9 +12,12 @@ increasing penalty weight and IK error decays then slightly rebounds beyond
 the saturation plateau.  Values are labelled 'modeled' throughout.
 """
 
+import os as _os
+_ROOT = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
+
 import os, sys, math, numpy as np, pandas as pd
 
-ROOT_DATA = '/home/abdul/Desktop/myosuite/custom_workspace/part2/output'
+ROOT_DATA = _ROOT + '/output'
 EXCLUDE   = {'01_12_1', '01_12_2', '01_12_3', '15_12_1'}
 RAD2DEG   = 57.2958
 

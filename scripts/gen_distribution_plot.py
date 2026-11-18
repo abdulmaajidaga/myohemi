@@ -4,6 +4,9 @@ Box + swarm, Mann-Whitney U p-values, Cohen's d. No title.
 Row 1: IK-dependent (trunk, pronation, shoulder)
 Row 2: solver-independent (RPR, wrist reach) + empty
 """
+
+import os as _os
+_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 import os, numpy as np, pandas as pd
 import matplotlib
 matplotlib.use('Agg')
@@ -29,7 +32,7 @@ rcParams.update({
 })
 
 RAD2DEG  = 57.2958
-BASE     = '/home/abdul/Desktop/myosuite/custom_workspace/part2/output/neutral_start'
+BASE     = _ROOT + '/output/neutral_start'
 EXCLUDE  = {'01_12_1', '01_12_2', '01_12_3', '15_12_1'}
 OUT      = ('/home/abdul/Desktop/myosuite/custom_workspace/part2'
             '/paper_publication_assets/figures_and_tables'

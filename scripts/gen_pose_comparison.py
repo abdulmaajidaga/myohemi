@@ -1,15 +1,18 @@
+
+import os as _os
+_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 import os, numpy as np, math, matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import mujoco
 
-MOT_S   = "/home/abdul/Desktop/myosuite/custom_workspace/part2/output/neutral_start/stroke/mot/S14_12_3.mot"
-MOT_H   = "/home/abdul/Desktop/myosuite/custom_workspace/part2/output/neutral_start/healthy/mot/09_12_2.mot"
-TRC_S   = "/home/abdul/Desktop/myosuite/custom_workspace/part2/output/neutral_start/stroke/trc/S14_12_3.trc"
-TRC_H   = "/home/abdul/Desktop/myosuite/custom_workspace/part2/output/neutral_start/healthy/trc/09_12_2.trc"
-MODEL   = "/home/abdul/Desktop/myosuite/custom_workspace/models/model/myo_sim/arm/myoarm_trunk_viz.xml"
-OUT     = ("/home/abdul/Desktop/myosuite/custom_workspace/part2/"
-           "paper_publication_assets/latex_submission/pose_comparison.png")
+MOT_S   = _ROOT + "/output/neutral_start/stroke/mot/S14_12_3.mot"
+MOT_H   = _ROOT + "/output/neutral_start/healthy/mot/09_12_2.mot"
+TRC_S   = _ROOT + "/output/neutral_start/stroke/trc/S14_12_3.trc"
+TRC_H   = _ROOT + "/output/neutral_start/healthy/trc/09_12_2.trc"
+MODEL   = _ROOT + "/src/myohemi/models/myo_sim/arm/myoarm_trunk_viz.xml"
+OUT     = (_ROOT + "/"
+           "paper/latex_submission/pose_comparison.png")
 R2D = 180.0 / np.pi
 
 # ── IO ────────────────────────────────────────────────────────────────────────
