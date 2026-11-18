@@ -1,0 +1,117 @@
+group,folder,trial,SA2_ant_margin,SA3_minus_SA1_height,RU2_minus_RU3_ru,H_lat_minus_med,RU1_minus_RU4_ml
+healthy,.,01_12_1,39.3,15.2,25.5,,
+healthy,.,01_12_2,40.2,17.8,25.8,,
+healthy,.,01_12_3,39.8,15.8,25.2,,
+healthy,.,03_12_2,-37.9,-19.2,46.0,,
+healthy,.,03_12_3,37.8,8.2,46.2,-3.8,-6.8
+healthy,.,03_12_4,-38.1,-18.9,46.8,,
+healthy,.,04_12_2,41.0,10.6,59.2,,
+healthy,.,04_12_3,41.1,11.0,58.4,,
+healthy,.,04_12_4,-41.2,-17.1,64.0,,
+healthy,.,05_12_1,32.6,5.2,58.0,,
+healthy,.,05_12_4,31.5,2.1,59.0,,
+healthy,.,05_12_5,30.8,2.1,57.1,,
+healthy,.,06_12_2,-37.1,-18.2,65.0,,
+healthy,.,06_12_3,36.4,14.1,63.6,-4.9,-32.5
+healthy,.,06_12_4,-38.0,-13.5,60.3,-0.6,-30.6
+healthy,.,07_12_2,38.2,10.6,41.1,,
+healthy,.,07_12_3,37.1,11.0,41.1,,
+healthy,.,07_12_4,37.8,10.6,41.5,,
+healthy,.,08_12_1,49.0,32.2,43.7,,
+healthy,.,08_12_2,48.8,31.2,45.6,1.2,-4.1
+healthy,.,08_12_4,48.6,30.4,45.3,6.3,1.3
+healthy,.,09_12_1,41.9,25.0,40.9,4.0,-9.2
+healthy,.,09_12_2,41.5,24.5,39.4,4.6,-8.9
+healthy,.,09_12_3,42.4,24.6,39.5,6.3,-7.1
+healthy,.,11_12_1,16.1,-6.9,58.1,,
+healthy,.,11_12_2,20.6,-1.7,56.6,-10.3,-13.9
+healthy,.,11_12_3,19.8,-3.4,57.1,,
+healthy,.,12_12_1,31.0,13.9,41.4,,
+healthy,.,12_12_2,30.5,12.9,39.3,,
+healthy,.,12_12_3,30.2,12.7,41.6,,
+healthy,.,13_12_1,16.0,-1.7,51.7,,
+healthy,.,13_12_2,15.3,-2.6,51.3,-10.4,-37.5
+healthy,.,13_12_3,18.4,0.1,51.2,-10.6,-39.1
+healthy,.,14_12_1,25.7,-0.2,34.3,,
+healthy,.,14_12_2,28.7,-1.4,35.1,,
+healthy,.,14_12_3,26.8,-0.7,34.5,,
+healthy,.,15_12_2,28.4,15.6,49.5,-7.8,-26.8
+healthy,.,15_12_3,30.1,16.4,49.7,-6.3,-24.1
+healthy,.,16_12_1,27.1,4.3,44.3,,
+healthy,.,16_12_2,27.8,0.5,44.1,,
+healthy,.,16_12_3,26.6,2.7,44.3,,
+healthy,.,18_12_1,45.9,3.5,41.6,,
+healthy,.,18_12_2,47.8,4.8,41.8,8.4,-21.8
+healthy,.,18_12_3,47.7,5.2,41.7,,
+healthy,.,19_12_1,16.4,5.7,54.3,,
+healthy,.,19_12_2,17.1,5.7,54.4,,
+healthy,.,22_12_2,47.6,7.1,46.0,5.0,-13.4
+healthy,.,22_12_3,47.0,7.1,46.1,4.2,-14.5
+healthy,.,22_12_4,48.8,7.0,46.5,5.5,-11.5
+healthy,.,23_12_3,23.3,1.6,42.4,,
+healthy,.,23_12_4,23.1,1.8,42.4,-3.6,4.0
+healthy,.,23_12_5,24.1,2.0,41.7,-1.3,8.2
+healthy,corrupted,15_12_1,27.1,15.9,49.4,,
+healthy,tl = left,02_12_1,28.7,20.3,-43.8,,
+healthy,tl = left,02_12_3,29.6,19.5,-49.7,1.7,-4.9
+healthy,tl = left,02_12_4,29.8,19.5,-50.0,1.6,-6.4
+healthy,tl = left,10_12_2,34.6,15.1,-30.0,-1.3,46.1
+healthy,tl = left,10_12_3,32.9,16.8,-37.0,1.9,48.5
+healthy,tl = left,10_12_4,33.0,16.5,-36.9,1.7,48.3
+stroke,.,S11_12_1,33.4,6.9,76.0,,
+stroke,.,S11_12_2,33.6,8.6,75.8,,
+stroke,.,S11_12_3,32.9,7.3,75.8,,
+stroke,.,S12_12_1,32.0,5.3,63.9,,
+stroke,.,S13_12_1,32.1,4.4,56.9,,
+stroke,.,S13_12_2,31.3,4.0,57.2,-17.3,-49.8
+stroke,.,S13_12_3,31.5,4.3,57.2,-18.0,-49.7
+stroke,.,S14_12_1,49.6,24.5,41.8,,
+stroke,.,S14_12_2,48.2,23.3,41.0,,
+stroke,.,S14_12_3,49.0,27.1,41.2,,
+stroke,.,S16_12_1,33.9,0.8,50.2,,
+stroke,.,S16_12_2,35.2,2.5,50.4,,
+stroke,.,S16_12_3,35.7,5.3,50.4,,
+stroke,.,S1_12_2,24.4,-8.4,59.5,3.2,-49.7
+stroke,.,S1_12_3,27.7,2.1,61.3,2.5,-52.5
+stroke,.,S3_12_1,41.7,17.4,33.1,5.3,-21.9
+stroke,.,S3_12_2,39.7,15.1,32.2,,
+stroke,.,S3_12_3,40.1,15.5,33.7,7.6,-22.1
+stroke,.,S4_12_1,27.5,11.8,46.3,-3.4,-38.1
+stroke,.,S4_12_2,26.2,10.4,46.2,-5.4,-38.5
+stroke,.,S4_12_3,26.1,8.9,45.7,-3.3,-37.9
+stroke,.,S5_12_1,45.4,16.0,41.5,,
+stroke,.,S5_12_2,46.7,13.8,37.5,-14.1,-21.8
+stroke,.,S5_12_3,45.2,12.9,38.5,-13.8,-21.9
+stroke,"corrupted (dl=right , tl=right)",S12_12_2,34.0,7.6,62.8,,
+stroke,"corrupted (dl=right , tl=right)",S12_12_3,33.8,7.5,59.6,,
+stroke,"corrupted (dl=right , tl=right)",S19_12_1,28.2,23.9,60.9,,
+stroke,"corrupted (dl=right , tl=right)",S19_12_2,28.6,23.7,60.5,,
+stroke,"corrupted (dl=right , tl=right)",S19_12_3,28.9,23.7,60.0,,
+stroke,"don't focus rn/dl = left, tl = left",S2_12_1,34.5,22.4,-52.4,9.0,20.2
+stroke,"don't focus rn/dl = left, tl = left",S2_12_2,34.0,22.3,-52.9,10.0,20.7
+stroke,"don't focus rn/dl = left, tl = left",S2_12_3,34.4,21.9,-52.9,8.0,20.1
+stroke,"don't focus rn/dl = left, tl = right",S17_12_1,36.2,18.6,49.7,,
+stroke,"don't focus rn/dl = left, tl = right",S17_12_2,38.1,21.3,49.8,,
+stroke,"don't focus rn/dl = left, tl = right",S17_12_3,37.8,18.6,49.9,,
+stroke,"don't focus rn/dl = right, tl = left",S18_12_1,43.2,-5.6,-40.8,-10.6,-5.8
+stroke,"don't focus rn/dl = right, tl = left",S18_12_2,43.6,-5.4,-40.9,-9.8,-4.9
+stroke,"don't focus rn/dl = right, tl = left",S18_12_3,43.5,-5.7,-41.9,-9.9,-5.2
+stroke,"don't focus rn/dl = right, tl = left",S20_12_1,35.3,19.7,-65.1,,
+stroke,"don't focus rn/dl = right, tl = left",S20_12_2,31.4,14.2,-66.8,,
+stroke,"don't focus rn/dl = right, tl = left",S20_12_3,31.4,15.6,-66.8,,
+stroke,"don't focus rn/dl = right, tl = left",S21_12_1,48.0,9.6,-40.1,,
+stroke,"don't focus rn/dl = right, tl = left",S21_12_2,47.7,10.2,-40.6,,
+stroke,"don't focus rn/dl = right, tl = left",S21_12_3,48.1,10.9,-40.6,,
+stroke,"don't focus rn/dl = right, tl = left",S6_12_1,36.0,9.4,-36.7,,
+stroke,"don't focus rn/dl = right, tl = left",S6_12_2,37.4,11.9,-39.8,,
+stroke,"don't focus rn/dl = right, tl = left",S6_12_3,37.1,11.9,-38.5,10.2,54.8
+stroke,"don't focus rn/dl = right, tl = left",S7_12_1,32.6,12.1,-59.8,,
+stroke,"don't focus rn/dl = right, tl = left",S7_12_2,32.1,13.2,-62.4,13.1,24.9
+stroke,"don't focus rn/dl = right, tl = left",S7_12_3,31.0,9.3,-61.6,,
+stroke,"don't focus rn/dl = right, tl = left",S8_12_1,33.0,8.6,-51.6,6.3,29.1
+stroke,"don't focus rn/dl = right, tl = left",S8_12_2,33.0,8.2,-51.5,6.2,29.3
+stroke,"don't focus rn/dl = right, tl = left",S8_12_3,32.3,7.4,-51.7,7.0,29.1
+stroke,"don't focus rn/dl = right, tl = left",S9_12_1,47.3,18.0,-38.8,-4.3,13.8
+stroke,"don't focus rn/dl = right, tl = left",S9_12_2,49.0,25.8,-38.5,-3.7,9.8
+stroke,"don't focus rn/dl = right, tl = left",S9_12_3,47.3,24.8,-38.5,-4.6,9.1
+stroke,outlier,S1_12_1,27.2,5.0,59.4,5.7,-53.3
