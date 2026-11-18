@@ -28,6 +28,26 @@ MUSCLES = ["deltoid_clav", "biceps", "triceps", "flex_dig_sup", "ext_digitorum",
            "flex_carpi_rad", "abd_poll_brevis", "abd_digiti_min"]
 EMG_DIR = os.path.join(get_project_root(), "data", "emg")
 
+# Exclusions from the quality audit (output/emg_audit, notes/decision.md), dropped
+# rather than filtered: a notch filter would hide the problem, not restore the signal.
+EXCLUDED_SUBJECTS = {
+    "1": "strong 50 Hz mains on every channel in every trial; most low-SNR channels",
+}
+EXCLUDED_CHANNELS = {   # (subject, muscle): reason
+    ("S19", "deltoid_clav"): "baseline ~2.5 mV (~100x normal): ECG/electrode contamination",
+    ("S20", "deltoid_clav"): "baseline ~2.4 mV (~100x normal): ECG/electrode contamination",
+    ("S21", "deltoid_clav"): "baseline ~2.0 mV (~100x normal): ECG/electrode contamination",
+}
+
+
+def subject_of(emg_trial):
+    return emg_trial.split("_")[0]
+
+
+def usable(emg_trial, muscle):
+    s = subject_of(emg_trial)
+    return s not in EXCLUDED_SUBJECTS and (s, muscle) not in EXCLUDED_CHANNELS
+
 
 def kinematics_name(emg_trial):
     """EMG trial name -> kinematics trial name (healthy IDs zero-padded to 2)."""
@@ -116,6 +136,38 @@ def audit(task=12, out_dir=None):
     Q.round(4).to_csv(os.path.join(out_dir, f"quality_task{task}.csv"), index=False)
     XT.round(4).to_csv(os.path.join(out_dir, f"crosstalk_task{task}.csv"), index=False)
     return Q, XT
+
+
+def trial_patterns(task=12, points=101):
+    """
+    Time-normalised activation patterns for every usable task trial.
+
+    Returns (patterns, index): patterns is (n_trials, 12, points) envelopes, each
+    resampled over the whole recording (0-100%; the EMG has no phase labels) and
+    divided by that subject's peak envelope for that muscle across their trials
+    of this task. Excluded subjects are dropped; excluded channels are NaN.
+    index is a DataFrame of group / emg_trial / kin_trial / subject.
+    """
+    recs, envs = [], []
+    for g in ("healthy", "stroke"):
+        for p in sorted(glob.glob(os.path.join(EMG_DIR, g, f"*_{task}_*.csv"))):
+            t = os.path.splitext(os.path.basename(p))[0]
+            if subject_of(t) in EXCLUDED_SUBJECTS:
+                continue
+            env = envelope(read_emg(p))
+            x = np.linspace(0, 1, len(env))
+            res = np.stack([np.interp(np.linspace(0, 1, points), x, env[:, c]) for c in range(env.shape[1])])
+            for c, m in enumerate(MUSCLES):
+                if not usable(t, m):
+                    res[c] = np.nan
+            recs.append(dict(group=g, emg_trial=t, kin_trial=kinematics_name(t), subject=subject_of(t)))
+            envs.append(res)
+    idx, P = pd.DataFrame(recs), np.array(envs)
+    for s in idx.subject.unique():
+        rows = np.where(idx.subject.values == s)[0]
+        peak = np.nanmax(P[rows], axis=(0, 2))                  # per muscle
+        P[rows] /= np.where(peak > 0, peak, np.nan)[None, :, None]
+    return P, idx
 
 
 def main(argv=None):
