@@ -1,0 +1,39 @@
+<mujoco model="MyoArm_ik">
+<!-- Stage-4 IK model: myoarm_trunk.xml with a movable base.
+
+     root (at the L4/L5 hinge): x/y/z slides + trunk_axial_rotation (about vertical),
+     then trunk_base keeps trunk_lateral_lean and trunk_forward_lean. So the trunk's
+     position and full 3D orientation are solved from the chest-plate markers instead
+     of being prescribed, and the shoulder is no longer pinned to a reference point.
+
+     Everything below trunk_base is MyoSuite 3.1's MyoArm unchanged (the file test
+     checks its joint ranges). Per-subject scaling, marker sites and the relaxed
+     elbow limit are applied at load time by myohemi.kinematics.ik.build_model,
+     never written here. -->
+
+    <include file="assets/myoarm_assets.xml"/>
+    <include file="../scene/myosuite_scene.xml"/>
+    <compiler meshdir=".." texturedir=".."/>
+
+    <asset>
+        <mesh file="../myo_sim/meshes/human_lowpoly_nohand.stl" name="human_body"/>
+    </asset>
+
+    <worldbody>
+        <body name="root" pos="0.000 0.105 1.00">
+            <joint name="root_tx" type="slide" axis="1 0 0" range="-2 2" limited="true"/>
+            <joint name="root_ty" type="slide" axis="0 1 0" range="-2 2" limited="true"/>
+            <joint name="root_tz" type="slide" axis="0 0 1" range="-2 2" limited="true"/>
+            <joint name="trunk_axial_rotation" type="hinge" axis="0 0 1" range="-3.1416 3.1416" limited="true"/>
+            <body name="trunk_base" pos="0 0 0">
+                <joint name="trunk_lateral_lean" type="hinge" axis="0 -1 0" range="-0.70 0.70"/>
+                <joint name="trunk_forward_lean" type="hinge" axis="1 0 0" range="-0.70 0.70"/>
+                <body name="full_body" pos="0 0 0.40">
+                    <geom name="body" type="mesh" mesh="human_body" pos="0.000 -0.105 -1.40" euler="0 0 3.14" contype="0" conaffinity="0"/>
+                    <include file="assets/myoarm_body.xml"/>
+                </body>
+            </body>
+        </body>
+    </worldbody>
+
+</mujoco>

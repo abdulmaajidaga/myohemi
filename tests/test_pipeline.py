@@ -239,3 +239,50 @@ class TestAcromionLabels(unittest.TestCase):
         for _, folder, p in list_trials():
             left = "tl = left" in folder
             self.assertEqual(bool(assign_forearm_by_position(read_raw(p))), not left, p)
+
+
+@unittest.skipUnless(os.path.exists(REF_CSV), "needs data/kinematic/ (gitignored mocap)")
+class TestStage4IK(unittest.TestCase):
+    """Stage-4 IK on subject S5: fit quality, joint limits, and agreement with stage 3."""
+
+    @classmethod
+    def setUpClass(cls):
+        import glob
+        import myohemi.kinematics.ik as ik
+        from myohemi.kinematics.landmark_angles import subject_gh
+        cls.ik = ik
+        paths = sorted(glob.glob(os.path.join(get_path("data_stroke"), "S5_*.csv")))
+        cls.trials = ik.load_subject(paths)
+        ph = ik._phase()
+        cls.rests = []
+        for t, M in cls.trials.items():
+            r = np.zeros(len(M["WRA"]), bool)
+            r[:ph[t + ".csv"][0]] = True
+            cls.rests.append(r)
+        ghs, _ = subject_gh(list(cls.trials.values()))
+        cls.model, cls.kin, cls.info = ik.calibrate(cls.trials, ghs, cls.rests)
+        M, rest = cls.trials["S5_12_1"], cls.rests[0]
+        cls.A, cls.res = ik.track(cls.kin, M, rest, ik.rest_pose(cls.kin, M, rest))
+
+    def test_marker_fit(self):
+        self.assertLess(np.sqrt(np.nanmean(self.res ** 2)), 6.0)
+
+    def test_scaling_plausible(self):
+        self.assertTrue(0.8 < self.info["s_upper"] < 1.25 and 0.8 < self.info["s_fore"] < 1.25)
+
+    def test_girdle_follows_myoarm_rhythm(self):
+        m, d = self.kin.m, self.kin.d
+        jid = lambda n: m.jnt_qposadr[__import__("mujoco").mj_name2id(m, __import__("mujoco").mjtObj.mjOBJ_JOINT, n)]
+        x = self.A.iloc[100][self.ik.INDEPENDENT].values.astype(float)
+        deg = [i for i, c in enumerate(self.ik.INDEPENDENT) if not c.startswith("root_t")]
+        x[deg] = np.radians(x[deg]); x[:3] /= 1000.0
+        self.kin.set(x)
+        self.assertAlmostEqual(d.qpos[jid("sternoclavicular_r2")], -0.242 * d.qpos[jid("shoulder_elv")], places=9)
+
+    def test_elbow_matches_landmarks(self):
+        L = pd.read_csv(os.path.join(get_path("output_dir"), "angles", "stroke", "S5_12_1.csv")) \
+            if os.path.exists(os.path.join(get_path("output_dir"), "angles", "stroke", "S5_12_1.csv")) else None
+        if L is None:
+            self.skipTest("stage-3 angles not generated")
+        n = min(len(L), len(self.A))
+        self.assertGreater(np.corrcoef(self.A.elbow_flexion[:n], L.elbow_flexion[:n])[0, 1], 0.99)

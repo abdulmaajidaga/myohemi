@@ -35,8 +35,9 @@ Reference frame for the arm: GRAVITY-HEADING frame, per trial, at rest —
 Angles (degrees, per frame):
   trunk_flexion / trunk_lateral / trunk_axial
       rotation of the plate relative to its rest orientation, decomposed in the
-      gravity-heading frame as flexion (about Z, + forward), lateral bending
-      (about X), axial rotation (about Y). Relative to rest by construction:
+      gravity-heading frame as flexion (about Z; + = forward), lateral bending
+      (about X; + = towards the right), axial rotation (about Y; + = turning
+      left). Signs match the stage-4 model's trunk coordinates. Relative to rest by construction:
       absolute trunk posture is not measurable with this marker set.
   plate_inclination
       measured angle of the plate normal above horizontal (includes however the
@@ -147,6 +148,10 @@ def trial_angles(M, gh, rest, side="right"):
     rel = np.einsum("ij,njk,lk->nil", H.T, np.einsum("nij,kj->nik", Rp, R_rest), H.T)  # H^T (Rp R_rest^T) H
     # intrinsic Z (flexion, about right), X (lateral bend, about anterior), Y (axial, about up)
     zxy = Rotation.from_matrix(rel).as_euler("ZXY", degrees=True)
+    # In this frame (X anterior, Y up, Z right) a positive rotation about Z tips
+    # "up" towards POSTERIOR, so flip it: + = forward flexion. (Found when stage 4,
+    # whose trunk_forward_lean is + forward by construction, anti-correlated.)
+    zxy[:, 0] = -zxy[:, 0]
     cs = np.stack([M[f"CS_{i}"] for i in (1, 2, 3, 4)], axis=1)
     nrm = np.array([np.linalg.svd(c - c.mean(axis=0))[2][-1] for c in cs])
     nrm *= np.sign(nrm @ H[:, 0])[:, None]               # face anterior
