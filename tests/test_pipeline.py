@@ -149,7 +149,9 @@ class TestModel(unittest.TestCase):
 class TestTrialDiscovery(unittest.TestCase):
     def test_counts_and_subfolders_excluded(self):
         from myohemi.kinematics.batch import find_trials, subject_of
-        self.assertEqual(len(find_trials(include_excluded=True)), 77)
+        # 15_12_1 (no ELB_M at all) was moved to healthy/corrupted/ on 2026-11-18.
+        self.assertEqual(len(find_trials(include_excluded=True)), 76)
+        self.assertNotIn("15_12_1", [t for _, t, _ in find_trials(include_excluded=True)])
         trials = find_trials()
         groups = [g for g, _, _ in trials]
         self.assertEqual((groups.count("stroke"), groups.count("healthy")), (24, 52))
@@ -168,3 +170,49 @@ class TestTrialDiscovery(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(os.path.exists(REF_CSV), "needs data/kinematic/ (gitignored mocap)")
+class TestLandmarkAngles(unittest.TestCase):
+    """Stage 3b on one subject (S5): verified facts hold and angles are continuous."""
+
+    @classmethod
+    def setUpClass(cls):
+        import glob
+        from myohemi.data.preprocess import read_raw, rebuild_marker
+        from myohemi.kinematics.landmark_angles import subject_gh, trial_angles, heading_frame
+        with open(get_path("phase_indices_stroke")) as f:
+            cls.phase = json.load(f)
+        paths = sorted(glob.glob(os.path.join(get_path("data_stroke"), "S5_*.csv")))
+        Ms = []
+        for p in paths:
+            M = read_raw(p)
+            _, _, info = rebuild_marker(M)
+            M["ELB_M"] = info["pred"]
+            Ms.append(M)
+        cls.ghs, cls.ginfo = subject_gh(Ms)
+        cls.M, cls.gh = Ms[0], cls.ghs[0]
+        cls.i0, cls.i1, _ = cls.phase["S5_12_1.csv"]
+        cls.rest = np.arange(len(cls.gh)) < cls.i0
+        cls.A = trial_angles(cls.M, cls.gh, cls.rest)
+        cls.H = heading_frame(cls.M, cls.rest)
+
+    def test_heading_points_at_the_resting_hand(self):
+        hand = 0.5 * (self.M["WRA"] + self.M["WRB"])[self.rest].mean(axis=0) - self.gh[self.rest].mean(axis=0)
+        self.assertGreater(hand @ self.H[:, 0], 200)
+
+    def test_shoulder_centre_repeatable(self):
+        self.assertLess(self.ginfo["gh_loo_spread_mm"], 15)
+
+    def test_trunk_zero_at_rest(self):
+        for c in ("trunk_flexion", "trunk_lateral", "trunk_axial"):
+            self.assertLess(abs(self.A[c][self.rest].mean()), 0.5, c)
+
+    def test_angles_continuous(self):
+        for c in ("humerus_elevation", "humerus_plane", "humerus_axial", "elbow_flexion", "forearm_rotation"):
+            self.assertLess(self.A[c].diff().abs().max(), 5, c)
+
+    def test_drinking_flexes_elbow_and_raises_arm(self):
+        at = lambda c, i: self.A[c].iloc[max(i - 20, 0):i + 20].mean()
+        self.assertGreater(at("elbow_flexion", self.i1) - self.A.elbow_flexion[self.rest].mean(), 30)
+        self.assertGreater(at("humerus_elevation", self.i1) - self.A.humerus_elevation[self.rest].mean(), 5)
