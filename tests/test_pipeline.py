@@ -209,8 +209,13 @@ class TestLandmarkAngles(unittest.TestCase):
             self.assertLess(abs(self.A[c][self.rest].mean()), 0.5, c)
 
     def test_angles_continuous(self):
-        for c in ("humerus_elevation", "humerus_plane", "humerus_axial", "elbow_flexion", "forearm_rotation"):
+        for c in ("humerus_elevation", "humerus_plane", "humerus_axial", "elbow_flexion", "forearm_pronation"):
             self.assertLess(self.A[c].diff().abs().max(), 5, c)
+
+    def test_forearm_between_supination_and_pronation(self):
+        # Grasping a glass on a table: forearm between neutral-ish and pronated.
+        p = self.A.forearm_pronation[self.rest].mean()
+        self.assertTrue(20 < p < 180, p)
 
     def test_drinking_flexes_elbow_and_raises_arm(self):
         at = lambda c, i: self.A[c].iloc[max(i - 20, 0):i + 20].mean()

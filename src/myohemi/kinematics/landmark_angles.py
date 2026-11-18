@@ -48,12 +48,15 @@ Angles (degrees, per frame):
   elbow_flexion
       angle between the humerus long axis and the forearm (EJC -> WJC);
       0 = straight arm.
-  forearm_rotation
-      signed angle, about the forearm axis, from the epicondyle line to the
-      wrist-marker line (both projected perpendicular to the forearm). Its zero
-      is wherever the two lines are parallel; WRA/WRB placement relative to the
-      styloids is not described in the protocol text, so absolute pronation is
-      not claimed -- changes are meaningful, the offset is not.
+  forearm_pronation
+      rotation of the radial->ulnar wrist line (WRA -> WRB; WRA is on the thumb
+      side, WRB opposite, per the protocol figure) relative to the
+      lateral->medial epicondyle line (ELB_L -> ELB_M), both projected
+      perpendicular to the forearm. 0 = parallel = anatomical position (palm
+      forward, fully supinated); 90 = neutral (thumb up); 180 = fully pronated.
+      Sign for a right arm: pronation carries the radius in front of the ulna,
+      turning the radial->ulnar line from medial towards posterior, i.e. a
+      negative rotation about the distal forearm axis. Left arms are mirrored.
 """
 import argparse
 import json
@@ -125,7 +128,7 @@ def plate_rotations(M):
     return R, rms
 
 
-def trial_angles(M, gh, rest):
+def trial_angles(M, gh, rest, side="right"):
     """Per-frame angle table for one trial. rest: boolean mask of rest frames."""
     H = heading_frame(M, rest)                          # world <- heading
     ejc = 0.5 * (M["ELB_L"] + M["ELB_M"])
@@ -163,15 +166,18 @@ def trial_angles(M, gh, rest):
 
     elbow = np.degrees(np.arccos(np.clip(np.sum(hum * fore, axis=1), -1, 1)))
     proj = lambda v: _unit(v - np.sum(v * fore, axis=1)[:, None] * fore)
-    a, b = proj(-epi), proj(M["WRB"] - M["WRA"])         # lateral->medial vs WRA->WRB
-    forearm_rot = np.degrees(np.arctan2(np.sum(np.cross(a, b) * fore, axis=1), np.sum(a * b, axis=1)))
+    a, b = proj(epi), proj(M["WRB"] - M["WRA"])          # lateral->medial vs radial->ulnar
+    signed = np.degrees(np.arctan2(np.sum(np.cross(a, b) * fore, axis=1), np.sum(a * b, axis=1)))
+    pronation = -signed if side == "right" else signed
+    pronation = np.degrees(np.unwrap(np.radians(pronation)))
+    pronation -= 360.0 * np.round(np.mean(pronation[rest]) / 360.0)
 
     return pd.DataFrame({
         "frame": np.arange(len(gh)),
         "trunk_flexion": zxy[:, 0], "trunk_lateral": zxy[:, 1], "trunk_axial": zxy[:, 2],
         "plate_inclination": plate_incl, "plate_fit_rms_mm": plate_rms,
         "humerus_elevation": elevation, "humerus_plane": plane, "humerus_axial": axial,
-        "elbow_flexion": elbow, "forearm_rotation": forearm_rot,
+        "elbow_flexion": elbow, "forearm_pronation": pronation,
     })
 
 
