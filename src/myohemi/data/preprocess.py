@@ -1,0 +1,85 @@
+"""
+Stage 2 — pre-processing. Raw markers in, raw markers out, plus rebuilt ELB_M.
+
+No filtering (stage 1 audit: the data are already smooth; 6 Hz low-pass changes
+markers by 0.01 mm). No interpolation. The only gaps in the data are in ELB_M
+(medial epicondyle, occluded by the body), and those are filled by rigid-body
+reconstruction, never by interpolation:
+
+  ELB_M is on the humerus, as are ELB_L and the H_1-6 upper-arm cluster. In the
+  frames where ELB_M is visible, its position is expressed in the frame of that
+  7-marker rigid body; in the frames where it is missing, that local position
+  is mapped back through the rigid body's pose (least-squares fit, Kabsch).
+
+Every rebuilt frame is flagged, and a trial with too few visible ELB_M frames
+to learn the local position is reported instead of guessed.
+"""
+import numpy as np
+
+from myohemi.data.audit import read_raw  # noqa: F401  (re-exported: the raw reader)
+
+HUMERUS_BODY = ["ELB_L", "H_1", "H_2", "H_3", "H_4", "H_5", "H_6"]
+MIN_VISIBLE_FRAMES = 50          # 0.25 s at 200 Hz
+
+
+def kabsch(A, B):
+    """Rigid transform (R, t) minimising |R @ A_i + t - B_i| over corresponding rows."""
+    ca, cb = A.mean(axis=0), B.mean(axis=0)
+    U, _, Vt = np.linalg.svd((A - ca).T @ (B - cb))
+    D = np.diag([1.0, 1.0, np.sign(np.linalg.det(Vt.T @ U.T))])
+    R = Vt.T @ D @ U.T
+    return R, cb - R @ ca
+
+
+def cluster_poses(M, body, ref):
+    """Per-frame (R, t) taking the reference body configuration onto each frame."""
+    X = np.stack([M[m] for m in body], axis=1)            # (n, k, 3)
+    Rs, ts = [], []
+    for frame in X:
+        R, t = kabsch(ref, frame)
+        Rs.append(R)
+        ts.append(t)
+    return np.array(Rs), np.array(ts)
+
+
+def rebuild_marker(M, target="ELB_M", body=HUMERUS_BODY, fit_frames=None):
+    """
+    Rebuild `target` from a rigid body of always-visible markers.
+
+    fit_frames: boolean mask of frames allowed to learn the local position
+    (default: every frame where target is visible). Exposed for validation.
+    Returns (positions (n, 3), rebuilt_mask (n,), info dict).
+    """
+    tgt = M[target]
+    visible = ~np.isnan(tgt).any(axis=1)
+    learn = visible if fit_frames is None else (visible & fit_frames)
+    if any(np.isnan(M[m]).any() for m in body):
+        raise ValueError(f"rigid-body markers {body} must be complete")
+    if learn.sum() < MIN_VISIBLE_FRAMES:
+        raise ValueError(f"{target} visible in only {learn.sum()} usable frames "
+                         f"(< {MIN_VISIBLE_FRAMES}); cannot learn its position on the body")
+    X = np.stack([M[m] for m in body], axis=1)
+    ref = X[learn].mean(axis=0)                             # mean body shape
+    Rs, ts = cluster_poses(M, body, ref)
+    # target in the reference body frame, averaged over learning frames
+    local = np.einsum("nji,nj->ni", Rs[learn], tgt[learn] - ts[learn])   # R^T (p - t)
+    p_local = np.median(local, axis=0)
+    pred = np.einsum("nij,j->ni", Rs, p_local) + ts
+    out = tgt.copy()
+    out[~visible] = pred[~visible]
+    body_rms = np.sqrt(np.mean(np.linalg.norm(
+        np.einsum("nij,kj->nki", Rs, ref) + ts[:, None, :] - X, axis=2) ** 2))
+    return out, ~visible, {
+        "learn_frames": int(learn.sum()),
+        "local_spread_mm": float(np.median(np.linalg.norm(local - p_local, axis=1))),
+        "body_fit_rms_mm": float(body_rms),
+        "pred": pred,
+    }
+
+
+def load_trial(path):
+    """Raw markers with ELB_M rebuilt. Returns (markers dict, rebuilt mask, info)."""
+    M = read_raw(path)
+    M["ELB_M"], rebuilt, info = rebuild_marker(M)
+    info.pop("pred")
+    return M, rebuilt, info
