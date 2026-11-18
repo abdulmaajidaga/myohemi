@@ -1,4 +1,4 @@
-# Pipeline decisions, from raw files to IK
+# Decisions, from raw files to the stroke-compliant arm
 
 Every choice made between the raw MHH motion-capture CSVs and the joint angles,
 with the evidence behind it and the alternatives rejected. Ordered as the data
@@ -104,12 +104,26 @@ trunk r = 1.00, shoulder elevation r = 0.99 (1.9° RMS), elbow r = 1.00 (< 1°),
 | **Build on MyoSuite's extension points, not beside them.** | MyoSuite 3.1 already has uniform sarcopenia, 3CC-r fatigue, motor noise, reafferentation and an `ExcitationStage` hook (README's earlier "nothing in MyoSuite" claim was wrong and is corrected). | `impairment/weakness.py` |
 | **Two weakness mechanisms, kept separate:** muscle loss = scale a group's peak force (active and passive drop together, MuJoCo's muscle model); reduced neural drive = cap a group's excitation (passive unchanged), as a MyoSuite `ExcitationStage`. | Post-stroke weakness has both causes; keeping them apart lets calibration test which the data support. Tested: active torque of the weakened group scales exactly by the factor, other groups unchanged, factor 1 changes nothing, and the ceiling works inside `myoArmReachRandom-v0` through MyoSuite's `ExcitationStageWrapper`. | `apply_force_weakness`, `ActivationCeiling` |
 | **Muscle groups from the model's moment arms**, not from names. Elbow/forearm/wrist: largest generalised moment arm, direction anchored to one anatomically unambiguous muscle per hinge (brachialis, pronator quadratus, FCR, ECU) because hinge signs differ between MyoArm versions. Shoulder: 3D moment about the glenohumeral joint recovered by least squares (the shoulder axes are not orthogonal), read in anatomical axes from the scapula's neutral frame (OpenSim convention), at near-anatomical postures (15–30° elevation). | The vendored MyoArm and MyoSuite 3.1's arm (different joint/body names and sign conventions) now agree on all 50 shared muscles. Three earlier versions were wrong and caught by anatomy checks: hard-coded hinge signs, summing non-orthogonal axes, and an anterior axis taken from the radius origin (56° off). | `muscle_groups`, `output/impairment/muscle_groups.csv` |
-| **Open: two-joint muscles and ambiguous shoulder muscles.** By largest moment arm, short biceps → shoulder adductor and long triceps → shoulder external rotator; middle deltoid and supraspinatus → flexor (flexion and abduction moment arms are close); subscapularis → abductor. | Model-derived; differs from textbook primary actions. To decide. | |
+| **Weakness will be set per muscle, fitted to measured strength — not by muscle group.** Each muscle's strength (or activation cap) is solved so the model's maximal isometric torque per joint action (shoulder flexion/abduction/rotation, elbow flexion/extension, forearm rotation, wrist) matches published paretic strength. Groups stay only for reporting. | The goal is realism (an arm that behaves like a stroke patient's for exoskeleton testing). Patient weakness is per muscle and is measured clinically per movement; two-joint muscles (biceps, triceps) are then weakened consistently at every joint they cross, with no hand-made group choice. This supersedes the open question of which group two-joint and ambiguous shoulder muscles belong to. Catches: ~7 torque targets for 50–63 muscles needs a documented tie-breaker (closest to uniform weakness); targets must come from literature (McCrea et al. 2003, Beer et al. 1999). | to do |
+
+## 10. Project scope and plan (2026-11-18)
+
+| Decision | Evidence | Where |
+|---|---|---|
+| **One paper: a stroke-compliant arm, validated against the MHH patients. The project stops there.** An exoskeleton/controller benchmark is future work. | A benchmark is only credible once the impaired arm is shown to behave like patients; the model paper is that foundation and is feasible with the data we have. | README "Roadmap", "Paper" |
+| **The dataset is for validation**, not for tuning the deficits. Deficits are parameterised from the literature. | Avoids fitting the model to the very data used to judge it. | |
+| **All four deficits, with synergy and co-contraction treated as primary.** | Weakness alone under-explained paretic deficits in Kopke et al. 2021 (co-activation reproduced them) and Sketch et al. 2017 (abnormal coupling dominated). Our cohort (FMA 16–20) is in the range where flexor synergy dominates (Dewald-lab cohorts FMA 18–49). | `notes/literature_review.md` §2 |
+| **One controller objective for healthy and impaired arms**, validated on the 18 healthy subjects first; then add deficits with the controller fixed and test whether motion moves to the patients; per-deficit ablation. Candidate objectives: muscle effort, and the force-reserve cost (Faity et al. 2024). | Separates the effect of the deficits from the effect of the controller. Faity 2024: force reserve predicts trunk compensation under shoulder weakness, i.e. a testable hypothesis for our measured trunk lean. | README "Roadmap" steps 2–3 |
+| **Validate against kinematics now, EMG when obtained.** | The U-Limb MHH release includes 12-muscle EMG at 2 kHz (deltoid, biceps, triceps, brachioradialis, pronator teres, wrist/finger flexors and extensors), which validates synergy and co-contraction directly. Stored under different IDs (H5/P3) from the kinematics (H4/P2): same subjects and synchronisation to be checked. | `notes/literature_review.md` §3 |
+| **Rejected: making the platform paper primary** (the previous roadmap). | Needs the validated arm plus tasks, baselines and adoption evidence; harder to finish, and unconvincing without validation. | |
 
 ---
 
 ## Open
 
+- **Obtain the MHH EMG** (U-Limb, Harvard Dataverse) and check it matches the kinematics subjects and sessions.
+- **Extract literature numbers** not reachable automatically: per-action strength (McCrea, Eng & Hodgson 2003), coupling torques (Dewald & Beer 2001).
+- **Novelty check:** full-text search of 2024–2026 work on hemiparetic-arm simulation before claiming novelty.
 - **Subject 08's shoulder centre** varies ~17 mm between trials (smallest shoulder movement in the cohort).
-- **Left-arm trials** (10 more stroke patients): need mirroring into the right-arm model before use.
-- **The old pipeline** (`ik_clean.py`, `cs_plate.py`, `trc_data_scaler.py`, `batch.py`, `convert_csv2trc.py`, `output/ik/`) was deleted on 2026-11-18; it is in git history. The "original method" baseline for the paper is therefore not runnable from this tree; the fair baseline has to be built anew.
+- **Left-arm trials** (2 healthy, 8 stroke patients): need mirroring into the right-arm model before use.
+- **The old pipeline** (`ik_clean.py`, `cs_plate.py`, `trc_data_scaler.py`, `batch.py`, `convert_csv2trc.py`, `output/ik/`) was deleted on 2026-11-18; it is in git history. Not needed by the new paper.
