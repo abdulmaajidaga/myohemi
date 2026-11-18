@@ -11,7 +11,8 @@ Only measured quantities and verified facts are used:
     (data/phase_indices; the protocol has 3 s of rest before each task).
 
 Marker names: SA_1/2/3 are assigned by position (preprocess.assign_acromion_by_position;
-changes 5 trials where the released names of SA_2 and SA_3 are swapped).
+changes 5 trials where the released names of SA_2 and SA_3 are swapped) and
+RU_1-4 likewise (assign_forearm_by_position; mirrored in every right-arm trial).
 
 Landmarks:
   GH   shoulder centre: SCoRE between the humerus cluster (H_1-6) and the
@@ -71,7 +72,7 @@ import pandas as pd
 from scipy.spatial.transform import Rotation
 
 from myohemi.data.audit import list_trials, read_raw, UP
-from myohemi.data.preprocess import kabsch, rebuild_marker, assign_acromion_by_position
+from myohemi.data.preprocess import kabsch, rebuild_marker, assign_acromion_by_position, assign_forearm_by_position
 from myohemi.kinematics.functional import CLUSTERS, score
 from myohemi.utils.config import get_path
 
@@ -200,6 +201,7 @@ def run(out_dir):
             M = read_raw(p)
             t = os.path.splitext(os.path.basename(p))[0]
             relabel = assign_acromion_by_position(M)
+            assign_forearm_by_position(M)          # RU names mirrored on right arms (not used below yet)
             try:
                 _, rebuilt, info = rebuild_marker(M)
                 M["ELB_M"] = info["pred"]          # rebuilt in every frame (see EJC above)

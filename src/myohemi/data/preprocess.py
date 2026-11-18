@@ -110,6 +110,38 @@ def assign_acromion_by_position(M, rest_frames=100):
     return {new: old for new, old in mapping.items() if new != old}
 
 
+def assign_forearm_by_position(M):
+    """
+    Rename RU_1-4 by where they sit, so that (as in the protocol figure, palm
+    forward) RU_2 (distal) and RU_1 (proximal) are on the thumb side, with WRA,
+    and RU_3 (distal) and RU_4 (proximal) on the other side, with WRB.
+
+    "Side" = position along the WRA -> WRB line, measured perpendicular to the
+    forearm (ELB_L -> wrist centre); "distal" = nearer the wrist centre. In the
+    released data the names already match in the 30 left-arm trials and are
+    mirrored in all 86 right-arm trials (the cluster's names follow the cluster,
+    not the anatomy); margins are 26-64 mm either way. Returns {new: old}.
+    """
+    wj = 0.5 * (M["WRA"] + M["WRB"])
+    ax = wj - M["ELB_L"]
+    ax /= np.linalg.norm(ax, axis=1, keepdims=True)
+    rw = M["WRB"] - M["WRA"]
+    rw -= np.sum(rw * ax, axis=1, keepdims=True) * ax
+    rw /= np.linalg.norm(rw, axis=1, keepdims=True)
+    names = ["RU_1", "RU_2", "RU_3", "RU_4"]
+    side = {k: np.median(np.sum((M[k] - wj) * rw, axis=1)) for k in names}       # + = WRB side
+    dist = {k: np.median(np.linalg.norm(M[k] - wj, axis=1)) for k in names}
+    thumb = sorted(names, key=side.get)[:2]
+    other = [k for k in names if k not in thumb]
+    mapping = {"RU_2": min(thumb, key=dist.get), "RU_1": max(thumb, key=dist.get),
+               "RU_3": min(other, key=dist.get), "RU_4": max(other, key=dist.get)}
+    if all(new == old for new, old in mapping.items()):
+        return {}
+    moved = {new: M[old].copy() for new, old in mapping.items()}
+    M.update(moved)
+    return {new: old for new, old in mapping.items() if new != old}
+
+
 def load_trial(path):
     """Raw markers with ELB_M rebuilt. Returns (markers dict, rebuilt mask, info)."""
     M = read_raw(path)
