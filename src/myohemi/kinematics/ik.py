@@ -46,6 +46,7 @@ Joint limits: MyoSuite's, except elbow flexion relaxed to 150 deg (measured
 model-free flexion exceeds 130 deg in 29/75 trials; analysis/elbow_limit_check).
 """
 import argparse
+import functools
 import json
 import os
 from collections import defaultdict
@@ -103,19 +104,57 @@ def build_model(s_upper=1.0, s_fore=1.0, sites=None):
     spec.body("ulna").pos = np.asarray(spec.body("ulna").pos) * s_upper
     spec.body("radius").pos = np.asarray(spec.body("radius").pos) * s_fore
     spec.body("lunate").pos = np.asarray(spec.body("lunate").pos) * s_fore
+    # Each segment is scaled uniformly (a similarity about its body origin), so
+    # everything on it scales by the same factor: sites (markers, muscle path
+    # points, wrap sidesites), wrap surfaces and collision shapes (position and
+    # size), and the bone meshes. Without the geoms, muscles wrapping near the
+    # elbow kept the default wrap positions (e.g. brachioradialis at s = 1.17 had
+    # 0.39x instead of 1.17x its elbow lever arm at 90 deg). Decision 2026-11-19.
+    factor = lambda body: s_upper if body in UPPER_ARM_BODIES else s_fore if body in FOREARM_BODIES else None
     for s in spec.sites:
-        parent = s.parent.name
-        if parent in UPPER_ARM_BODIES:
-            s.pos = np.asarray(s.pos) * s_upper
-        elif parent in FOREARM_BODIES:
-            s.pos = np.asarray(s.pos) * s_fore
+        f = factor(s.parent.name)
+        if f is not None:
+            s.pos = np.asarray(s.pos) * f
+    for g in spec.geoms:
+        f = factor(g.parent.name)
+        if f is None:
+            continue
+        g.pos = np.asarray(g.pos) * f
+        if not np.isnan(g.fromto[0]):
+            g.fromto = np.asarray(g.fromto) * f
+        if g.type == mujoco.mjtGeom.mjGEOM_MESH:
+            mesh = spec.mesh(g.meshname)
+            mesh.scale = np.asarray(mesh.scale) * f
+        else:
+            g.size = np.asarray(g.size) * f
     gh = spec.body("humerus").add_site()
     gh.name = "GH_centre"
     for name, (body, pos) in (sites or {}).items():
         s = spec.body(body).add_site()
         s.name = "mk_" + name
         s.pos = np.asarray(pos, float)
-    return spec.compile()
+    m = spec.compile()
+    if s_upper != 1.0 or s_fore != 1.0:
+        # Muscle length ranges follow the scaling (OpenSim scale-tool rule): each
+        # muscle's declared range, from which MuJoCo derives its optimal fibre and
+        # tendon lengths, is multiplied by that muscle's length ratio scaled/default
+        # at the default pose (qpos0). A muscle lying within the scaled segments then
+        # keeps exactly its force-length behaviour (tested); unscaled muscles are
+        # untouched. Decision 2026-11-19.
+        m.actuator_lengthrange[:] *= (_default_pose_lengths(m) / _unscaled_default_lengths())[:, None]
+    return m
+
+
+def _default_pose_lengths(m):
+    d = mujoco.MjData(m)
+    d.qpos[:] = m.qpos0
+    mujoco.mj_forward(m, d)
+    return d.actuator_length.copy()
+
+
+@functools.lru_cache(maxsize=1)
+def _unscaled_default_lengths():
+    return _default_pose_lengths(ik_spec().compile())
 
 
 FREE_GIRDLE_JOINTS = ["sternoclavicular_r2", "sternoclavicular_r3"]

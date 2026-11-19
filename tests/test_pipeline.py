@@ -51,6 +51,51 @@ class TestModel(unittest.TestCase):
         for n, r in rng.items():
             np.testing.assert_array_equal(ik.jnt_range[mujoco.mj_name2id(ik, mujoco.mjtObj.mjOBJ_JOINT, n)], r, n)
 
+    def test_segment_scaling_is_a_similarity(self):
+        # Scaling both segments by s must scale the elbow lever arm of every muscle
+        # that runs within them by exactly s, including where it wraps (wrap
+        # surfaces scale with the segment). Unscaled must equal the plain model.
+        import mujoco
+        import myohemi.kinematics.ik as ik
+        from myohemi.models.myoarm import load_model
+        muscles = ["BRA", "BRD", "TRIlat", "TRImed", "ANC", "PT"]
+
+        def lever_arms(m, elbow):
+            d = mujoco.MjData(m)
+            d.qpos[:] = m.qpos0
+            jid = lambda n: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, n)
+            d.qpos[m.jnt_qposadr[jid("shoulder_elv")]] = np.radians(20)
+            d.qpos[m.jnt_qposadr[jid("elbow_flexion")]] = np.radians(elbow)
+            mujoco.mj_forward(m, d)
+            R = np.zeros((m.nu, m.nv))
+            mujoco.mju_sparse2dense(R, d.actuator_moment, d.moment_rownnz, d.moment_rowadr, d.moment_colind)
+            e = m.jnt_dofadr[jid("elbow_flexion")]
+            return np.array([R[mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_ACTUATOR, x), e] for x in muscles])
+
+        def max_forces(m, elbow):
+            # full activation, at rest: force-length (active + passive) only
+            d = mujoco.MjData(m)
+            d.qpos[:] = m.qpos0
+            jid = lambda n: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, n)
+            d.qpos[m.jnt_qposadr[jid("shoulder_elv")]] = np.radians(20)
+            d.qpos[m.jnt_qposadr[jid("elbow_flexion")]] = np.radians(elbow)
+            d.act[:] = 1.0
+            mujoco.mj_forward(m, d)
+            return np.array([d.actuator_force[mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_ACTUATOR, x)] for x in muscles])
+
+        base = ik.build_model(1.0, 1.0)
+        plain = load_model()
+        np.testing.assert_array_equal(base.actuator_lengthrange, plain.actuator_lengthrange)
+        for elbow in (20, 90, 130):
+            np.testing.assert_allclose(lever_arms(base, elbow), lever_arms(plain, elbow), rtol=0, atol=1e-12)
+            for s in (0.88, 1.17):
+                m = ik.build_model(s, s)
+                np.testing.assert_allclose(lever_arms(m, elbow), s * lever_arms(base, elbow),
+                                           rtol=1e-6, err_msg=f"s={s} elbow={elbow}")
+                # length ranges rescaled with the segments: same force-length behaviour
+                np.testing.assert_allclose(max_forces(m, elbow), max_forces(base, elbow),
+                                           rtol=1e-6, err_msg=f"force s={s} elbow={elbow}")
+
     def test_ik_model_loads(self):
         import mujoco
         from myohemi.models.myoarm import load_model

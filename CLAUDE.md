@@ -42,7 +42,10 @@ reproducibility — do not install into it or upgrade it. Rendering works with
   bundled inside MyoSuite (`envs/myo/assets/arm`): it is the legacy fallback, and 16
   muscles' paths differ (notes/decision.md §7). Load-time edits only: `_r` stripped
   from body/joint names, the IK trunk base added; marker sites, per-subject scaling
-  and the 150° elbow limit in `kinematics/ik.build_model`. The chest plate sits on
+  and the 150° elbow limit in `kinematics/ik.build_model`; scaling is a similarity
+  (sites, wrap surfaces, collision shapes and meshes all scale) and muscle length
+  ranges are rescaled with it (OpenSim rule); peak forces, masses and inertias are
+  NOT scaled (no body mass in the data). The chest plate sits on
   the `chest` body (the legacy model's `thorax`). A test checks the arm behaves
   exactly like upstream.
 
