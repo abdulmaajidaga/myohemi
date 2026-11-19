@@ -54,7 +54,7 @@ A_MAX = 1.0 - 1e-6
 class Posture:
     """Kinematics, statics and the nested optimisation on a seated model."""
 
-    def __init__(self, m, w=1.0, free_wrist=False):
+    def __init__(self, m, w=1.0, free_wrist=False, weights=None):
         self.m, self.d, self.w = m, mujoco.MjData(m), float(w)
         jid = lambda n: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, n)
         self.names = INDEPENDENT + (WRIST_JOINTS if free_wrist else ())
@@ -71,6 +71,10 @@ class Posture:
         self.muscles = np.where(m.actuator_dyntype == mujoco.mjtDyn.mjDYN_MUSCLE)[0]
         self.trunk = np.array([mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_ACTUATOR, n) for n in TRUNK_ACTUATORS])
         self.act = np.r_[self.muscles, self.trunk]           # optimisation order: muscles, then trunk
+        # per-actuator effort weights c (cost sum c_i [a_i^2 + w a_i/(1-a_i)]); ones = unweighted
+        self.c = np.ones(len(self.act)) if weights is None else np.asarray(weights, float)
+        if self.c.shape != (len(self.act),) or np.any(self.c <= 0):
+            raise ValueError(f"weights must be {len(self.act)} positive values (muscles, then trunk)")
         self.sites = [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, s) for s in WRIST_SITES]
         self.grip = [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, b) for b in GRIP_BODIES]
 
@@ -158,8 +162,9 @@ class Posture:
 
     # ------------------------------------------------------------- inner (convex)
     def _a_of_s(self, s):
-        """argmin_a f(a) - s a,  f(a) = a^2 + w a/(1-a), on [0, 1): f'(a) = 2a + w/(1-a)^2."""
+        """argmin_a c f(a) - s a,  f(a) = a^2 + w a/(1-a), on [0, 1): c f'(a) = s, f'(a) = 2a + w/(1-a)^2."""
         w = self.w
+        s = s / self.c
         a = np.zeros_like(s)
         on = s > w                                     # f'(0) = w
         if np.any(on):
@@ -174,7 +179,7 @@ class Posture:
         return a
 
     def cost_of(self, a):
-        return float(np.sum(a ** 2) + self.w * np.sum(a / (1.0 - a)))
+        return float(np.sum(self.c * (a ** 2 + self.w * a / (1.0 - a))))
 
     def activations(self, x, statics=None):
         """Optimal activations at posture x. Returns (a, cost, residual Nm, multipliers).
@@ -214,11 +219,15 @@ class Posture:
         return cost, g, res
 
     # ---------------------------------------------------------- outer (posture)
-    def solve(self, target, x0, upright=False, tol_mm=0.5, tol_deg=1.0, maxiter=300, infeasible_cost=1e4):
+    def solve(self, target, x0, upright=False, sagittal=False, tol_mm=0.5, tol_deg=1.0, maxiter=300,
+              infeasible_cost=1e4):
         """Optimal posture holding the wrist at `target` (world, m), starting from x0.
 
         upright: also keep the grip line (index to little-finger MCP) vertical,
         index on top: the glass upright in a thumb-up grip (a task constraint).
+        sagittal: only forbid sideways tilt of the grip line (its X component 0,
+        index on top): the glass may tilt toward the face, by an amount the cost
+        decides (drinking).
         """
         target = np.asarray(target, float)
 
@@ -226,8 +235,9 @@ class Posture:
             cost, g, res = self.cost_and_grad(x)
             return (cost, g) if res < 1e-3 else (infeasible_cost + res, g)
         cons = [{"type": "eq", "fun": lambda x: self.wrist(x) - target, "jac": lambda x: self.wrist_jac(x)}]
-        if upright:
-            cons += [{"type": "eq", "fun": lambda x: self.grip_axis(x)[:2], "jac": lambda x: self.grip_axis_jac(x)[:2]},
+        if upright or sagittal:
+            k = slice(0, 2) if upright else slice(0, 1)
+            cons += [{"type": "eq", "fun": lambda x: self.grip_axis(x)[k], "jac": lambda x: self.grip_axis_jac(x)[k]},
                      {"type": "ineq", "fun": lambda x: self.grip_axis(x)[2:], "jac": lambda x: self.grip_axis_jac(x)[2:]}]
         r = minimize(J, np.clip(x0, self.lo, self.hi), jac=True, method="SLSQP", constraints=cons,
                      bounds=list(zip(self.lo, self.hi)), options={"maxiter": maxiter, "ftol": 1e-10})
@@ -235,6 +245,8 @@ class Posture:
         a, cost, res, lam = self.activations(x)
         err_mm = 1000 * np.linalg.norm(self.wrist(x) - target)
         tilt = float(np.degrees(np.arccos(np.clip(self.grip_axis(x)[2], -1, 1))))
-        ok = err_mm < tol_mm and res < 1e-3 and (not upright or tilt < tol_deg)
+        side = float(np.degrees(np.arcsin(np.clip(abs(self.grip_axis(x)[0]), 0, 1))))
+        ok = err_mm < tol_mm and res < 1e-3 and (not upright or tilt < tol_deg) and (not sagittal or side < tol_deg)
         return dict(x=x, a=a, cost=cost, equilibrium_residual=res, wrist_error_mm=err_mm, grip_tilt_deg=tilt,
+                    grip_side_tilt_deg=side,
                     ok=bool(ok), message=r.message, nit=r.nit, names=self.names)
