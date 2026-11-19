@@ -95,8 +95,10 @@ assumption, not a result.
 
 ## Open choices
 
-- What the co-contraction gain `k` stands for: the stroke gain itself (≈ 0.70 at
-  the elbow) or only the excess over healthy (≈ 0.45). That depends on whether the
-  healthy controller already produces normal co-contraction.
+- ~~What the co-contraction gain `k` stands for~~: **decided 2026-11-19.** Normal
+  coupling is part of healthy physiology (both groups); the stroke stage adds only
+  the excess. Both are calibrated by measuring the simulated arm with the same
+  analysis as the EMG, never copied from it (the controller reacts to the added
+  drive). Applies to co-contraction and synergy. See `decision.md` §9b.
 - Where co-contraction sits relative to the weakness ceiling: if the ceiling comes
   after it, the ceiling also caps the co-activated drive.
