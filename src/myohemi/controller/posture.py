@@ -12,8 +12,12 @@ muscle and trunk activations a seated MyoArm uses to hold the wrist at a target.
   level of each actuator (a = tau / tau_max): it grows without bound as an actuator
   approaches its maximum. w is to be re-fitted on the healthy subjects.
 * q: the independent coordinates INDEPENDENT (trunk at L5, shoulder, elbow,
-  forearm); MyoArm's 11 shoulder-rhythm couplings are enforced exactly; wrist and
-  fingers pinned at 0 (as in the IK: no hand data).
+  forearm), plus wrist flexion and deviation with free_wrist=True; MyoArm's 11
+  shoulder-rhythm couplings are enforced exactly; fingers (and the wrist unless
+  freed) pinned at 0 (no hand data).
+* Optional task constraint (solve(upright=True)): the grip line, index to
+  little-finger MCP, vertical with the index on top: the glass upright in a
+  thumb-up grip. With the wrist pinned it can be infeasible (decision.md 11b).
 * Equilibrium, in the independent coordinates (G = dq/dx maps them to all DOFs):
   muscle force is exactly linear in activation at a fixed posture (MuJoCo), so
   B a + tau0 is the actuator generalised force, tau0 the muscles' passive part;
@@ -42,29 +46,33 @@ PINNED = ("deviation", "flexion", "cmc_abduction", "cmc_flexion", "mp_flexion", 
           "mcp4_flexion", "mcp4_abduction", "pm4_flexion", "md4_flexion",
           "mcp5_flexion", "mcp5_abduction", "pm5_flexion", "md5_flexion")
 WRIST_SITES = ("Radius_marker_r", "Ulna_marker_r")      # styloids: the measured wrist (WRA/WRB)
+WRIST_JOINTS = ("flexion", "deviation")
+GRIP_BODIES = ("2proxph", "5proxph")     # index and little-finger MCP joints: the grip line
 A_MAX = 1.0 - 1e-6
 
 
 class Posture:
     """Kinematics, statics and the nested optimisation on a seated model."""
 
-    def __init__(self, m, w=1.0):
+    def __init__(self, m, w=1.0, free_wrist=False):
         self.m, self.d, self.w = m, mujoco.MjData(m), float(w)
         jid = lambda n: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, n)
-        self.ind = [jid(n) for n in INDEPENDENT]
+        self.names = INDEPENDENT + (WRIST_JOINTS if free_wrist else ())
+        self.ind = [jid(n) for n in self.names]
         if min(self.ind) < 0:
             raise KeyError("model lacks an independent coordinate (use models.seated)")
         self.qadr = np.array([m.jnt_qposadr[j] for j in self.ind])
         self.dadr = np.array([m.jnt_dofadr[j] for j in self.ind])
         self.lo = np.array([m.jnt_range[j][0] for j in self.ind])
         self.hi = np.array([m.jnt_range[j][1] for j in self.ind])
-        self.pinned = [jid(n) for n in PINNED if jid(n) >= 0]
+        self.pinned = [jid(n) for n in PINNED if jid(n) >= 0 and n not in self.names]
         self.coupled = [(m.eq_obj1id[i], m.eq_obj2id[i], m.eq_data[i][:5].copy()) for i in range(m.neq)
                         if m.eq_type[i] == mujoco.mjtEq.mjEQ_JOINT and m.eq_active0[i]]
         self.muscles = np.where(m.actuator_dyntype == mujoco.mjtDyn.mjDYN_MUSCLE)[0]
         self.trunk = np.array([mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_ACTUATOR, n) for n in TRUNK_ACTUATORS])
         self.act = np.r_[self.muscles, self.trunk]           # optimisation order: muscles, then trunk
         self.sites = [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, s) for s in WRIST_SITES]
+        self.grip = [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, b) for b in GRIP_BODIES]
 
     # ------------------------------------------------------------ kinematics
     def set(self, x):
@@ -105,6 +113,27 @@ class Posture:
             mujoco.mj_jacSite(self.m, self.d, Js, None, s)
             J += Js / len(self.sites)
         return J @ self.G(x)
+
+    def grip_axis(self, x):
+        """Unit vector little-finger MCP -> index MCP (vertical up = thumb-up grip, glass upright)."""
+        self.set(x)
+        mujoco.mj_kinematics(self.m, self.d)
+        v = self.d.xpos[self.grip[0]] - self.d.xpos[self.grip[1]]
+        return v / np.linalg.norm(v)
+
+    def grip_axis_jac(self, x):
+        self.set(x)
+        mujoco.mj_kinematics(self.m, self.d)
+        mujoco.mj_comPos(self.m, self.d)
+        Js = []
+        for b in self.grip:
+            J = np.zeros((3, self.m.nv))
+            mujoco.mj_jac(self.m, self.d, J, None, self.d.xpos[b], b)
+            Js.append(J)
+        v = self.d.xpos[self.grip[0]] - self.d.xpos[self.grip[1]]
+        n = np.linalg.norm(v)
+        u = v / n
+        return (np.eye(3) - np.outer(u, u)) / n @ (Js[0] - Js[1]) @ self.G(x)
 
     # ---------------------------------------------------------------- statics
     def statics(self, x):
@@ -156,16 +185,20 @@ class Posture:
         an antagonist pair, e.g. trunk flexor/extensor, had to switch.) Checked
         against a primal SLSQP solve: same optimum to 1e-6.
         """
-        A, c = self.statics(x) if statics is None else statics
+        A0, c0 = self.statics(x) if statics is None else statics
+        # Row scaling: equations range from ~0.3 Nm (wrist) to ~300 Nm (trunk); dividing
+        # each by its row norm gives the same solution set and a well-conditioned dual.
+        scale = 1.0 / np.maximum(np.linalg.norm(A0, axis=1), 1e-12)
+        A, c = A0 * scale[:, None], c0 * scale
 
         def neg_dual(lam):
             a = self._a_of_s(A.T @ lam)
             return -(self.cost_of(a) - lam @ (A @ a - c)), -(c - A @ a)
         r = minimize(neg_dual, np.zeros(len(c)), jac=True, method="L-BFGS-B",
                      options={"maxiter": 5000, "gtol": 1e-10, "ftol": 1e-15})
-        lam = r.x
-        a = self._a_of_s(A.T @ lam)
-        return a, self.cost_of(a), float(np.linalg.norm(c - A @ a)), lam
+        a = self._a_of_s(A.T @ r.x)
+        lam = r.x * scale                              # multipliers of the unscaled equations
+        return a, self.cost_of(a), float(np.linalg.norm(c0 - A0 @ a)), lam
 
     def cost_and_grad(self, x, h=1e-6):
         """Optimal inner cost J*(x) and its gradient (envelope theorem:
@@ -181,18 +214,27 @@ class Posture:
         return cost, g, res
 
     # ---------------------------------------------------------- outer (posture)
-    def solve(self, target, x0, tol_mm=0.5, maxiter=200, infeasible_cost=1e4):
-        """Optimal posture holding the wrist at `target` (world, m), starting from x0."""
+    def solve(self, target, x0, upright=False, tol_mm=0.5, tol_deg=1.0, maxiter=300, infeasible_cost=1e4):
+        """Optimal posture holding the wrist at `target` (world, m), starting from x0.
+
+        upright: also keep the grip line (index to little-finger MCP) vertical,
+        index on top: the glass upright in a thumb-up grip (a task constraint).
+        """
         target = np.asarray(target, float)
 
         def J(x):
             cost, g, res = self.cost_and_grad(x)
             return (cost, g) if res < 1e-3 else (infeasible_cost + res, g)
-        cons = {"type": "eq", "fun": lambda x: self.wrist(x) - target, "jac": lambda x: self.wrist_jac(x)}
-        r = minimize(J, np.clip(x0, self.lo, self.hi), jac=True, method="SLSQP", constraints=[cons],
+        cons = [{"type": "eq", "fun": lambda x: self.wrist(x) - target, "jac": lambda x: self.wrist_jac(x)}]
+        if upright:
+            cons += [{"type": "eq", "fun": lambda x: self.grip_axis(x)[:2], "jac": lambda x: self.grip_axis_jac(x)[:2]},
+                     {"type": "ineq", "fun": lambda x: self.grip_axis(x)[2:], "jac": lambda x: self.grip_axis_jac(x)[2:]}]
+        r = minimize(J, np.clip(x0, self.lo, self.hi), jac=True, method="SLSQP", constraints=cons,
                      bounds=list(zip(self.lo, self.hi)), options={"maxiter": maxiter, "ftol": 1e-10})
         x = r.x
         a, cost, res, lam = self.activations(x)
         err_mm = 1000 * np.linalg.norm(self.wrist(x) - target)
-        return dict(x=x, a=a, cost=cost, equilibrium_residual=res, wrist_error_mm=err_mm,
-                    ok=bool(err_mm < tol_mm and res < 1e-3), message=r.message, nit=r.nit)
+        tilt = float(np.degrees(np.arccos(np.clip(self.grip_axis(x)[2], -1, 1))))
+        ok = err_mm < tol_mm and res < 1e-3 and (not upright or tilt < tol_deg)
+        return dict(x=x, a=a, cost=cost, equilibrium_residual=res, wrist_error_mm=err_mm, grip_tilt_deg=tilt,
+                    ok=bool(ok), message=r.message, nit=r.nit, names=self.names)

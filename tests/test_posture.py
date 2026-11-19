@@ -58,6 +58,22 @@ class TestSolve(unittest.TestCase):
         self.assertLess(r["wrist_error_mm"], 0.5)
         self.assertLessEqual(r["cost"], P.activations(x_ref)[1] + 1e-6)
 
+    def test_upright_grip_with_free_wrist(self):
+        # Task constraint: grip line (index to little-finger MCP) vertical, index on top.
+        P = Posture(seated_model(glass_mass=0.3), w=1.0, free_wrist=True)
+        self.assertIn("flexion", P.names)
+        target = P.wrist(np.radians([0, 0, 0, 70, 60, 0, 100, 0, 0, 0]))
+        r = P.solve(target, np.radians([0, 0, 0, 45, 30, 0, 60, 0, 0, 0]), upright=True)
+        self.assertTrue(r["ok"], r["message"])
+        self.assertLess(r["grip_tilt_deg"], 1.0)
+        self.assertLess(r["equilibrium_residual"], 1e-3)          # wrist joints balanced by muscles too
+
+    def test_grip_axis_jacobian(self):
+        P = Posture(seated_model(glass_mass=0.3), free_wrist=True)
+        x = np.radians([5, 2, 3, 60, 50, 10, 90, 20, 10, 5])
+        fd = np.array([(P.grip_axis(x + e * 1e-6) - P.grip_axis(x - e * 1e-6)) / 2e-6 for e in np.eye(len(x))]).T
+        np.testing.assert_allclose(P.grip_axis_jac(x), fd, atol=1e-6)
+
     @unittest.skipUnless(os.environ.get("MYOHEMI_SLOW"), "slow (~30 s): set MYOHEMI_SLOW=1")
     def test_shoulder_weakness_produces_trunk_compensation(self):
         # Faity et al. 2024's mechanism must emerge: same far target, weaker shoulder
