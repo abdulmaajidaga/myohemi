@@ -18,6 +18,9 @@ muscle and trunk activations a seated MyoArm uses to hold the wrist at a target.
 * Optional task constraint (solve(upright=True)): the grip line, index to
   little-finger MCP, vertical with the index on top: the glass upright in a
   thumb-up grip. With the wrist pinned it can be infeasible (decision.md 11b).
+* Passive trunk stiffness (McGill et al. 1994, models.seated.trunk_passive_torques)
+  acts on the three trunk joints: without it twisting costs nothing in a static
+  posture (gravity has no moment about the vertical axis).
 * Equilibrium, in the independent coordinates (G = dq/dx maps them to all DOFs):
   muscle force is exactly linear in activation at a fixed posture (MuJoCo), so
   B a + tau0 is the actuator generalised force, tau0 the muscles' passive part;
@@ -36,7 +39,7 @@ import mujoco
 import numpy as np
 from scipy.optimize import minimize
 
-from myohemi.models.seated import TRUNK_ACTUATORS
+from myohemi.models.seated import TRUNK_ACTUATORS, TRUNK_JOINTS, trunk_passive_torques
 
 INDEPENDENT = ("trunk_forward_lean", "trunk_lateral_lean", "trunk_axial_rotation",
                "elv_angle", "shoulder_elv", "shoulder_rot", "elbow_flexion", "pro_sup")
@@ -54,7 +57,7 @@ A_MAX = 1.0 - 1e-6
 class Posture:
     """Kinematics, statics and the nested optimisation on a seated model."""
 
-    def __init__(self, m, w=1.0, free_wrist=False, weights=None):
+    def __init__(self, m, w=1.0, free_wrist=False, weights=None, trunk_passive=True):
         self.m, self.d, self.w = m, mujoco.MjData(m), float(w)
         jid = lambda n: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, n)
         self.names = INDEPENDENT + (WRIST_JOINTS if free_wrist else ())
@@ -76,6 +79,9 @@ class Posture:
         if self.c.shape != (len(self.act),) or np.any(self.c <= 0):
             raise ValueError(f"weights must be {len(self.act)} positive values (muscles, then trunk)")
         self.sites = [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, s) for s in WRIST_SITES]
+        self.trunk_passive = trunk_passive         # McGill 1994 passive trunk stiffness (models.seated)
+        self.trunk_dofs = np.array([m.jnt_dofadr[jid(n)] for n in TRUNK_JOINTS])
+        self.trunk_qadr = np.array([m.jnt_qposadr[jid(n)] for n in TRUNK_JOINTS])
         self.grip = [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, b) for b in GRIP_BODIES]
 
     # ------------------------------------------------------------ kinematics
@@ -148,6 +154,8 @@ class Posture:
         d.ctrl[:] = 0.0
         mujoco.mj_forward(m, d)
         tau0 = d.qfrc_actuator.copy()                   # muscles' passive force
+        if self.trunk_passive:                         # trunk tissues' passive moment
+            tau0[self.trunk_dofs] += trunk_passive_torques(*d.qpos[self.trunk_qadr])
         grav = d.qfrc_bias.copy()                       # zero velocity: gravity only
         F0 = d.actuator_force.copy()
         R = np.zeros((m.nu, m.nv))

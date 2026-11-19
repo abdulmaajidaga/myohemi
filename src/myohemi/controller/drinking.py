@@ -143,12 +143,23 @@ def _job(args):
     return rows
 
 
+_LIMITS = None
+
+
+def _one_thread():
+    """Worker initialiser: one BLAS/OpenMP thread per process. Without it each worker
+    used ~16 threads, and 14 workers on 16 cores ran at load ~130 (20x slower)."""
+    global _LIMITS
+    from threadpoolctl import threadpool_limits
+    _LIMITS = threadpool_limits(1)
+
+
 def run(group="healthy", w=1.0, glass=0.25, jobs=None, subjects=None):
     trials = sorted(os.path.basename(p)[:-4] for g, folder, p in list_trials()
                     if g == group and in_cohort(folder, p))
     if subjects:
         trials = [t for t in trials if t.split("_")[0] in subjects]
-    with ProcessPoolExecutor(max_workers=jobs or os.cpu_count()) as ex:
+    with ProcessPoolExecutor(max_workers=jobs or os.cpu_count(), initializer=_one_thread) as ex:
         rows = [r for rs in ex.map(_job, [(group, t, w, glass) for t in trials]) for r in rs]
     T = pd.DataFrame(rows)
     out = os.path.join(get_path("output_dir"), "posture")

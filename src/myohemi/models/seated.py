@@ -56,6 +56,47 @@ TRUNK_STRENGTH_PAN = {
     "trunk_left_bender": 0.95 * BODY_MASS, "trunk_right_bender": 0.91 * BODY_MASS,
     "trunk_left_rotator": 0.74 * BODY_MASS, "trunk_right_rotator": 0.64 * BODY_MASS,
 }
+# Passive trunk stiffness (decision.md 11c): McGill, Seguin & Bennett 1994 (Spine 19:696), in
+# vivo, pelvis fixed, angle measured pelvis -> xiphoid (the whole trunk, as our L5 joints),
+# EMG-checked passive; 37 young adults (~21 y). Stiffness (Nm/deg) at angle (deg) as
+# reproduced in Watt et al. 2022 (Med Biol Eng Comput, PMC9293810) Tables 2-4 (McGill's own
+# paper not read). One side measured for bending (right) and twist (clockwise): taken as
+# symmetric. Exponential k = a exp(b theta) fitted in log space (McGill fitted exponentials);
+# beyond the measured range (16-24 deg) it is an extrapolation.
+MCGILL_STIFFNESS = {
+    "flexion": [(2, 0.29), (4, 0.36), (6, 0.45), (8, 0.56), (10, 0.69), (12, 0.86), (14, 1.08), (16, 1.34)],
+    "extension": [(2, 0.17), (4, 0.20), (6, 0.23), (8, 0.28), (10, 0.32), (12, 0.38), (14, 0.45), (16, 0.53),
+                  (18, 0.62), (20, 0.73), (22, 0.86)],
+    "lateral": [(2, 0.32), (4, 0.40), (6, 0.49), (8, 0.61), (10, 0.75), (12, 0.93), (14, 1.14), (16, 1.41),
+                (18, 1.75), (20, 2.16)],
+    "axial": [(2, 0.13), (4, 0.15), (6, 0.17), (8, 0.20), (10, 0.23), (12, 0.26), (14, 0.31), (16, 0.36),
+              (18, 0.41), (20, 0.48), (22, 0.56), (24, 0.64)],
+}
+
+
+def _fit_exponential(points):
+    th, k = np.array(points, float).T
+    b, ln_a = np.polyfit(th, np.log(k), 1)
+    return float(np.exp(ln_a)), float(b)            # k = a exp(b theta), theta in deg
+
+
+TRUNK_PASSIVE = {d: _fit_exponential(p) for d, p in MCGILL_STIFFNESS.items()}
+
+
+def passive_moment(theta_deg, direction):
+    """Passive moment magnitude (Nm) at |theta| deg: integral of the stiffness, (a/b)(e^{b theta} - 1)."""
+    a, b = TRUNK_PASSIVE[direction]
+    return a / b * np.expm1(b * np.abs(theta_deg))
+
+
+def trunk_passive_torques(forward_rad, lateral_rad, axial_rad):
+    """Passive generalised torques (Nm) on (trunk_forward_lean, trunk_lateral_lean,
+    trunk_axial_rotation), opposing the displacement. + forward = flexion."""
+    f, l, x = np.degrees([forward_rad, lateral_rad, axial_rad])
+    t_f = -passive_moment(f, "flexion") if f >= 0 else passive_moment(f, "extension")
+    return np.array([t_f, -np.sign(l) * passive_moment(l, "lateral"), -np.sign(x) * passive_moment(x, "axial")])
+
+
 # actuator -> (joint, sign of its torque on that joint)
 TRUNK_ACTUATORS = {
     "trunk_flexor": ("trunk_forward_lean", +1), "trunk_extensor": ("trunk_forward_lean", -1),
