@@ -71,7 +71,8 @@ reproducibility — do not install into it or upgrade it. Rendering works with
   the manuscript are trial counts. Never quote them as participants.
 
 ## Verifying a change
-`python -m unittest discover tests` (~10 s). For anything touching the IK, rerun
+`python -m unittest discover tests` (~50 s; `MYOHEMI_SLOW=1` adds the posture
+solver's trunk-compensation check, ~30 s more). For anything touching the IK, rerun
 `python -m myohemi.kinematics.ik` (~4 min) and `python -m myohemi.analysis.validate_ik`,
 and compare `output/ik4/ik_report.csv` and `validation.csv` with the committed
 versions across all trials, not just one. Current reference: marker RMS 5.2 mm
