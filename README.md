@@ -69,6 +69,7 @@ folder names are dominant / tested limb (confirmed against the protocol paper).
 | `impairment/cocontraction.py` | Phase 1, mechanism 2 of 4. Antagonist co-activation proportional to agonist drive, plus a tonic floor, as a MyoSuite excitation stage. |
 | `data/emg.py`, `analysis/cocontraction_emg.py` | EMG reader, quality audit, all-task normalisation; co-contraction measured per subject (elbow CCI 0.40 healthy vs 0.74 stroke, p = 0.010). |
 | `impairment/synergy.py` | Phase 1, mechanism 3 of 4. Flexor synergy: shoulder-abduction effort (torque-weighted command) recruits elbow, forearm, wrist and finger flexors; external rotation included, off by default. Shares the coupling stage with co-contraction. |
+| `impairment/spasticity.py` | Phase 1, mechanism 4 of 4. Spasticity: delayed TSRT stretch reflex (length + velocity threshold set as a joint angle) on the elbow flexors, as a MyoSuite env-aware stage; parameters still to set from literature. |
 | `envs/` | **Empty.** |
 
 **Every decision from the raw files to the IK, with its evidence, is in
@@ -128,7 +129,7 @@ All four as independent, switchable modifiers on MyoSuite's extension points.
 | Weakness | per-muscle strength fitted so the model's maximal isometric torques per joint action match measured paretic strength; muscle-loss and neural-drive forms kept separate | McCrea, Eng & Hodgson 2003; Beer et al. 1999 (task-dependent) |
 | Flexor synergy | shoulder-abductor drive recruits elbow, wrist and finger flexors, growing with abduction effort | Dewald & Beer 2001; Sukal et al. 2007; Ellis et al. 2008 |
 | Co-contraction | antagonist activation floor | Kopke et al. 2021 (reproduced the paretic deficit where weakness did not) |
-| Spasticity | stretch reflex with fibre velocity + length feedback | Lance 1980; SpasticMyoElbow 2024 |
+| Spasticity | delayed stretch reflex, threshold = TSRT (joint angle, falls with stretch velocity) | Lance 1980; Levin & Feldman 1994; Calota et al. 2008; SpasticMyoElbow 2024 (reflex machinery) |
 
 The literature cohorts behind these anchors (FMA-UE 17–56/66) are not directly comparable with ours (a 20-point partial FMA); which deficit dominates in our patients is a result to find, not an assumption.
 
