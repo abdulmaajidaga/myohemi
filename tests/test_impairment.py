@@ -4,16 +4,15 @@ import unittest
 import mujoco
 import numpy as np
 
-from myohemi.utils.config import get_path
 from myohemi.impairment.weakness import (
     muscle_groups, apply_force_weakness, ActivationCeiling, per_muscle_factors)
 
-MODEL = get_path("mujoco_arm_model")
 POSE = {"elbow_flexion": 90, "shoulder_elv": 30, "elv_angle": 60}
 
 
 def load():
-    return mujoco.MjModel.from_xml_path(MODEL)
+    from myohemi.models.myoarm import load_model
+    return load_model()
 
 
 def torque(m, groups, joint, active, stage=None, level=1.0):
@@ -70,7 +69,7 @@ class TestMyoSuiteArm(unittest.TestCase):
         cls.env = gym.make("myoArmReachRandom-v0")
         cls.m = cls.env.unwrapped.model
 
-    def test_same_groups_as_vendored_model(self):
+    def test_same_groups_as_our_model(self):
         ours = {r["muscle"]: r["group"] for r in muscle_groups(load())[1]}
         theirs = {r["muscle"]: r["group"] for r in muscle_groups(self.m)[1]}
         shared = set(ours) & set(theirs)

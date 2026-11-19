@@ -37,9 +37,14 @@ reproducibility — do not install into it or upgrade it. Rendering works with
   trunk posture is not measurable: there are no thorax landmarks, and the chest
   plate sits 2–42° off vertical depending on the subject.
 
-- **MyoArm's body file must stay identical to MyoSuite's** (a test diffs it).
-  Marker sites, per-subject scaling and the 150° elbow limit are applied at load
-  time in `kinematics/ik.build_model`.
+- **The arm is MyoSuite's upstream `myo_sim` MyoArm (`myoarm_r`, pinned 0.2.5),
+  loaded in code by `models/myoarm.py`; nothing is vendored.** Do not use the arm
+  bundled inside MyoSuite (`envs/myo/assets/arm`): it is the legacy fallback, and 16
+  muscles' paths differ (notes/decision.md §7). Load-time edits only: `_r` stripped
+  from body/joint names, the IK trunk base added; marker sites, per-subject scaling
+  and the 150° elbow limit in `kinematics/ik.build_model`. The chest plate sits on
+  the `chest` body (the legacy model's `thorax`). A test checks the arm behaves
+  exactly like upstream.
 
 - **The IK frees the two sternoclavicular joints** from MyoArm's shoulder rhythm
   and takes the trunk from the chest plate alone. With the full rhythm and a

@@ -68,6 +68,7 @@ folder names are dominant / tested limb (confirmed against the protocol paper).
 | `impairment/weakness.py` | Phase 1, mechanism 1 of 4. Group-specific weakness as muscle loss (peak force) or reduced neural drive (activation ceiling, a MyoSuite excitation stage); muscle groups derived from each model's moment arms. Works on the vendored MyoArm and MyoSuite 3.1's own arm env. |
 | `impairment/cocontraction.py` | Phase 1, mechanism 2 of 4. Antagonist co-activation proportional to agonist drive, plus a tonic floor, as a MyoSuite excitation stage. |
 | `data/emg.py`, `analysis/cocontraction_emg.py` | EMG reader, quality audit, all-task normalisation; co-contraction measured per subject (elbow CCI 0.40 healthy vs 0.74 stroke, p = 0.010). |
+| `impairment/synergy.py` | Phase 1, mechanism 3 of 4. Flexor synergy: shoulder-abduction effort (torque-weighted command) recruits elbow, forearm, wrist and finger flexors; external rotation included, off by default. Shares the coupling stage with co-contraction. |
 | `envs/` | **Empty.** |
 
 **Every decision from the raw files to the IK, with its evidence, is in
@@ -187,10 +188,12 @@ conda create -n myohemi python=3.11 && conda activate myohemi
 pip install -e .
 ```
 
-MyoSuite is a **dependency** (>= 3.1), not a fork. `src/myohemi/models/` vendors
-MyoSuite 3.1's MyoArm files unchanged (a test enforces it) plus `myoarm_ik.xml`,
-which puts the trunk on a movable base. Marker sites, per-subject scaling and the
-relaxed elbow limit are applied at load time.
+MyoSuite is a **dependency** (>= 3.1), not a fork, and nothing is vendored. The
+arm is MyoSuite's upstream model package `myo_sim` (`myoarm_r`, pinned to 0.2.5),
+loaded and edited in code by `src/myohemi/models/myoarm.py`: names unsuffixed, the
+trunk put on a movable base for the IK. Marker sites, per-subject scaling and the
+relaxed elbow limit are applied at load time. (MyoSuite also bundles an older copy
+of the arm as a fallback; it is not used, see `notes/decision.md` §7.)
 
 > The old `MyoSuite` conda env (Python 3.9 / myosuite 2.11.6) is kept frozen so
 > the submitted manuscript's numbers stay reproducible. New work uses `myohemi`.
@@ -216,7 +219,7 @@ MyoSuite's full shoulder rhythm, for comparison.
 python -m unittest discover tests     # or: pytest tests
 ```
 
-About 10 s. Covers the model (identical to MyoSuite), the cohort, the lab frame,
+About 10 s. Covers the model (behaves exactly like upstream myo_sim), the cohort, the lab frame,
 the marker-name rules, the model-free angles and the IK on subject S16. Tests that
 need `data/kinematic/` are skipped without it.
 
@@ -226,7 +229,7 @@ need `data/kinematic/` are skipped without it.
 src/myohemi/        installable package
   data/             audit.py (stage 1), preprocess.py (stage 2: names, ELB_M rebuild)
   kinematics/       functional.py (SCoRE/SARA), landmark_angles.py (stage 3), ik.py (stage 4)
-  models/           MyoSuite 3.1 MyoArm (unchanged) + myoarm_ik.xml (trunk on a movable base)
+  models/           myoarm.py: myo_sim MyoArm (pinned), loaded in code + trunk on a movable base
   analysis/         elbow_limit_check.py, validate_ik.py
   viz/              replay.py (render IK motion on MyoArm)
   utils/            config loader

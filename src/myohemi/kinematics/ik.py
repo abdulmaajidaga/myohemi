@@ -4,7 +4,7 @@ Stage 4 — inverse kinematics on MyoSuite's MyoArm, per subject.
     python -m myohemi.kinematics.ik                  # all included subjects -> output/ik4/
     python -m myohemi.kinematics.ik --subjects S5 03
 
-Model: models/myo_sim/arm/myoarm_ik.xml (MyoArm + trunk on a movable base).
+Model: myohemi.models.myoarm.ik_spec (myo_sim MyoArm + trunk on a movable base).
 Solved per frame: 11 independent coordinates --
     root_tx/ty/tz, trunk_axial_rotation, trunk_lateral_lean, trunk_forward_lean,
     elv_angle, shoulder_elv, shoulder_rot, elbow_flexion, pro_sup.
@@ -58,9 +58,9 @@ from scipy.optimize import least_squares
 from myohemi.data.audit import list_trials, in_cohort, read_raw
 from myohemi.data.preprocess import assign_acromion_by_position, assign_forearm_by_position
 from myohemi.kinematics.landmark_angles import subject_gh, heading_frame
-from myohemi.utils.config import get_path, get_project_root
+from myohemi.models.myoarm import ik_spec
+from myohemi.utils.config import get_path
 
-MODEL_XML = os.path.join(get_project_root(), "src/myohemi/models/myo_sim/arm/myoarm_ik.xml")
 ELBOW_MAX_DEG = 150.0
 
 INDEPENDENT = ["root_tx", "root_ty", "root_tz", "trunk_axial_rotation",
@@ -74,7 +74,7 @@ PINNED = ["deviation", "flexion",
           "mcp5_flexion", "mcp5_abduction", "pm5_flexion", "md5_flexion"]
 
 MARKER_BODY = {
-    "CS_1": "thorax", "CS_2": "thorax", "CS_3": "thorax", "CS_4": "thorax",
+    "CS_1": "chest", "CS_2": "chest", "CS_3": "chest", "CS_4": "chest",
     "SA_1": "scapula", "SA_2": "scapula", "SA_3": "scapula",
     "H_1": "humerus", "H_2": "humerus", "H_3": "humerus",
     "H_4": "humerus", "H_5": "humerus", "H_6": "humerus",
@@ -82,8 +82,10 @@ MARKER_BODY = {
     "RU_1": "radius", "RU_2": "radius", "RU_3": "radius", "RU_4": "radius",
     "WRA": "radius", "WRB": "ulna",
 }
-ANATOMICAL = {"ELB_L": "R.Elbow.Lateral_marker", "ELB_M": "R.Elbow.Medial_marker",
-              "WRA": "R.Radius_marker", "WRB": "R.Ulna_marker"}
+# MyoArm's own anatomical marker sites (myo_sim names; same bodies and positions as
+# the legacy R.Elbow.Lateral_marker etc., checked 2026-11-19)
+ANATOMICAL = {"ELB_L": "Elbow_Lateral_marker_r", "ELB_M": "Elbow_Medial_marker_r",
+              "WRA": "Radius_marker_r", "WRB": "Ulna_marker_r"}
 TRACKED = [m for m in MARKER_BODY if m != "ELB_M"]
 UPPER_ARM_BODIES = {"humerus"}
 FOREARM_BODIES = {"ulna", "radius"}
@@ -96,7 +98,7 @@ def build_model(s_upper=1.0, s_fore=1.0, sites=None):
     sites: {name: (body, local_pos_m)} added as sites (positions are final,
     i.e. already in the scaled body's frame).
     """
-    spec = mujoco.MjSpec.from_file(MODEL_XML)
+    spec = ik_spec()
     spec.joint("elbow_flexion").range = [0.0, np.radians(ELBOW_MAX_DEG)]
     spec.body("ulna").pos = np.asarray(spec.body("ulna").pos) * s_upper
     spec.body("radius").pos = np.asarray(spec.body("radius").pos) * s_fore
@@ -267,7 +269,7 @@ def calibrate(trials, ghs, rest_masks, step=5, free_girdle=True):
     anat_sites = [sid("GH_centre")] + [sid(ANATOMICAL[k]) for k in ("ELB_L", "ELB_M", "WRA", "WRB")]
     ax = INDEPENDENT.index("trunk_axial_rotation")
     lat, fwd = INDEPENDENT.index("trunk_lateral_lean"), INDEPENDENT.index("trunk_forward_lean")
-    thorax = mujoco.mj_name2id(m1, mujoco.mjtObj.mjOBJ_BODY, "thorax")
+    thorax = mujoco.mj_name2id(m1, mujoco.mjtObj.mjOBJ_BODY, "chest")       # rigid upper trunk
     local = defaultdict(list)
     anat_res = []
     for (t, M), gh, rest in zip(trials.items(), ghs, rest_masks):
@@ -351,7 +353,7 @@ def rest_pose(kin, M, rest):
     m = kin.m
     sids = [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, "mk_" + mk) for mk in TRACKED]
     H = heading_frame(M, rest)
-    thorax = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "thorax")
+    thorax = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "chest")        # rigid upper trunk
     kin.set(np.zeros(len(kin.names)))
     ant = kin.d.xmat[thorax].reshape(3, 3)[:, 0]
     x = np.zeros(len(kin.names))

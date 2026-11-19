@@ -9,6 +9,7 @@ description = "A hemiparetic musculoskeletal simulation benchmark for post-strok
 requires-python = ">=3.10"
 dependencies = [
     "myosuite>=3.1",
+    "myo-sim==0.2.5",   # the MyoArm model (myohemi.models.myoarm); results are tied to this version
     "mujoco<4",
     "numpy",
     "scipy",
@@ -22,6 +23,3 @@ dev = ["pytest"]   # optional: the tests are plain unittest (python -m unittest 
 
 [tool.setuptools.packages.find]
 where = ["src"]
-
-[tool.setuptools.package-data]
-myohemi = ["models/**/*.xml", "models/**/*.stl", "models/**/*.png", "models/**/*.msh"]

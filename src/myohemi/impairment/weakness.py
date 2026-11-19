@@ -20,8 +20,9 @@ modelled separately here so calibration can tell them apart:
 Groups are assigned from the model: each muscle goes to the joint where its
 moment arm is largest (averaged over a grid of arm postures), and to the
 direction of that joint's anchor muscle if its moment arm has the anchor's sign
-(``muscle_groups``). Only the six anchors are named; works on the vendored
-MyoArm and on MyoSuite 3.1's own arm (side-suffixed joint names).
+(``muscle_groups``). Only the six anchors are named; works on our MyoArm
+(myohemi.models.myoarm, names unsuffixed) and on MyoSuite 3.1's own arm env
+(side-suffixed joint names).
 """
 from __future__ import annotations
 
@@ -36,8 +37,8 @@ from myosuite.envs.muscle_stages import ExcitationStage
 # Elbow, forearm and wrist hinges: each direction is anchored, in whatever model is
 # loaded, to one muscle whose action is anatomically unambiguous: (anchor muscle,
 # group the anchor's direction is called, group the opposite direction is called).
-# Hinge sign conventions differ between MyoArm versions (the vendored model vs
-# MyoSuite 3.1's myo-sim arm). The shoulder is classified in anatomical axes
+# Hinge sign conventions can differ between MyoArm versions (they did between
+# MyoSuite's legacy bundled arm and myo_sim's). The shoulder is classified in anatomical axes
 # instead (see ``actions``), because MyoArm's shoulder coordinates are a rotation
 # sequence, not muscle actions.
 ACTIONS = {
@@ -112,7 +113,7 @@ def actions(m, poses):
     # Anatomical axes: MyoArm's body frames follow the OpenSim convention (x anterior,
     # y up, z right). At the default pose the shoulder girdle is neutral and the
     # scapula frame has the thorax's orientation in both MyoArm versions (checked:
-    # x-axis azimuth -90 deg in each, like the vendored model's thorax). Body names
+    # x-axis azimuth -90 deg in each, like the legacy model's thorax). Body names
     # differ between versions, so the scapula -- present in both -- is the reference.
     d.qpos[:] = m.qpos0
     mujoco.mj_kinematics(m, d)

@@ -47,7 +47,7 @@ def get_path(key):
     Get an absolute path from the config's paths section.
 
     Usage:
-        model_path = get_path("mujoco_arm_model")
+        stroke_dir = get_path("data_stroke")
     """
     cfg = load_config()
     relative = cfg["paths"][key]

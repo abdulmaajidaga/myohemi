@@ -18,25 +18,43 @@ import pandas as pd
 from myohemi.utils.config import get_path, get_project_root
 
 ROOT = get_project_root()
-MODEL = get_path("mujoco_arm_model")
-BODY = os.path.join(ROOT, "src/myohemi/models/myo_sim/arm/assets/myoarm_body.xml")
 HAVE_DATA = os.path.exists(os.path.join(get_path("data_stroke"), "S16_12_1.csv"))
 need_data = unittest.skipUnless(HAVE_DATA, "needs data/kinematic/ (gitignored mocap)")
 
 
 # ------------------------------------------------------------------ model
 class TestModel(unittest.TestCase):
-    def test_body_file_identical_to_myosuite(self):
-        # Our marker sites, scaling and the elbow limit are applied at load time;
-        # the MyoArm body file itself must stay MyoSuite 3.1's.
-        import myosuite
-        upstream = os.path.join(os.path.dirname(myosuite.__file__), "envs/myo/assets/arm/assets/myoarm_body.xml")
-        strip = lambda path: [l.strip() for l in open(path) if l.strip()]
-        self.assertEqual(strip(BODY), strip(upstream))
+    def test_arm_is_upstream_myo_sim_unchanged(self):
+        # The arm comes from MyoSuite's model package (myo_sim myoarm_r, pinned
+        # version); our load-time renaming must not change its behaviour, and the
+        # IK base adds joints without touching the arm's.
+        import mujoco
+        import myo_sim
+        from importlib.metadata import version
+        from myohemi.models.myoarm import MYO_SIM_VERSION, arm_spec, load_model
+        self.assertEqual(version("myo-sim"), MYO_SIM_VERSION)
+        up = myo_sim.load_spec("myoarm_r").compile()
+        ours = arm_spec().compile()
+        ik = load_model()
+        du, do = mujoco.MjData(up), mujoco.MjData(ours)
+        q = np.random.default_rng(0).uniform(up.jnt_range[:, 0], up.jnt_range[:, 1]) * 0.5
+        du.qpos[:] = q
+        do.qpos[:] = q
+        mujoco.mj_forward(up, du)
+        mujoco.mj_forward(ours, do)
+        np.testing.assert_array_equal(du.ten_length, do.ten_length)
+        np.testing.assert_array_equal(du.site_xpos, do.site_xpos)
+        np.testing.assert_array_equal(up.actuator_gainprm, ik.actuator_gainprm)
+        np.testing.assert_array_equal(up.actuator_biasprm, ik.actuator_biasprm)
+        strip = lambda n: n[:-2] if n.endswith("_r") else n
+        rng = {strip(mujoco.mj_id2name(up, mujoco.mjtObj.mjOBJ_JOINT, j)): up.jnt_range[j] for j in range(up.njnt)}
+        for n, r in rng.items():
+            np.testing.assert_array_equal(ik.jnt_range[mujoco.mj_name2id(ik, mujoco.mjtObj.mjOBJ_JOINT, n)], r, n)
 
     def test_ik_model_loads(self):
         import mujoco
-        m = mujoco.MjModel.from_xml_path(MODEL)
+        from myohemi.models.myoarm import load_model
+        m = load_model()
         self.assertEqual(m.nu, 63)                                   # MyoArm's muscles
         for j in ("root_tx", "root_ty", "root_tz", "trunk_axial_rotation",
                   "trunk_lateral_lean", "trunk_forward_lean"):

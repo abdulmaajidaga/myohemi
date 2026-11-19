@@ -84,7 +84,7 @@ def camera(kin):
     cam.type = mujoco.mjtCamera.mjCAMERA_FREE
     hum = mujoco.mj_name2id(kin.m, mujoco.mjtObj.mjOBJ_BODY, "humerus")
     cam.lookat[:] = kin.d.xpos[hum] + np.array([0.0, 0.0, -0.15])
-    thorax = mujoco.mj_name2id(kin.m, mujoco.mjtObj.mjOBJ_BODY, "thorax")
+    thorax = mujoco.mj_name2id(kin.m, mujoco.mjtObj.mjOBJ_BODY, "chest")
     ant = kin.d.xmat[thorax].reshape(3, 3)[:, 0]
     # front-right three-quarter view of a right arm: azimuth points FROM the camera
     cam.azimuth = np.degrees(np.arctan2(ant[1], ant[0])) + 180.0 + 40.0

@@ -7,7 +7,6 @@
 # and remain in git history.
 
 paths:
-  mujoco_arm_model: "src/myohemi/models/myo_sim/arm/myoarm_ik.xml"
   data_healthy: "data/kinematic/healthy"
   data_stroke: "data/kinematic/stroke"
   # Hand-labelled Pick / Drink / Place frames per trial (not regenerable).

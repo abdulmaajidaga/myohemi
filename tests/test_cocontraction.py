@@ -15,7 +15,7 @@ class TestCoContraction(unittest.TestCase):
         cls.groups, _ = muscle_groups(cls.m)
 
     def test_every_group_has_an_antagonist(self):
-        # A pair's group can be empty in a model (no vendored-MyoArm muscle is
+        # A pair's group can be empty in a model (no MyoArm muscle is
         # primarily an internal rotator); coupling it then raises KeyError.
         for g in self.groups:
             if g != "hand":
