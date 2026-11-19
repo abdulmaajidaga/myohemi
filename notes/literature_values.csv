@@ -1,0 +1,46 @@
+quantity,joint_action,group,value,unit,n,cohort_severity,source,location,method
+peak_torque,elbow_extension,healthy_nondominant,0.403,Nm/kg,10,healthy,McCrea2003,Fig.3,digitised(pixel; bar means check 0.407/0.351/0.192 vs text 0.406/0.350/0.191)
+peak_torque,elbow_flexion,healthy_nondominant,0.546,Nm/kg,10,healthy,McCrea2003,Fig.3,digitised
+peak_torque,shoulder_flexion,healthy_nondominant,0.504,Nm/kg,10,healthy,McCrea2003,Fig.3,digitised
+peak_torque,shoulder_extension,healthy_nondominant,0.464,Nm/kg,10,healthy,McCrea2003,Fig.3,digitised
+peak_torque,shoulder_abduction,healthy_nondominant,0.393,Nm/kg,10,healthy,McCrea2003,Fig.3,digitised
+peak_torque,shoulder_adduction,healthy_nondominant,0.467,Nm/kg,10,healthy,McCrea2003,Fig.3,digitised
+peak_torque,shoulder_internal_rotation,healthy_nondominant,0.250,Nm/kg,10,healthy,McCrea2003,Fig.3,digitised
+peak_torque,shoulder_external_rotation,healthy_nondominant,0.228,Nm/kg,10,healthy,McCrea2003,Fig.3,digitised
+peak_torque,elbow_extension,stroke_less_affected,0.395,Nm/kg,20,FMA-UE 38.2+-19/66,McCrea2003,Fig.3,digitised
+peak_torque,elbow_flexion,stroke_less_affected,0.469,Nm/kg,20,FMA-UE 38.2+-19/66,McCrea2003,Fig.3,digitised
+peak_torque,shoulder_flexion,stroke_less_affected,0.398,Nm/kg,20,FMA-UE 38.2+-19/66,McCrea2003,Fig.3,digitised
+peak_torque,shoulder_extension,stroke_less_affected,0.366,Nm/kg,20,FMA-UE 38.2+-19/66,McCrea2003,Fig.3,digitised
+peak_torque,shoulder_abduction,stroke_less_affected,0.356,Nm/kg,20,FMA-UE 38.2+-19/66,McCrea2003,Fig.3,digitised
+peak_torque,shoulder_adduction,stroke_less_affected,0.361,Nm/kg,20,FMA-UE 38.2+-19/66,McCrea2003,Fig.3,digitised
+peak_torque,shoulder_internal_rotation,stroke_less_affected,0.218,Nm/kg,20,FMA-UE 38.2+-19/66,McCrea2003,Fig.3,digitised
+peak_torque,shoulder_external_rotation,stroke_less_affected,0.243,Nm/kg,20,FMA-UE 38.2+-19/66,McCrea2003,Fig.3,digitised
+peak_torque,elbow_extension,stroke_more_affected,0.223,Nm/kg,20,FMA-UE 38.2+-19/66,McCrea2003,Fig.3,digitised
+peak_torque,elbow_flexion,stroke_more_affected,0.280,Nm/kg,20,FMA-UE 38.2+-19/66,McCrea2003,Fig.3,digitised
+peak_torque,shoulder_flexion,stroke_more_affected,0.248,Nm/kg,20,FMA-UE 38.2+-19/66,McCrea2003,Fig.3,digitised
+peak_torque,shoulder_extension,stroke_more_affected,0.196,Nm/kg,20,FMA-UE 38.2+-19/66,McCrea2003,Fig.3,digitised
+peak_torque,shoulder_abduction,stroke_more_affected,0.174,Nm/kg,20,FMA-UE 38.2+-19/66,McCrea2003,Fig.3,digitised
+peak_torque,shoulder_adduction,stroke_more_affected,0.171,Nm/kg,20,FMA-UE 38.2+-19/66,McCrea2003,Fig.3,digitised
+peak_torque,shoulder_internal_rotation,stroke_more_affected,0.147,Nm/kg,20,FMA-UE 38.2+-19/66,McCrea2003,Fig.3,digitised
+peak_torque,shoulder_external_rotation,stroke_more_affected,0.097,Nm/kg,20,FMA-UE 38.2+-19/66,McCrea2003,Fig.3,digitised
+residual_strength_paretic_over_nonparetic,elbow_flexion,stroke,0.47,ratio,8,FMA-UE 17-56/66,DewaldBeer2001,Table 2 (sex-pooled means; Fig.3 agrees),computed from table
+residual_strength_paretic_over_nonparetic,elbow_extension,stroke,0.33,ratio,8,FMA-UE 17-56/66,DewaldBeer2001,Table 2,computed from table
+residual_strength_paretic_over_nonparetic,shoulder_flexion,stroke,0.75,ratio,8,FMA-UE 17-56/66,DewaldBeer2001,Table 2,computed from table
+residual_strength_paretic_over_nonparetic,shoulder_extension,stroke,0.47,ratio,8,FMA-UE 17-56/66,DewaldBeer2001,Table 2,computed from table
+residual_strength_paretic_over_nonparetic,shoulder_abduction,stroke,0.63,ratio,8,FMA-UE 17-56/66,DewaldBeer2001,Table 2,computed from table
+residual_strength_paretic_over_nonparetic,shoulder_adduction,stroke,0.44,ratio,8,FMA-UE 17-56/66,DewaldBeer2001,Table 2,computed from table
+residual_strength_paretic_over_nonparetic,shoulder_external_rotation,stroke,0.39,ratio,8,FMA-UE 17-56/66,DewaldBeer2001,Table 2,computed from table
+residual_strength_paretic_over_nonparetic,shoulder_internal_rotation,stroke,0.59,ratio,8,FMA-UE 17-56/66,DewaldBeer2001,Table 2,computed from table
+secondary_elbow_flexion_during_max_abduction,shoulder_abd20_elbow90,stroke_paretic,0.44,fraction of elbow-flexion MVT (SE 0.11),11,FMA-UE 18-49/66,Ellis2007,Results p.5 (position 4),text
+secondary_elbow_flexion_during_max_abduction,shoulder_abd75_flex40_elbow70-130,stroke_paretic,0.67-0.83,fraction of elbow-flexion MVT,11,FMA-UE 18-49/66,Ellis2007,Results p.5 (positions 1-3),text
+biceps_emg_during_max_abduction,shoulder_abd20_elbow90,stroke_paretic,0.45,fraction of session max EMG (SE 0.09),11,FMA-UE 18-49/66,Ellis2007,Results p.5 (position 4),text
+brachioradialis_emg_during_max_abduction,shoulder_abd20_elbow90,stroke_paretic,0.36,fraction of session max EMG (SE 0.08),11,FMA-UE 18-49/66,Ellis2007,Results p.5 (position 4),text
+triceps_emg_during_max_abduction,shoulder_abd20_elbow90_and_1-3,stroke_paretic,0.13-0.28,fraction of session max EMG,11,FMA-UE 18-49/66,Ellis2007,Results p.5 (TRILA 0.21-0.28; TRILH 0.13-0.23),text
+secondary_elbow_flexion_during_max_abduction,shoulder_abd80_elbow90,stroke_paretic,0.85,fraction of elbow-flexion MVT,8,FMA-UE 17-56/66,DewaldBeer2001,Fig.4 (AB primary),read from figure (approx)
+secondary_elbow_flexion_during_max_abduction,shoulder_abd80_elbow90,stroke_nonparetic,0.40,fraction of elbow-flexion MVT,8,FMA-UE 17-56/66,DewaldBeer2001,Fig.4 (AB primary),read from figure (approx)
+secondary_elbow_flexion_during_max_abduction,shoulder_abd80_elbow90,healthy,0.44,fraction of elbow-flexion MVT,,healthy,DewaldBeer2001,Fig.4 (AB primary),read from figure (approx)
+cocontraction_antagonist_over_agonist_rms,wrist_extension_5s,stroke_paretic,0.63,ratio (SD 0.47),26,FMA-UE 43+-17/66,Chae2002,Table 1,table
+cocontraction_antagonist_over_agonist_rms,wrist_extension_5s,stroke_nonparetic,0.19,ratio (SD 0.11),26,FMA-UE 43+-17/66,Chae2002,Table 1,table
+cocontraction_antagonist_over_agonist_rms,wrist_flexion_5s,stroke_paretic,0.55,ratio (SD 0.37),26,FMA-UE 43+-17/66,Chae2002,Table 1,table
+cocontraction_antagonist_over_agonist_rms,wrist_flexion_5s,stroke_nonparetic,0.23,ratio (SD 0.12),26,FMA-UE 43+-17/66,Chae2002,Table 1,table
+force_reserve_cost_weight_w,,healthy,10.6,dimensionless,20,healthy (induced shoulder weakness),Faity2024,Results (LOOCV),text
