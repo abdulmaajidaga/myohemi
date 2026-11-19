@@ -27,8 +27,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from myosuite.envs.muscle_stages import ExcitationStage
-
+from myohemi.impairment.coupling import LinearCoupling
 from myohemi.impairment.weakness import ACTIONS, SHOULDER_GROUPS, muscle_groups
 
 ANTAGONIST_PAIRS = tuple(SHOULDER_GROUPS) + tuple((same, opp) for _, same, opp in ACTIONS.values())
@@ -72,22 +71,11 @@ def floor_vector(m, floor, groups=None):
     return f
 
 
-class CoContraction(ExcitationStage):
+class CoContraction(LinearCoupling):
     """Antagonist co-activation proportional to agonist drive, plus a tonic floor."""
 
     name = "hemiparetic_cocontraction"
-    order = None
 
     def __init__(self, m, gains=None, floor=None, groups=None):
         groups = groups or muscle_groups(m)[0]
-        self.C = coupling_matrix(m, gains or {}, groups)
-        self.floor = floor_vector(m, floor or {}, groups)
-
-    def reset(self, env_ids=None):
-        pass                                   # stateless
-
-    def __call__(self, u, xp=np):
-        C = xp.asarray(self.C, dtype=u.dtype)
-        v = u + u @ C.T                        # works for (nu,) and (n_envs, nu)
-        v = xp.maximum(v, xp.asarray(self.floor, dtype=u.dtype))
-        return xp.clip(v, 0.0, 1.0)
+        super().__init__(coupling_matrix(m, gains or {}, groups), floor_vector(m, floor or {}, groups))

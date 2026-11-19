@@ -55,7 +55,7 @@ in MyoSuite's own environments.
 |---|---|---|---|
 | Weakness | built: muscle-loss form and reduced-drive form | `impairment/weakness.py` | strengths still to fit per muscle to measured paretic strength (McCrea et al. 2003; Beer et al. 1999) |
 | Co-contraction | built, tested inside MyoSuite | `impairment/cocontraction.py` | patient EMG: elbow gain 0.25 healthy → 0.70 stroke (p = 0.002); CCI 0.40 → 0.74 (p = 0.010) |
-| Flexor synergy | next: same matrix `C`, cross-joint entries | — | Dewald & Beer 2001; deltoid–biceps coupling in the patient EMG |
+| Flexor synergy | built, tested inside MyoSuite; gains to calibrate | `impairment/synergy.py` | Dewald & Beer 2001; deltoid–biceps coupling in the patient EMG |
 | Spasticity | after synergy: reflex on fibre length and velocity | — | Lance 1980; SpasticMyoElbow 2024 |
 
 ### Step 2: a controller that reproduces healthy drinking
