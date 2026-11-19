@@ -89,11 +89,6 @@ stroke,S13,brachioradialis/triceps,0.5393,0.3554
 stroke,S13,flex_carpi_rad/ext_carpi_uln,0.505,0.2889
 stroke,S13,flex_carpi_uln/ext_carpi_uln,0.5785,0.3901
 stroke,S13,flex_dig_sup/ext_digitorum,0.4772,0.9954
-stroke,S14,biceps/triceps,0.6702,0.4451
-stroke,S14,brachioradialis/triceps,0.6744,0.6069
-stroke,S14,flex_carpi_rad/ext_carpi_uln,0.5571,2.3737
-stroke,S14,flex_carpi_uln/ext_carpi_uln,0.6191,2.1304
-stroke,S14,flex_dig_sup/ext_digitorum,0.6917,1.8975
 stroke,S16,biceps/triceps,0.4782,2.5255
 stroke,S16,brachioradialis/triceps,0.1062,6.4627
 stroke,S16,flex_carpi_rad/ext_carpi_uln,0.3056,4.5494
@@ -109,8 +104,3 @@ stroke,S4,brachioradialis/triceps,0.402,5.3341
 stroke,S4,flex_carpi_rad/ext_carpi_uln,0.6058,1.6213
 stroke,S4,flex_carpi_uln/ext_carpi_uln,0.6469,1.5303
 stroke,S4,flex_dig_sup/ext_digitorum,0.7513,0.8632
-stroke,S5,biceps/triceps,0.2546,0.1018
-stroke,S5,brachioradialis/triceps,0.4491,0.2467
-stroke,S5,flex_carpi_rad/ext_carpi_uln,0.6759,1.3277
-stroke,S5,flex_carpi_uln/ext_carpi_uln,0.7918,1.11
-stroke,S5,flex_dig_sup/ext_digitorum,0.4837,1.7255

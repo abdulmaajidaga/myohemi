@@ -1,6 +1,6 @@
 pair,n_healthy,n_stroke,cci_healthy_median,cci_stroke_median,cci_p,gain_healthy_median,gain_stroke_median,gain_p
-biceps/triceps,14,9,0.4009,0.6702,0.0215,0.2523,0.6389,0.0153
-brachioradialis/triceps,14,9,0.5515,0.5554,0.5923,0.3417,0.7492,0.0298
-flex_carpi_rad/ext_carpi_uln,14,9,0.6015,0.505,0.4688,1.0873,1.6213,0.5923
-flex_carpi_uln/ext_carpi_uln,14,9,0.4568,0.5785,0.8255,1.5989,1.5303,0.9749
-flex_dig_sup/ext_digitorum,14,9,0.4443,0.5935,0.1388,2.0419,1.0596,0.431
+biceps/triceps,14,7,0.4009,0.7432,0.0097,0.2523,0.7009,0.0016
+brachioradialis/triceps,14,7,0.5515,0.5554,0.5353,0.3417,0.8164,0.0074
+flex_carpi_rad/ext_carpi_uln,14,7,0.6015,0.4267,0.3223,1.0873,1.6213,0.7433
+flex_carpi_uln/ext_carpi_uln,14,7,0.4568,0.4263,0.799,1.5989,1.5303,0.971
+flex_dig_sup/ext_digitorum,14,7,0.4443,0.5935,0.2245,2.0419,0.9954,0.443

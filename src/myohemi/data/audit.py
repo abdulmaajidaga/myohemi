@@ -55,6 +55,24 @@ def read_raw(path):
     return {filled[i]: data[:, i:i + 3].astype(float) for i in range(0, len(filled) - 2, 3)}
 
 
+# Subjects left out of the cohort although their trials are in the top-level
+# folders (decision 2026-11-19, notes/decision.md). Ages from the dataset's
+# Patients_details_MHH_extended.docx (age at stroke = age - time since stroke).
+COHORT_EXCLUDED = {
+    "S5": "stroke at age 4.7 (childhood stroke): a developing brain reorganises unlike an adult's",
+    "S14": "perinatal stroke (time since stroke = age, 56 y): a developing brain reorganises unlike an adult's",
+}
+
+
+def subject_of(path):
+    return os.path.basename(path).split("_")[0]
+
+
+def in_cohort(folder, path):
+    """Top-level trials (right arms, not set aside) of subjects not in COHORT_EXCLUDED."""
+    return folder == "" and subject_of(path) not in COHORT_EXCLUDED
+
+
 def list_trials():
     """Every raw CSV under data/kinematic/{healthy,stroke}, except derived processed/."""
     out = []

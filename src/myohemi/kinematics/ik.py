@@ -55,7 +55,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import least_squares
 
-from myohemi.data.audit import list_trials, read_raw
+from myohemi.data.audit import list_trials, in_cohort, read_raw
 from myohemi.data.preprocess import assign_acromion_by_position, assign_forearm_by_position
 from myohemi.kinematics.landmark_angles import subject_gh, heading_frame
 from myohemi.utils.config import get_path, get_project_root
@@ -368,7 +368,7 @@ def run(out_dir, subjects=None, free_girdle=True, trunk_from_plate=True):
     ph = _phase()
     by = defaultdict(list)
     for g, folder, p in list_trials():
-        if folder == "":
+        if in_cohort(folder, p):
             by[(g, os.path.basename(p).split("_")[0])].append(p)
     rows = []
     for (g, s), paths in sorted(by.items()):

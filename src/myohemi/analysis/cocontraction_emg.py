@@ -16,9 +16,8 @@ averaged per subject (the statistical unit; trials are not independent):
   fraction of peak, is read as excitation).
 
 Groups compared with a two-sided Mann-Whitney U test at the subject level.
-Only the subjects of the kinematic cohort (right arms) are used.
+Only the subjects of the kinematic cohort (``data.audit.in_cohort``) are used.
 """
-import glob
 import os
 
 import numpy as np
@@ -26,7 +25,7 @@ import pandas as pd
 from scipy.stats import mannwhitneyu
 
 from myohemi.data.emg import MUSCLES, trial_patterns
-from myohemi.utils.config import get_path, get_project_root
+from myohemi.utils.config import get_path
 
 # (agonist, antagonist) among the recorded muscles: opposite actions on one joint.
 PAIRS = [
@@ -39,9 +38,9 @@ PAIRS = [
 
 
 def cohort_subjects():
-    root = os.path.join(get_project_root(), "data", "kinematic")
-    return {os.path.basename(f).split("_")[0] for g in ("healthy", "stroke")
-            for f in glob.glob(os.path.join(root, g, "*.csv"))}
+    """Subjects of the kinematic cohort (``data.audit.in_cohort``)."""
+    from myohemi.data.audit import list_trials, in_cohort, subject_of
+    return {subject_of(p) for _, folder, p in list_trials() if in_cohort(folder, p)}
 
 
 def measure(task=12):

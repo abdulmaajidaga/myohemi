@@ -72,7 +72,7 @@ import numpy as np
 import pandas as pd
 from scipy.spatial.transform import Rotation
 
-from myohemi.data.audit import list_trials, read_raw, UP
+from myohemi.data.audit import list_trials, in_cohort, read_raw, UP
 from myohemi.data.preprocess import kabsch, rebuild_marker, assign_acromion_by_position, assign_forearm_by_position
 from myohemi.kinematics.functional import CLUSTERS, score
 from myohemi.utils.config import get_path
@@ -197,7 +197,7 @@ def run(out_dir):
             phase.update(json.load(f))
     by_subject = defaultdict(list)
     for g, folder, p in list_trials():
-        if folder == "":
+        if in_cohort(folder, p):
             by_subject[(g, os.path.basename(p).split("_")[0])].append(p)
     rows = []
     for (g, subj), paths in sorted(by_subject.items()):

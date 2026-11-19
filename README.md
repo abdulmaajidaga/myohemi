@@ -34,8 +34,18 @@ epicondyles, wrist bar), 3 s of rest before and after each task.
 
 | Group | Trials used | Subjects | FMA-UE |
 |---|---|---|---|
-| Stroke | 24 | **9** | 16–20 (severe) |
-| Healthy | 52 | **18** | 66 |
+| Stroke | 18 | **7** | 16–20 **out of 20** (modified scale, see below) |
+| Healthy | 52 | **18** | not assessed |
+
+**The MHH "FMA-UE" is not the standard 66-point scale.** Per the dataset's
+`Patients_details_MHH_extended.doc`: FMA-UE Part C (hand) plus three arm items
+(shoulder anteversion, abduction, elbow flexion), 20 points in total; patients
+scored 17.75 ± 2.05. A score of 16–20/20 means good function on those items. It
+cannot be converted to the 66-point scale and does **not** mean "severe".
+All patients are chronic (2–56 years since stroke). **S5 (stroke at age 4.7) and
+S14 (perinatal stroke) are excluded** although their trials are in the top-level
+folder: a developing brain reorganises unlike an adult's (`data/audit.COHORT_EXCLUDED`,
+`notes/decision.md`). The cohort is the top-level trials minus those two.
 
 **Right arms only.** The used trials are the top-level CSVs. Set-aside folders
 hold 40 more trials: 30 left-arm trials (healthy 02 and 10; stroke S2, S6–S9,
@@ -52,12 +62,12 @@ folder names are dominant / tested limb (confirmed against the protocol paper).
 | `data/audit.py` | Stage 1. Measures the raw data: cohort, gaps, chest plate, noise. |
 | `data/preprocess.py` | Stage 2. Raw markers with no filter or interpolation; marker names assigned by position; `ELB_M` rebuilt by rigid body where needed. |
 | `kinematics/landmark_angles.py` | Stage 3. Model-free joint angles from landmarks: the independent reference. |
-| `kinematics/ik.py` | Stage 4. IK on MyoSuite's MyoArm, scaled and calibrated per subject. 76 trials, marker RMS 5.2 mm healthy / 4.8 mm stroke; agrees with stage 3 at r = 0.99–1.00 (trunk, elbow) and 0.99 (shoulder elevation). |
+| `kinematics/ik.py` | Stage 4. IK on MyoSuite's MyoArm, scaled and calibrated per subject. 70 trials (cohort), marker RMS 5.2 mm healthy / 4.4 mm stroke; agrees with stage 3 at r = 0.99–1.00 (trunk, elbow) and 0.99 (shoulder elevation). |
 | `viz/replay.py` | Renders the IK motion on MyoArm (MP4 or live MuJoCo viewer). |
 | `paper/` | Manuscript. **Rejected from Journal of Biomechanics.** Every number in it came from the old pipeline (below). |
 | `impairment/weakness.py` | Phase 1, mechanism 1 of 4. Group-specific weakness as muscle loss (peak force) or reduced neural drive (activation ceiling, a MyoSuite excitation stage); muscle groups derived from each model's moment arms. Works on the vendored MyoArm and MyoSuite 3.1's own arm env. |
 | `impairment/cocontraction.py` | Phase 1, mechanism 2 of 4. Antagonist co-activation proportional to agonist drive, plus a tonic floor, as a MyoSuite excitation stage. |
-| `data/emg.py`, `analysis/cocontraction_emg.py` | EMG reader, quality audit, all-task normalisation; co-contraction measured per subject (elbow CCI 0.40 healthy vs 0.67 stroke, p = 0.02). |
+| `data/emg.py`, `analysis/cocontraction_emg.py` | EMG reader, quality audit, all-task normalisation; co-contraction measured per subject (elbow CCI 0.40 healthy vs 0.74 stroke, p = 0.010). |
 | `envs/` | **Empty.** |
 
 **Every decision from the raw files to the IK, with its evidence, is in
@@ -94,10 +104,12 @@ are anchored in the stroke literature, and show that it moves like the MHH patie
 The project stops there. An exoskeleton/controller benchmark built on that arm is
 future work: it needs the validated arm first, and a benchmark without it would be
 a toy. Literature and the evidence behind each step: [`notes/literature_review.md`](notes/literature_review.md).
+How stroke is modelled at the neuromusculoskeletal level, in plain terms:
+[`notes/modelling_approach.md`](notes/modelling_approach.md).
 
 **The question the paper answers:** do literature-based physiological deficits
 (weakness, flexor synergy, co-contraction, spasticity), driven by the same
-controller that reproduces healthy reaching, reproduce how severe stroke patients
+controller that reproduces healthy reaching, reproduce how chronic hemiparetic patients
 actually move — reduced shoulder elevation, trunk compensation, elbow and forearm
 patterns — and which deficit matters most?
 
@@ -117,7 +129,7 @@ All four as independent, switchable modifiers on MyoSuite's extension points.
 | Co-contraction | antagonist activation floor | Kopke et al. 2021 (reproduced the paretic deficit where weakness did not) |
 | Spasticity | stretch reflex with fibre velocity + length feedback | Lance 1980; SpasticMyoElbow 2024 |
 
-Literature suggests synergy and co-contraction, not weakness, dominate at FMA 16–20.
+The literature cohorts behind these anchors (FMA-UE 17–56/66) are not directly comparable with ours (a 20-point partial FMA); which deficit dominates in our patients is a result to find, not an assumption.
 
 ### Step 2 — A controller that reproduces healthy drinking
 Something must drive the arm through the task. Use one objective for healthy and
@@ -129,15 +141,15 @@ healthy subjects' kinematics (and EMG, if obtained). Use MyoSuite 3.1's
 ### Step 3 — Validation against the patients
 Add the deficits; keep the controller fixed; test whether the simulated motion
 moves to the stroke data. Per-deficit ablation (which mechanism explains which
-feature). Report per subject; with 9 patients, leave-one-subject-out.
+feature). Report per subject; with 7 patients, leave-one-subject-out.
 - **Kinematics** (have): shoulder elevation, trunk lean, elbow, pronation, timing.
 - **EMG** (to obtain): the MHH release includes 12 muscles at 2 kHz (deltoid, biceps,
   triceps, brachioradialis, pronator teres, wrist and finger flexors/extensors). It
   validates synergy and co-contraction directly. Check that it matches the
   kinematics subjects and is synchronised.
 
-**Limits to state up front:** one task; severe stroke only (FMA 16–20) plus healthy
-(66), so intermediate severities are not validated; right arms only (left-arm
+**Limits to state up front:** one task; one chronic patient group, scored on a 20-point partial FMA (16–20) that does not map to the standard scale, plus healthy,
+so other severities are not validated; right arms only (left-arm
 trials would add patients if mirrored).
 
 ---
@@ -150,12 +162,14 @@ MHH data into validation targets. **Target:** *Journal of NeuroEngineering and
 Rehabilitation*, *IEEE TNSRE*, or *PLoS Computational Biology*.
 
 Before writing:
-- [ ] Full-text check of 2024–2026 work for prior hemiparetic-arm simulations
-      (novelty is provisional, see the literature review).
+- [x] Check of 2024–2026 work for prior hemiparetic-arm simulations (2026-11-19,
+      literature review §1b): no prior combination; each deficit has partial precedents.
+- [ ] Verify the citations from that check (existence and content, full text)
+      and settle the novelty wording against Kopke 2021.
 - [ ] Extract the per-action strength numbers (McCrea 2003) and coupling data
       (Dewald & Beer 2001); not reachable automatically.
 - [ ] Obtain the MHH EMG from the U-Limb Harvard Dataverse release.
-- [ ] Statistics at the subject level (n = 9 patients, 18 healthy): mixed-effects
+- [ ] Statistics at the subject level (n = 7 patients, 18 healthy): mixed-effects
       models or per-subject averaging; confidence intervals and exact p-values.
 - [ ] Every number from one pinned commit.
 - [ ] Release the processed data (Zenodo DOI) and code.
@@ -188,11 +202,11 @@ python -m myohemi.data.audit                     # stage 1 -> output/audit/
 python -m myohemi.kinematics.landmark_angles     # stage 3 -> output/angles/
 python -m myohemi.kinematics.ik                  # stage 4 -> output/ik4/  (~4 min)
 python -m myohemi.analysis.validate_ik           # IK vs stage 3 -> output/ik4/validation.csv
-python -m myohemi.viz.replay S5_12_1             # -> output/renders/S5_12_1.mp4
-python -m myohemi.viz.replay S5_12_1 --live      # MuJoCo viewer on the desktop
+python -m myohemi.viz.replay S16_12_1            # -> output/renders/S16_12_1.mp4
+python -m myohemi.viz.replay S16_12_1 --live     # MuJoCo viewer on the desktop
 ```
 
-`python -m myohemi.kinematics.ik --subjects S5 03` runs selected subjects.
+`python -m myohemi.kinematics.ik --subjects S16 03` runs selected subjects.
 `--no-trunk-from-plate --no-free-girdle` reproduces the single global fit with
 MyoSuite's full shoulder rhythm, for comparison.
 
@@ -203,7 +217,7 @@ python -m unittest discover tests     # or: pytest tests
 ```
 
 About 10 s. Covers the model (identical to MyoSuite), the cohort, the lab frame,
-the marker-name rules, the model-free angles and the IK on subject S5. Tests that
+the marker-name rules, the model-free angles and the IK on subject S16. Tests that
 need `data/kinematic/` are skipped without it.
 
 ## Layout

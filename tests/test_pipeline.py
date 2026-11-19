@@ -20,7 +20,7 @@ from myohemi.utils.config import get_path, get_project_root
 ROOT = get_project_root()
 MODEL = get_path("mujoco_arm_model")
 BODY = os.path.join(ROOT, "src/myohemi/models/myo_sim/arm/assets/myoarm_body.xml")
-HAVE_DATA = os.path.exists(os.path.join(get_path("data_stroke"), "S5_12_1.csv"))
+HAVE_DATA = os.path.exists(os.path.join(get_path("data_stroke"), "S16_12_1.csv"))
 need_data = unittest.skipUnless(HAVE_DATA, "needs data/kinematic/ (gitignored mocap)")
 
 
@@ -48,11 +48,13 @@ class TestModel(unittest.TestCase):
 class TestData(unittest.TestCase):
     def test_included_trials_are_right_arms(self):
         from myohemi.data.audit import list_trials
-        inc = [(g, p) for g, folder, p in list_trials() if folder == ""]
+        from myohemi.data.audit import in_cohort
+        inc = [(g, p) for g, folder, p in list_trials() if in_cohort(folder, p)]
         groups = [g for g, _ in inc]
-        self.assertEqual((groups.count("stroke"), groups.count("healthy")), (24, 52))
+        self.assertEqual((groups.count("stroke"), groups.count("healthy")), (18, 52))
         subj = lambda g: {os.path.basename(p).split("_")[0] for gg, p in inc if gg == g}
-        self.assertEqual((len(subj("stroke")), len(subj("healthy"))), (9, 18))
+        self.assertEqual((len(subj("stroke")), len(subj("healthy"))), (7, 18))
+        self.assertFalse({"S5", "S14"} & subj("stroke"))      # early-life strokes excluded
         left = [p for g, folder, p in list_trials() if "tl = left" in folder]
         self.assertEqual(len(left), 30)
         self.assertFalse(set(left) & {p for _, p in inc})
@@ -70,7 +72,7 @@ class TestData(unittest.TestCase):
     def test_lab_frame_is_z_up(self):
         # CS_1 -> CS_2 is the plate's vertical edge (protocol Figure 3).
         from myohemi.data.audit import read_raw
-        M = read_raw(os.path.join(get_path("data_stroke"), "S5_12_1.csv"))
+        M = read_raw(os.path.join(get_path("data_stroke"), "S16_12_1.csv"))
         e = np.nanmedian(M["CS_2"] - M["CS_1"], axis=0)
         self.assertGreater(abs(e[2]) / np.linalg.norm(e), 0.8)
 
@@ -95,7 +97,7 @@ class TestMarkerNames(unittest.TestCase):
 # ------------------------------------------------------------------ stage 3
 @need_data
 class TestLandmarkAngles(unittest.TestCase):
-    """Model-free angles on subject S5: verified facts hold and angles are continuous."""
+    """Model-free angles on subject S16: verified facts hold and angles are continuous."""
 
     @classmethod
     def setUpClass(cls):
@@ -104,7 +106,7 @@ class TestLandmarkAngles(unittest.TestCase):
         with open(get_path("phase_indices_stroke")) as f:
             cls.phase = json.load(f)
         Ms = []
-        for p in sorted(glob.glob(os.path.join(get_path("data_stroke"), "S5_*.csv"))):
+        for p in sorted(glob.glob(os.path.join(get_path("data_stroke"), "S16_*.csv"))):
             M = read_raw(p)
             assign_acromion_by_position(M)
             _, _, info = rebuild_marker(M)
@@ -112,7 +114,7 @@ class TestLandmarkAngles(unittest.TestCase):
             Ms.append(M)
         cls.ghs, cls.ginfo = subject_gh(Ms)
         cls.M, cls.gh = Ms[0], cls.ghs[0]
-        cls.i0, cls.i1, _ = cls.phase["S5_12_1.csv"]
+        cls.i0, cls.i1, _ = cls.phase["S16_12_1.csv"]
         cls.rest = np.arange(len(cls.gh)) < cls.i0
         cls.A = trial_angles(cls.M, cls.gh, cls.rest)
         cls.H = heading_frame(cls.M, cls.rest)
@@ -145,14 +147,14 @@ class TestLandmarkAngles(unittest.TestCase):
 # ------------------------------------------------------------------ stage 4
 @need_data
 class TestStage4IK(unittest.TestCase):
-    """IK on subject S5: fit quality, model constraints, agreement with stage 3."""
+    """IK on subject S16: fit quality, model constraints, agreement with stage 3."""
 
     @classmethod
     def setUpClass(cls):
         import myohemi.kinematics.ik as ik
         from myohemi.kinematics.landmark_angles import subject_gh
         cls.ik = ik
-        cls.trials = ik.load_subject(sorted(glob.glob(os.path.join(get_path("data_stroke"), "S5_*.csv"))))
+        cls.trials = ik.load_subject(sorted(glob.glob(os.path.join(get_path("data_stroke"), "S16_*.csv"))))
         ph = ik._phase()
         cls.rests = []
         for t, M in cls.trials.items():
@@ -161,9 +163,9 @@ class TestStage4IK(unittest.TestCase):
             cls.rests.append(r)
         ghs, _ = subject_gh(list(cls.trials.values()))
         cls.model, cls.kin, cls.info = ik.calibrate(cls.trials, ghs, cls.rests)
-        M, rest = cls.trials["S5_12_1"], cls.rests[0]
+        M, rest = cls.trials["S16_12_1"], cls.rests[0]
         cls.A, cls.res = ik.track(cls.kin, M, rest, ik.rest_pose(cls.kin, M, rest))
-        p = os.path.join(get_path("output_dir"), "angles", "stroke", "S5_12_1.csv")
+        p = os.path.join(get_path("output_dir"), "angles", "stroke", "S16_12_1.csv")
         cls.L = pd.read_csv(p) if os.path.exists(p) else None
 
     def test_marker_fit(self):

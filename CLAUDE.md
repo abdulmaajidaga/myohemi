@@ -52,7 +52,14 @@ reproducibility — do not install into it or upgrade it. Rendering works with
 - **`data/phase_indices/*.json` are hand-labelled and irreplaceable.** Pick,
   Drink, Place frame per trial. They are the one tracked thing under `data/`.
 
-- **Cohort size: 9 stroke patients, 18 healthy subjects.** The 24/49 figures in
+- **The MHH "FMA-UE" 16–20 is out of 20, not 66** (FMA Part C hand + 3 arm
+  items; `data/Patients_details_MHH_extended.docx`). Never call the patients
+  "severe" or compare the score with 66-point cohorts.
+
+- **Cohort size: 7 stroke patients, 18 healthy subjects.** S5 and S14 (strokes
+  in childhood / at birth) are excluded by `data/audit.COHORT_EXCLUDED` although
+  their trials are top-level; use `audit.in_cohort`, never `folder == ""`. The
+  dataset holds 9 right-arm patients in the top folder; the 24/49 figures in
   the manuscript are trial counts. Never quote them as participants.
 
 ## Verifying a change
@@ -60,5 +67,5 @@ reproducibility — do not install into it or upgrade it. Rendering works with
 `python -m myohemi.kinematics.ik` (~4 min) and `python -m myohemi.analysis.validate_ik`,
 and compare `output/ik4/ik_report.csv` and `validation.csv` with the committed
 versions across all trials, not just one. Current reference: marker RMS 5.2 mm
-healthy / 4.8 mm stroke (subject means); agreement with stage 3 r = 1.00 trunk
+healthy / 4.4 mm stroke (subject means, 70 trials); agreement with stage 3 r = 1.00 trunk
 and elbow, 0.99 shoulder elevation.
