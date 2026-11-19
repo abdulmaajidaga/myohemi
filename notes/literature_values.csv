@@ -44,3 +44,71 @@ cocontraction_antagonist_over_agonist_rms,wrist_extension_5s,stroke_nonparetic,0
 cocontraction_antagonist_over_agonist_rms,wrist_flexion_5s,stroke_paretic,0.55,ratio (SD 0.37),26,FMA-UE 43+-17/66,Chae2002,Table 1,table
 cocontraction_antagonist_over_agonist_rms,wrist_flexion_5s,stroke_nonparetic,0.23,ratio (SD 0.12),26,FMA-UE 43+-17/66,Chae2002,Table 1,table
 force_reserve_cost_weight_w,,healthy,10.6,dimensionless,20,healthy (induced shoulder weakness),Faity2024,Results (LOOCV),text
+trunk_isometric_torque,trunk_flexion,healthy_male,1.15,Nm/kg body weight,61,healthy 24.5+-2.3 y 73.4 kg,Pan2025,Results (isometric torque),text; seated shoulders and pelvis fixed; BioniX Sim3 Pro; axis level not stated
+trunk_isometric_torque,trunk_extension,healthy_male,1.74,Nm/kg body weight,61,healthy 24.5+-2.3 y,Pan2025,Results,text
+trunk_isometric_torque,trunk_lateral_bending_left,healthy_male,0.95,Nm/kg body weight,61,healthy 24.5+-2.3 y,Pan2025,Results,text
+trunk_isometric_torque,trunk_lateral_bending_right,healthy_male,0.91,Nm/kg body weight,61,healthy 24.5+-2.3 y,Pan2025,Results,text
+trunk_isometric_torque,trunk_axial_rotation_left,healthy_male,0.74,Nm/kg body weight,61,healthy 24.5+-2.3 y,Pan2025,Results,text
+trunk_isometric_torque,trunk_axial_rotation_right,healthy_male,0.64,Nm/kg body weight,61,healthy 24.5+-2.3 y,Pan2025,Results,text
+trunk_isometric_torque,trunk_flexion,healthy_female,1.05,Nm/kg body weight,61,healthy 23.5+-1.6 y 55.1 kg,Pan2025,Results,text
+trunk_isometric_torque,trunk_extension,healthy_female,1.63,Nm/kg body weight,61,healthy 23.5+-1.6 y,Pan2025,Results,text
+trunk_isometric_torque,trunk_lateral_bending_left,healthy_female,1.00,Nm/kg body weight,61,healthy 23.5+-1.6 y,Pan2025,Results,text
+trunk_isometric_torque,trunk_lateral_bending_right,healthy_female,0.86,Nm/kg body weight,61,healthy 23.5+-1.6 y,Pan2025,Results,text
+trunk_isometric_torque,trunk_axial_rotation_left,healthy_female,0.66,Nm/kg body weight,61,healthy 23.5+-1.6 y,Pan2025,Results,text
+trunk_isometric_torque,trunk_axial_rotation_right,healthy_female,0.66,Nm/kg body weight,61,healthy 23.5+-1.6 y,Pan2025,Results,text
+segment_mass,head_and_neck,female,6.68,% body mass,,reference body 61.9 kg 1.735 m,deLeva1996,Table 4,table; endpoints VERT->MIDG
+segment_com,head_and_neck,female,58.94,% segment length from origin,,reference body 61.9 kg 1.735 m,deLeva1996,Table 4,table; endpoints VERT->MIDG
+segment_mass,head_and_neck,male,6.94,% body mass,,reference body 73.0 kg 1.741 m,deLeva1996,Table 4,table; endpoints VERT->MIDG
+segment_com,head_and_neck,male,59.76,% segment length from origin,,reference body 73.0 kg 1.741 m,deLeva1996,Table 4,table; endpoints VERT->MIDG
+segment_mass,trunk,female,42.57,% body mass,,reference body 61.9 kg 1.735 m,deLeva1996,Table 4,table; endpoints SUPR->MIDH
+segment_com,trunk,female,41.51,% segment length from origin,,reference body 61.9 kg 1.735 m,deLeva1996,Table 4,table; endpoints SUPR->MIDH
+segment_mass,trunk,male,43.46,% body mass,,reference body 73.0 kg 1.741 m,deLeva1996,Table 4,table; endpoints SUPR->MIDH
+segment_com,trunk,male,44.86,% segment length from origin,,reference body 73.0 kg 1.741 m,deLeva1996,Table 4,table; endpoints SUPR->MIDH
+segment_mass,upper_trunk,female,15.45,% body mass,,reference body 61.9 kg 1.735 m,deLeva1996,Table 4,table; endpoints SUPR->XYPH
+segment_com,upper_trunk,female,20.77,% segment length from origin,,reference body 61.9 kg 1.735 m,deLeva1996,Table 4,table; endpoints SUPR->XYPH
+segment_mass,upper_trunk,male,15.96,% body mass,,reference body 73.0 kg 1.741 m,deLeva1996,Table 4,table; endpoints SUPR->XYPH
+segment_com,upper_trunk,male,29.99,% segment length from origin,,reference body 73.0 kg 1.741 m,deLeva1996,Table 4,table; endpoints SUPR->XYPH
+segment_mass,middle_trunk,female,14.65,% body mass,,reference body 61.9 kg 1.735 m,deLeva1996,Table 4,table; endpoints XYPH->OMPH
+segment_com,middle_trunk,female,45.12,% segment length from origin,,reference body 61.9 kg 1.735 m,deLeva1996,Table 4,table; endpoints XYPH->OMPH
+segment_mass,middle_trunk,male,16.33,% body mass,,reference body 73.0 kg 1.741 m,deLeva1996,Table 4,table; endpoints XYPH->OMPH
+segment_com,middle_trunk,male,45.02,% segment length from origin,,reference body 73.0 kg 1.741 m,deLeva1996,Table 4,table; endpoints XYPH->OMPH
+segment_mass,lower_trunk,female,12.47,% body mass,,reference body 61.9 kg 1.735 m,deLeva1996,Table 4,table; endpoints OMPH->MIDH
+segment_com,lower_trunk,female,49.2,% segment length from origin,,reference body 61.9 kg 1.735 m,deLeva1996,Table 4,table; endpoints OMPH->MIDH
+segment_mass,lower_trunk,male,11.17,% body mass,,reference body 73.0 kg 1.741 m,deLeva1996,Table 4,table; endpoints OMPH->MIDH
+segment_com,lower_trunk,male,61.15,% segment length from origin,,reference body 73.0 kg 1.741 m,deLeva1996,Table 4,table; endpoints OMPH->MIDH
+segment_mass,upper_arm,female,2.55,% body mass,,reference body 61.9 kg 1.735 m,deLeva1996,Table 4,table; endpoints SJC->EJC
+segment_com,upper_arm,female,57.54,% segment length from origin,,reference body 61.9 kg 1.735 m,deLeva1996,Table 4,table; endpoints SJC->EJC
+segment_mass,upper_arm,male,2.71,% body mass,,reference body 73.0 kg 1.741 m,deLeva1996,Table 4,table; endpoints SJC->EJC
+segment_com,upper_arm,male,57.72,% segment length from origin,,reference body 73.0 kg 1.741 m,deLeva1996,Table 4,table; endpoints SJC->EJC
+segment_mass,forearm,female,1.38,% body mass,,reference body 61.9 kg 1.735 m,deLeva1996,Table 4,table; endpoints EJC->WJC
+segment_com,forearm,female,45.59,% segment length from origin,,reference body 61.9 kg 1.735 m,deLeva1996,Table 4,table; endpoints EJC->WJC
+segment_mass,forearm,male,1.62,% body mass,,reference body 73.0 kg 1.741 m,deLeva1996,Table 4,table; endpoints EJC->WJC
+segment_com,forearm,male,45.74,% segment length from origin,,reference body 73.0 kg 1.741 m,deLeva1996,Table 4,table; endpoints EJC->WJC
+segment_mass,hand,female,0.56,% body mass,,reference body 61.9 kg 1.735 m,deLeva1996,Table 4,table; endpoints WJC->MET3
+segment_com,hand,female,74.74,% segment length from origin,,reference body 61.9 kg 1.735 m,deLeva1996,Table 4,table; endpoints WJC->MET3
+segment_mass,hand,male,0.61,% body mass,,reference body 73.0 kg 1.741 m,deLeva1996,Table 4,table; endpoints WJC->MET3
+segment_com,hand,male,79.0,% segment length from origin,,reference body 73.0 kg 1.741 m,deLeva1996,Table 4,table; endpoints WJC->MET3
+trunk_isometric_torque,trunk_extension,healthy_male_20-29y,336,Nm (SD 48.8),10,healthy 20-29 y,DanneskioldSamsoe2009,Appendix VIII,table; seated pelvis+thorax strapped; axis through L5; upright 0 deg
+trunk_isometric_torque,trunk_flexion,healthy_male_20-29y,147,Nm (SD 20.0),10,healthy 20-29 y,DanneskioldSamsoe2009,Appendix VIII,table; seated pelvis+thorax strapped; axis through L5; upright 0 deg
+trunk_isometric_torque,trunk_extension,healthy_male_30-39y,318,Nm (SD 78.5),10,healthy 30-39 y,DanneskioldSamsoe2009,Appendix VIII,table; seated pelvis+thorax strapped; axis through L5; upright 0 deg
+trunk_isometric_torque,trunk_flexion,healthy_male_30-39y,143,Nm (SD 29.6),10,healthy 30-39 y,DanneskioldSamsoe2009,Appendix VIII,table; seated pelvis+thorax strapped; axis through L5; upright 0 deg
+trunk_isometric_torque,trunk_extension,healthy_male_40-49y,290,Nm (SD 90.8),11,healthy 40-49 y,DanneskioldSamsoe2009,Appendix VIII,table; seated pelvis+thorax strapped; axis through L5; upright 0 deg
+trunk_isometric_torque,trunk_flexion,healthy_male_40-49y,127,Nm (SD 31.9),11,healthy 40-49 y,DanneskioldSamsoe2009,Appendix VIII,table; seated pelvis+thorax strapped; axis through L5; upright 0 deg
+trunk_isometric_torque,trunk_extension,healthy_male_50-59y,339,Nm (SD 75.5),10,healthy 50-59 y,DanneskioldSamsoe2009,Appendix VIII,table; seated pelvis+thorax strapped; axis through L5; upright 0 deg
+trunk_isometric_torque,trunk_flexion,healthy_male_50-59y,147,Nm (SD 15.9),10,healthy 50-59 y,DanneskioldSamsoe2009,Appendix VIII,table; seated pelvis+thorax strapped; axis through L5; upright 0 deg
+trunk_isometric_torque,trunk_extension,healthy_male_60-69y,268,Nm (SD 72.8),10,healthy 60-69 y,DanneskioldSamsoe2009,Appendix VIII,table; seated pelvis+thorax strapped; axis through L5; upright 0 deg
+trunk_isometric_torque,trunk_flexion,healthy_male_60-69y,118,Nm (SD 23.7),10,healthy 60-69 y,DanneskioldSamsoe2009,Appendix VIII,table; seated pelvis+thorax strapped; axis through L5; upright 0 deg
+trunk_isometric_torque,trunk_extension,healthy_male_70-79y,236,Nm (SD 39.7),9,healthy 70-79 y,DanneskioldSamsoe2009,Appendix VIII,table; seated pelvis+thorax strapped; axis through L5; upright 0 deg
+trunk_isometric_torque,trunk_flexion,healthy_male_70-79y,108,Nm (SD 30.2),9,healthy 70-79 y,DanneskioldSamsoe2009,Appendix VIII,table; seated pelvis+thorax strapped; axis through L5; upright 0 deg
+trunk_isometric_torque,trunk_extension,healthy_female_20-29y,232,Nm (SD 67.6),18,healthy 20-29 y,DanneskioldSamsoe2009,Appendix VIII,table; seated pelvis+thorax strapped; axis through L5; upright 0 deg
+trunk_isometric_torque,trunk_flexion,healthy_female_20-29y,96.5,Nm (SD 19.2),18,healthy 20-29 y,DanneskioldSamsoe2009,Appendix VIII,table; seated pelvis+thorax strapped; axis through L5; upright 0 deg
+trunk_isometric_torque,trunk_extension,healthy_female_30-39y,209,Nm (SD 41.1),18,healthy 30-39 y,DanneskioldSamsoe2009,Appendix VIII,table; seated pelvis+thorax strapped; axis through L5; upright 0 deg
+trunk_isometric_torque,trunk_flexion,healthy_female_30-39y,95.1,Nm (SD 14.1),18,healthy 30-39 y,DanneskioldSamsoe2009,Appendix VIII,table; seated pelvis+thorax strapped; axis through L5; upright 0 deg
+trunk_isometric_torque,trunk_extension,healthy_female_40-49y,227,Nm (SD 62.0),23,healthy 40-49 y,DanneskioldSamsoe2009,Appendix VIII,table; seated pelvis+thorax strapped; axis through L5; upright 0 deg
+trunk_isometric_torque,trunk_flexion,healthy_female_40-49y,95.0,Nm (SD 17.7),23,healthy 40-49 y,DanneskioldSamsoe2009,Appendix VIII,table; seated pelvis+thorax strapped; axis through L5; upright 0 deg
+trunk_isometric_torque,trunk_extension,healthy_female_50-59y,186,Nm (SD 57.7),18,healthy 50-59 y,DanneskioldSamsoe2009,Appendix VIII,table; seated pelvis+thorax strapped; axis through L5; upright 0 deg
+trunk_isometric_torque,trunk_flexion,healthy_female_50-59y,81.2,Nm (SD 17.4),18,healthy 50-59 y,DanneskioldSamsoe2009,Appendix VIII,table; seated pelvis+thorax strapped; axis through L5; upright 0 deg
+trunk_isometric_torque,trunk_extension,healthy_female_60-69y,176,Nm (SD 56.4),20,healthy 60-69 y,DanneskioldSamsoe2009,Appendix VIII,table; seated pelvis+thorax strapped; axis through L5; upright 0 deg
+trunk_isometric_torque,trunk_flexion,healthy_female_60-69y,74.3,Nm (SD 17.5),20,healthy 60-69 y,DanneskioldSamsoe2009,Appendix VIII,table; seated pelvis+thorax strapped; axis through L5; upright 0 deg
+trunk_isometric_torque,trunk_extension,healthy_female_70-79y,154,Nm (SD 40.4),23,healthy 70-79 y,DanneskioldSamsoe2009,Appendix VIII,table; seated pelvis+thorax strapped; axis through L5; upright 0 deg
+trunk_isometric_torque,trunk_flexion,healthy_female_70-79y,69.7,Nm (SD 11.6),23,healthy 70-79 y,DanneskioldSamsoe2009,Appendix VIII,table; seated pelvis+thorax strapped; axis through L5; upright 0 deg

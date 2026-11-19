@@ -70,6 +70,7 @@ folder names are dominant / tested limb (confirmed against the protocol paper).
 | `data/emg.py`, `analysis/cocontraction_emg.py` | EMG reader, quality audit, all-task normalisation; co-contraction measured per subject (elbow CCI 0.40 healthy vs 0.74 stroke, p = 0.010). |
 | `impairment/synergy.py` | Phase 1, mechanism 3 of 4. Flexor synergy: shoulder-abduction effort (torque-weighted command) recruits elbow, forearm, wrist and finger flexors; external rotation included, off by default. Shares the coupling stage with co-contraction. |
 | `impairment/spasticity.py` | Phase 1, mechanism 4 of 4. Spasticity: delayed TSRT stretch reflex (length + velocity threshold set as a joint angle) on the elbow flexors, as a MyoSuite env-aware stage; parameters still to set from literature. |
+| `models/seated.py` | Controller step 2: seated MyoArm (pelvis fixed, trunk joints at L5 with direction-specific torque actuators from Danneskiold-Samsøe 2009 / Pan 2025, head mass to de Leva 1996, optional glass and left arm), same per-subject scaling as the IK. |
 | `envs/` | **Empty.** |
 
 **Every decision from the raw files to the IK, with its evidence, is in
@@ -230,7 +231,8 @@ need `data/kinematic/` are skipped without it.
 src/myohemi/        installable package
   data/             audit.py (stage 1), preprocess.py (stage 2: names, ELB_M rebuild)
   kinematics/       functional.py (SCoRE/SARA), landmark_angles.py (stage 3), ik.py (stage 4)
-  models/           myoarm.py: myo_sim MyoArm (pinned), loaded in code + trunk on a movable base
+  models/           myoarm.py: myo_sim MyoArm (pinned), loaded in code + trunk base for the IK; per-subject scaling
+                    seated.py: seated model for the controller
   analysis/         elbow_limit_check.py, validate_ik.py
   viz/              replay.py (render IK motion on MyoArm)
   utils/            config loader

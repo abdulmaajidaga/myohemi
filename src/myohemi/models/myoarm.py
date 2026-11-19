@@ -23,6 +23,8 @@ Load-time edits only, the files are never changed:
 """
 from __future__ import annotations
 
+import functools
+
 import mujoco
 import numpy as np
 
@@ -82,3 +84,76 @@ def ik_spec():
 def load_model():
     """Compiled IK model (unscaled, no marker sites): the default MyoArm for impairment work."""
     return ik_spec().compile()
+
+
+# --------------------------------------------------------------- per-subject scaling
+UPPER_ARM_BODIES = {"humerus"}
+FOREARM_BODIES = {"ulna", "radius"}
+
+
+def scale_segments(spec, s_upper=1.0, s_fore=1.0):
+    """Scale the upper arm and forearm of `spec` in place (a similarity per segment).
+
+    Each segment is scaled uniformly about its body origin, so everything on it
+    scales by the same factor: the child body positions (elbow, forearm, wrist),
+    sites (markers, muscle path points, wrap sidesites), wrap surfaces and
+    collision shapes (position and size), and the bone meshes. Without the geoms,
+    muscles wrapping near the elbow kept the default wraps (brachioradialis at
+    s = 1.17 had 0.39x instead of 1.17x its elbow lever arm at 90 deg).
+    Decision 2026-11-19 (decision.md 8). Muscle length ranges are rescaled after
+    compiling: :func:`rescale_length_ranges`.
+    """
+    spec.body("ulna").pos = np.asarray(spec.body("ulna").pos) * s_upper
+    spec.body("radius").pos = np.asarray(spec.body("radius").pos) * s_fore
+    spec.body("lunate").pos = np.asarray(spec.body("lunate").pos) * s_fore
+    factor = lambda body: s_upper if body in UPPER_ARM_BODIES else s_fore if body in FOREARM_BODIES else None
+    for site in spec.sites:
+        f = factor(site.parent.name)
+        if f is not None:
+            site.pos = np.asarray(site.pos) * f
+    for g in spec.geoms:
+        f = factor(g.parent.name)
+        if f is None:
+            continue
+        g.pos = np.asarray(g.pos) * f
+        if not np.isnan(g.fromto[0]):
+            g.fromto = np.asarray(g.fromto) * f
+        if g.type == mujoco.mjtGeom.mjGEOM_MESH:
+            mesh = spec.mesh(g.meshname)
+            mesh.scale = np.asarray(mesh.scale) * f
+        else:
+            g.size = np.asarray(g.size) * f
+    return spec
+
+
+def default_pose_lengths(m):
+    """Muscle (actuator) lengths at the default pose qpos0."""
+    d = mujoco.MjData(m)
+    d.qpos[:] = m.qpos0
+    mujoco.mj_forward(m, d)
+    return d.actuator_length.copy()
+
+
+@functools.lru_cache(maxsize=1)
+def unscaled_default_lengths():
+    """{muscle name: length at qpos0} of the unscaled arm."""
+    m = arm_spec().compile()
+    names = [mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_ACTUATOR, a) for a in range(m.nu)]
+    return dict(zip(names, default_pose_lengths(m)))
+
+
+def rescale_length_ranges(m):
+    """Multiply each muscle's length range by its length ratio scaled/default at qpos0 (in place).
+
+    The OpenSim scale-tool rule: MuJoCo derives each muscle's optimal fibre and
+    tendon length from its declared range, so a muscle lying within the scaled
+    segments keeps exactly its force-length behaviour (tested); unscaled muscles
+    are untouched. Decision 2026-11-19.
+    """
+    ref = unscaled_default_lengths()
+    L = default_pose_lengths(m)
+    for a in range(m.nu):                          # the arm's muscles, matched by name
+        name = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_ACTUATOR, a)
+        if name in ref:
+            m.actuator_lengthrange[a] *= L[a] / ref[name]
+    return m

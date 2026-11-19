@@ -46,7 +46,6 @@ Joint limits: MyoSuite's, except elbow flexion relaxed to 150 deg (measured
 model-free flexion exceeds 130 deg in 29/75 trials; analysis/elbow_limit_check).
 """
 import argparse
-import functools
 import json
 import os
 from collections import defaultdict
@@ -59,7 +58,8 @@ from scipy.optimize import least_squares
 from myohemi.data.audit import list_trials, in_cohort, read_raw
 from myohemi.data.preprocess import assign_acromion_by_position, assign_forearm_by_position
 from myohemi.kinematics.landmark_angles import subject_gh, heading_frame
-from myohemi.models.myoarm import ik_spec
+from myohemi.models.myoarm import (FOREARM_BODIES, UPPER_ARM_BODIES, ik_spec,
+                                   rescale_length_ranges, scale_segments)
 from myohemi.utils.config import get_path
 
 ELBOW_MAX_DEG = 150.0
@@ -88,8 +88,6 @@ MARKER_BODY = {
 ANATOMICAL = {"ELB_L": "Elbow_Lateral_marker_r", "ELB_M": "Elbow_Medial_marker_r",
               "WRA": "Radius_marker_r", "WRB": "Ulna_marker_r"}
 TRACKED = [m for m in MARKER_BODY if m != "ELB_M"]
-UPPER_ARM_BODIES = {"humerus"}
-FOREARM_BODIES = {"ulna", "radius"}
 
 
 # ---------------------------------------------------------------- model
@@ -101,32 +99,7 @@ def build_model(s_upper=1.0, s_fore=1.0, sites=None):
     """
     spec = ik_spec()
     spec.joint("elbow_flexion").range = [0.0, np.radians(ELBOW_MAX_DEG)]
-    spec.body("ulna").pos = np.asarray(spec.body("ulna").pos) * s_upper
-    spec.body("radius").pos = np.asarray(spec.body("radius").pos) * s_fore
-    spec.body("lunate").pos = np.asarray(spec.body("lunate").pos) * s_fore
-    # Each segment is scaled uniformly (a similarity about its body origin), so
-    # everything on it scales by the same factor: sites (markers, muscle path
-    # points, wrap sidesites), wrap surfaces and collision shapes (position and
-    # size), and the bone meshes. Without the geoms, muscles wrapping near the
-    # elbow kept the default wrap positions (e.g. brachioradialis at s = 1.17 had
-    # 0.39x instead of 1.17x its elbow lever arm at 90 deg). Decision 2026-11-19.
-    factor = lambda body: s_upper if body in UPPER_ARM_BODIES else s_fore if body in FOREARM_BODIES else None
-    for s in spec.sites:
-        f = factor(s.parent.name)
-        if f is not None:
-            s.pos = np.asarray(s.pos) * f
-    for g in spec.geoms:
-        f = factor(g.parent.name)
-        if f is None:
-            continue
-        g.pos = np.asarray(g.pos) * f
-        if not np.isnan(g.fromto[0]):
-            g.fromto = np.asarray(g.fromto) * f
-        if g.type == mujoco.mjtGeom.mjGEOM_MESH:
-            mesh = spec.mesh(g.meshname)
-            mesh.scale = np.asarray(mesh.scale) * f
-        else:
-            g.size = np.asarray(g.size) * f
+    scale_segments(spec, s_upper, s_fore)
     gh = spec.body("humerus").add_site()
     gh.name = "GH_centre"
     for name, (body, pos) in (sites or {}).items():
@@ -135,26 +108,9 @@ def build_model(s_upper=1.0, s_fore=1.0, sites=None):
         s.pos = np.asarray(pos, float)
     m = spec.compile()
     if s_upper != 1.0 or s_fore != 1.0:
-        # Muscle length ranges follow the scaling (OpenSim scale-tool rule): each
-        # muscle's declared range, from which MuJoCo derives its optimal fibre and
-        # tendon lengths, is multiplied by that muscle's length ratio scaled/default
-        # at the default pose (qpos0). A muscle lying within the scaled segments then
-        # keeps exactly its force-length behaviour (tested); unscaled muscles are
-        # untouched. Decision 2026-11-19.
-        m.actuator_lengthrange[:] *= (_default_pose_lengths(m) / _unscaled_default_lengths())[:, None]
+        rescale_length_ranges(m)
     return m
 
-
-def _default_pose_lengths(m):
-    d = mujoco.MjData(m)
-    d.qpos[:] = m.qpos0
-    mujoco.mj_forward(m, d)
-    return d.actuator_length.copy()
-
-
-@functools.lru_cache(maxsize=1)
-def _unscaled_default_lengths():
-    return _default_pose_lengths(ik_spec().compile())
 
 
 FREE_GIRDLE_JOINTS = ["sternoclavicular_r2", "sternoclavicular_r3"]
