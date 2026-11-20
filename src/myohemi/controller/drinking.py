@@ -44,6 +44,11 @@ PHASES = {"pick": 0, "drink": 1}           # index into the phase labels (Pick, 
 HALF = 5                                   # +-5 frames (+-25 ms at 200 Hz)
 ARM = ("elv_angle", "shoulder_elv", "shoulder_rot", "elbow_flexion", "pro_sup")
 GENERIC_START = {"elv_angle": 45.0, "shoulder_elv": 30.0, "elbow_flexion": 60.0}   # deg; not from the data
+# Multi-start (decision.md 11c): fixed generic starts, not from the data.
+START_GRID = [{"shoulder_elv": 30.0, "elbow_flexion": 60.0, "elv_angle": p, "pro_sup": f}
+              for p in (20.0, 60.0, 100.0) for f in (-40.0, 40.0)]
+VALIDATION_MEASURES = ("shoulder_elv", "elbow_flexion", "trunk_forward", "trunk_lateral", "trunk_axial",
+                       "trunk_displacement_mm")
 
 
 def trunk_measures(m, d):
@@ -105,14 +110,20 @@ def trial_tasks(group, trial):
     return dict(s_upper=r.s_upper, s_fore=r.s_fore, phases=out)
 
 
-def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa"):
-    """Solve the seated model for one phase; return predicted measures."""
+def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", starts=START_GRID, trunk_factor=1.0):
+    """Solve the seated model for one phase from each start; keep the lowest-cost
+    solution that meets all constraints. Return predicted measures."""
     glass = glass_drink if phase == "drink" else 0.0
     m = seated_model(task["s_upper"], task["s_fore"], glass_mass=glass, trunk_strength=trunk_strength)
-    P = Posture(m, w=w, free_wrist=True, weights=effort_weights(m, effort))
-    x0 = np.array([np.radians(GENERIC_START.get(n, 0.0)) for n in P.names])
+    P = Posture(m, w=w, free_wrist=True, weights=effort_weights(m, effort, trunk_factor))
     ph = task["phases"][phase]
-    r = P.solve(ph["target"], x0, upright=(phase == "pick"), sagittal=(phase == "drink"))
+    best = None
+    for start in starts:
+        x0 = np.array([np.radians(start.get(n, 0.0)) for n in P.names])
+        r = P.solve(ph["target"], x0, upright=(phase == "pick"), sagittal=(phase == "drink"))
+        if best is None or (r["ok"], -r["cost"]) > (best["ok"], -best["cost"]):
+            best = r
+    r = best
     P.set(r["x"])
     mujoco.mj_forward(m, P.d)
     ang, pos = trunk_measures(m, P.d)
@@ -123,17 +134,18 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa"):
     pred = {**{a: q[a] for a in ARM}, "wrist_flexion": q["flexion"], "wrist_deviation": q["deviation"],
             **{k: ang[k] - ang0[k] for k in ang}, "trunk_displacement_mm": 1000 * -(pos - pos0)[1]}
     return dict(pred=pred, ok=r["ok"], cost=r["cost"], wrist_error_mm=r["wrist_error_mm"],
-                residual=r["equilibrium_residual"], message=str(r["message"]))
+                residual=r["equilibrium_residual"], message=str(r["message"]), n_starts=len(starts))
 
 
 def _job(args):
-    group, trial, w, glass = args
+    group, trial, w, glass, trunk_factor = args
     task = trial_tasks(group, trial)
     rows = []
     for phase in PHASES:
-        res = predict(task, phase, w, glass)
+        res = predict(task, phase, w, glass, trunk_factor=trunk_factor)
         meas = task["phases"][phase]["measured"]
         row = dict(group=group, subject=trial.split("_")[0], trial=trial, phase=phase, w=w, glass_drink=glass,
+                   trunk_factor=trunk_factor,
                    ok=res["ok"], cost=res["cost"], wrist_error_mm=res["wrist_error_mm"], residual=res["residual"])
         for k, v in res["pred"].items():
             row["pred_" + k] = v
@@ -154,17 +166,27 @@ def _one_thread():
     _LIMITS = threadpool_limits(1)
 
 
-def run(group="healthy", w=1.0, glass=0.25, jobs=None, subjects=None):
+def cohort_trials(group, first_only=False):
     trials = sorted(os.path.basename(p)[:-4] for g, folder, p in list_trials()
                     if g == group and in_cohort(folder, p))
+    if first_only:                                 # one trial per subject (the first)
+        trials = [t for i, t in enumerate(trials) if i == 0 or t.split("_")[0] != trials[i - 1].split("_")[0]]
+    return trials
+
+
+def run(group="healthy", w=1.0, glass=0.25, jobs=None, subjects=None, trunk_factor=1.0, first_only=False,
+        out_name=None):
+    trials = cohort_trials(group, first_only)
     if subjects:
         trials = [t for t in trials if t.split("_")[0] in subjects]
+    args = [(group, t, w, glass, trunk_factor) for t in trials]
     with ProcessPoolExecutor(max_workers=jobs or os.cpu_count(), initializer=_one_thread) as ex:
-        rows = [r for rs in ex.map(_job, [(group, t, w, glass) for t in trials]) for r in rs]
+        rows = [r for rs in ex.map(_job, args) for r in rs]
     T = pd.DataFrame(rows)
     out = os.path.join(get_path("output_dir"), "posture")
     os.makedirs(out, exist_ok=True)
-    T.round(4).to_csv(os.path.join(out, f"{group}_w{w:g}_glass{glass:g}.csv"), index=False)
+    name = out_name or f"{group}_w{w:g}_tf{trunk_factor:g}_glass{glass:g}.csv"
+    T.round(4).to_csv(os.path.join(out, name), index=False)
     return T
 
 
@@ -175,8 +197,10 @@ def main(argv=None):
     ap.add_argument("--glass", type=float, default=0.25)
     ap.add_argument("--subjects", nargs="*")
     ap.add_argument("--jobs", type=int)
+    ap.add_argument("--trunk-factor", type=float, default=1.0)
+    ap.add_argument("--first-only", action="store_true", help="one trial per subject")
     a = ap.parse_args(argv)
-    T = run(a.group, a.w, a.glass, a.jobs, a.subjects)
+    T = run(a.group, a.w, a.glass, a.jobs, a.subjects, a.trunk_factor, a.first_only)
     print(T.groupby("phase")[["ok", "wrist_error_mm"]].agg(["mean", "max"]))
 
 

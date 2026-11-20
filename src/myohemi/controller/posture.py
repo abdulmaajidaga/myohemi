@@ -52,6 +52,7 @@ WRIST_SITES = ("Radius_marker_r", "Ulna_marker_r")      # styloids: the measured
 WRIST_JOINTS = ("flexion", "deviation")
 GRIP_BODIES = ("2proxph", "5proxph")     # index and little-finger MCP joints: the grip line
 A_MAX = 1.0 - 1e-6
+RHO = 1e5            # cost per (Nm)^2 of unbalanced generalised force (reserve slack): 1 Nm costs 1e5
 
 
 class Posture:
@@ -81,6 +82,17 @@ class Posture:
         self.sites = [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, s) for s in WRIST_SITES]
         self.trunk_passive = trunk_passive         # McGill 1994 passive trunk stiffness (models.seated)
         self.trunk_dofs = np.array([m.jnt_dofadr[jid(n)] for n in TRUNK_JOINTS])
+        # passive trunk load is charged like the actuator acting in the same direction
+        # (decision.md 11c): per trunk joint, (weight, strength) for + and - torque
+        nm = len(self.muscles)
+        self._pas_charge = []
+        for j in TRUNK_JOINTS:
+            pair = {}
+            for k, (name, (joint, sign)) in enumerate(TRUNK_ACTUATORS.items()):
+                if joint == j:
+                    pair[sign] = (self.c[nm + k], abs(m.actuator_gear[self.trunk[k], 0]))
+            self._pas_charge.append(pair)
+        self.trunk_ind = [self.names.index(n) for n in TRUNK_JOINTS]
         self.trunk_qadr = np.array([m.jnt_qposadr[jid(n)] for n in TRUNK_JOINTS])
         self.grip = [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, b) for b in GRIP_BODIES]
 
@@ -203,15 +215,39 @@ class Posture:
         # each by its row norm gives the same solution set and a well-conditioned dual.
         scale = 1.0 / np.maximum(np.linalg.norm(A0, axis=1), 1e-12)
         A, c = A0 * scale[:, None], c0 * scale
+        # Reserve slack (OpenSim's remedy for infeasible static optimisation): A a + s = c with
+        # cost RHO * s_unscaled^2, so every posture has a finite, smooth cost and the outer
+        # search is not stranded on an infeasible plateau. In scaled units the slack cost is
+        # rho_k s_k^2 with rho_k = RHO / scale_k^2, minimised at s_k = lam_k / (2 rho_k).
+        rho = RHO / scale ** 2
 
         def neg_dual(lam):
             a = self._a_of_s(A.T @ lam)
-            return -(self.cost_of(a) - lam @ (A @ a - c)), -(c - A @ a)
+            sl = lam / (2 * rho)
+            D = self.cost_of(a) + rho @ sl ** 2 - lam @ (A @ a + sl - c)
+            return -D, -(c - A @ a - sl)
         r = minimize(neg_dual, np.zeros(len(c)), jac=True, method="L-BFGS-B",
                      options={"maxiter": 5000, "gtol": 1e-10, "ftol": 1e-15})
         a = self._a_of_s(A.T @ r.x)
+        sl = r.x / (2 * rho)
+        res = float(np.linalg.norm(c0 - A0 @ a))
         lam = r.x * scale                              # multipliers of the unscaled equations
-        return a, self.cost_of(a), float(np.linalg.norm(c0 - A0 @ a)), lam
+        return a, self.cost_of(a) + float(rho @ sl ** 2), res, lam
+
+    def passive_load_cost(self, x):
+        """Cost of the passive trunk moments, charged like the trunk actuator acting in the
+        same direction: sum c_d (|tau_passive| / tau_max,d)^2. Without it the cheapest
+        posture can 'hang' the trunk on its passive tissues (a 30 deg sideways lean with
+        the whole gravity load on passive stiffness and none on muscle)."""
+        if not self.trunk_passive:
+            return 0.0
+        tau = trunk_passive_torques(*[x[i] for i in self.trunk_ind])
+        J = 0.0
+        for t, pair in zip(tau, self._pas_charge):
+            if t != 0.0:
+                c, tmax = pair[1 if t > 0 else -1]
+                J += c * (t / tmax) ** 2
+        return float(J)
 
     def cost_and_grad(self, x, h=1e-6):
         """Optimal inner cost J*(x) and its gradient (envelope theorem:
@@ -224,7 +260,12 @@ class Posture:
             xp[k] += h
             Ap, cp = self.statics(xp)
             g[k] = -lam @ ((Ap - A) @ a - (cp - c)) / h
-        return cost, g, res
+        Jp = self.passive_load_cost(x)
+        for i in self.trunk_ind:
+            xp = x.copy()
+            xp[i] += h
+            g[i] += (self.passive_load_cost(xp) - Jp) / h
+        return cost + Jp, g, res
 
     # ---------------------------------------------------------- outer (posture)
     def solve(self, target, x0, upright=False, sagittal=False, tol_mm=0.5, tol_deg=1.0, maxiter=300,
@@ -240,8 +281,8 @@ class Posture:
         target = np.asarray(target, float)
 
         def J(x):
-            cost, g, res = self.cost_and_grad(x)
-            return (cost, g) if res < 1e-3 else (infeasible_cost + res, g)
+            cost, g, res = self.cost_and_grad(x)          # includes the reserve-slack cost
+            return cost, g
         cons = [{"type": "eq", "fun": lambda x: self.wrist(x) - target, "jac": lambda x: self.wrist_jac(x)}]
         if upright or sagittal:
             k = slice(0, 2) if upright else slice(0, 1)
@@ -251,6 +292,7 @@ class Posture:
                      bounds=list(zip(self.lo, self.hi)), options={"maxiter": maxiter, "ftol": 1e-10})
         x = r.x
         a, cost, res, lam = self.activations(x)
+        cost += self.passive_load_cost(x)
         err_mm = 1000 * np.linalg.norm(self.wrist(x) - target)
         tilt = float(np.degrees(np.arccos(np.clip(self.grip_axis(x)[2], -1, 1))))
         side = float(np.degrees(np.arcsin(np.clip(abs(self.grip_axis(x)[0]), 0, 1))))

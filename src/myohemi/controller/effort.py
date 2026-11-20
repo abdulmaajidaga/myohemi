@@ -75,8 +75,13 @@ def torso_ratios():
     return out
 
 
-def effort_weights(m, mode="pcsa"):
-    """Weights for Posture (order: the model's muscles, then TRUNK_ACTUATORS)."""
+def effort_weights(m, mode="pcsa", trunk_factor=1.0):
+    """Weights for Posture (order: the model's muscles, then TRUNK_ACTUATORS).
+
+    trunk_factor multiplies the six trunk weights (and so the passive-trunk-load
+    charge, which uses them): the one parameter calibrated on the healthy subjects
+    (decision.md 11d), because a static effort cost does not by itself reproduce how
+    little healthy people use the trunk."""
     muscles = np.where(m.actuator_dyntype == mujoco.mjtDyn.mjDYN_MUSCLE)[0]
     trunk = [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_ACTUATOR, n) for n in TRUNK_ACTUATORS]
     if mode is None:
@@ -92,5 +97,5 @@ def effort_weights(m, mode="pcsa"):
         ct = tau * np.array([rat[n][1] for n in TRUNK_ACTUATORS])
     else:
         raise ValueError(f"unknown mode {mode!r}")
-    c = np.r_[cm, ct]
+    c = np.r_[cm, trunk_factor * ct]
     return c / cm.mean()
