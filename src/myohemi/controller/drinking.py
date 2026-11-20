@@ -44,6 +44,8 @@ PHASES = {"pick": 0, "drink": 1}           # index into the phase labels (Pick, 
 HALF = 5                                   # +-5 frames (+-25 ms at 200 Hz)
 ARM = ("elv_angle", "shoulder_elv", "shoulder_rot", "elbow_flexion", "pro_sup")
 GENERIC_START = {"elv_angle": 45.0, "shoulder_elv": 30.0, "elbow_flexion": 60.0}   # deg; not from the data
+# Frozen controller parameters (calibrated on the healthy subjects, decision.md 11d)
+W_FROZEN, TRUNK_FACTOR_FROZEN = 0.3, 3.0
 # Multi-start (decision.md 11c): fixed generic starts, not from the data.
 START_GRID = [{"shoulder_elv": 30.0, "elbow_flexion": 60.0, "elv_angle": p, "pro_sup": f}
               for p in (20.0, 60.0, 100.0) for f in (-40.0, 40.0)]
@@ -110,11 +112,17 @@ def trial_tasks(group, trial):
     return dict(s_upper=r.s_upper, s_fore=r.s_fore, phases=out)
 
 
-def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", starts=START_GRID, trunk_factor=1.0):
+def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", starts=START_GRID, trunk_factor=1.0,
+            weakness=None):
     """Solve the seated model for one phase from each start; keep the lowest-cost
     solution that meets all constraints. Return predicted measures."""
     glass = glass_drink if phase == "drink" else 0.0
     m = seated_model(task["s_upper"], task["s_fore"], glass_mass=glass, trunk_strength=trunk_strength)
+    if weakness == "mccrea":                       # per-muscle active strength fitted on this model
+        from myohemi.impairment.strength import apply_strength, fit_strength
+        apply_strength(m, fit_strength(m)[0])
+    elif weakness is not None:
+        raise ValueError(f"unknown weakness {weakness!r}")
     P = Posture(m, w=w, free_wrist=True, weights=effort_weights(m, effort, trunk_factor))
     ph = task["phases"][phase]
     best = None
@@ -138,14 +146,14 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
 
 
 def _job(args):
-    group, trial, w, glass, trunk_factor = args
+    group, trial, w, glass, trunk_factor, weakness = args
     task = trial_tasks(group, trial)
     rows = []
     for phase in PHASES:
-        res = predict(task, phase, w, glass, trunk_factor=trunk_factor)
+        res = predict(task, phase, w, glass, trunk_factor=trunk_factor, weakness=weakness)
         meas = task["phases"][phase]["measured"]
         row = dict(group=group, subject=trial.split("_")[0], trial=trial, phase=phase, w=w, glass_drink=glass,
-                   trunk_factor=trunk_factor,
+                   trunk_factor=trunk_factor, weakness=weakness or "none",
                    ok=res["ok"], cost=res["cost"], wrist_error_mm=res["wrist_error_mm"], residual=res["residual"])
         for k, v in res["pred"].items():
             row["pred_" + k] = v
@@ -175,11 +183,11 @@ def cohort_trials(group, first_only=False):
 
 
 def run(group="healthy", w=1.0, glass=0.25, jobs=None, subjects=None, trunk_factor=1.0, first_only=False,
-        out_name=None):
+        out_name=None, weakness=None):
     trials = cohort_trials(group, first_only)
     if subjects:
         trials = [t for t in trials if t.split("_")[0] in subjects]
-    args = [(group, t, w, glass, trunk_factor) for t in trials]
+    args = [(group, t, w, glass, trunk_factor, weakness) for t in trials]
     with ProcessPoolExecutor(max_workers=jobs or os.cpu_count(), initializer=_one_thread) as ex:
         rows = [r for rs in ex.map(_job, args) for r in rs]
     T = pd.DataFrame(rows)
