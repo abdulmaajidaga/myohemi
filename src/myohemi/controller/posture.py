@@ -20,7 +20,9 @@ muscle and trunk activations a seated MyoArm uses to hold the wrist at a target.
   thumb-up grip. With the wrist pinned it can be infeasible (decision.md 11b).
 * Passive trunk stiffness (McGill et al. 1994, models.seated.trunk_passive_torques)
   acts on the three trunk joints: without it twisting costs nothing in a static
-  posture (gravity has no moment about the vertical axis).
+  posture (gravity has no moment about the vertical axis). With a neck
+  (seated_model(neck=True)) its hinge is an independent coordinate too, with two
+  torque actuators and passive stiffness (Liu et al. 2025; decision.md 13).
 * Equilibrium, in the independent coordinates (G = dq/dx maps them to all DOFs):
   muscle force is exactly linear in activation at a fixed posture (MuJoCo), so
   B a + tau0 is the actuator generalised force, tau0 the muscles' passive part;
@@ -39,7 +41,8 @@ import mujoco
 import numpy as np
 from scipy.optimize import minimize
 
-from myohemi.models.seated import TRUNK_ACTUATORS, TRUNK_JOINTS, trunk_passive_torques
+from myohemi.models.seated import (NECK_ACTUATORS, NECK_JOINT, TRUNK_ACTUATORS, TRUNK_JOINTS,
+                                   neck_passive_torque, trunk_passive_torques, wrist_passive_torques)
 
 INDEPENDENT = ("trunk_forward_lean", "trunk_lateral_lean", "trunk_axial_rotation",
                "elv_angle", "shoulder_elv", "shoulder_rot", "elbow_flexion", "pro_sup")
@@ -51,6 +54,23 @@ PINNED = ("deviation", "flexion", "cmc_abduction", "cmc_flexion", "mp_flexion", 
 WRIST_SITES = ("Radius_marker_r", "Ulna_marker_r")      # styloids: the measured wrist (WRA/WRB)
 WRIST_JOINTS = ("flexion", "deviation")
 GRIP_BODIES = ("2proxph", "5proxph")     # index and little-finger MCP joints: the grip line
+# Glass held in a power grasp (decision.md 13): axis parallel to the grip line, on the
+# palmar side of the MCP-line midpoint at glass radius + palm skin (MyoArm's skin capsule
+# radius around the third metacarpal). Radius: Drinking Task Assessment (Gothenburg 2024)
+# glass, 6-7 cm diameter, 10 cm high.
+GLASS_RADIUS = 0.0325
+GLASS_HEIGHT = 0.10
+GLASS_WATER = 1e-4                       # m^3: 1 dl, the DTA standard (MHH volume not reported)
+
+
+def sip_tilt(radius=GLASS_RADIUS, height=GLASS_HEIGHT, water=GLASS_WATER):
+    """Tilt from vertical (rad) at which the water surface reaches the rim of an upright
+    cylindrical glass: tan(theta) = (height - water depth) / radius (water depth
+    = volume / base area; valid while the water still covers the bottom). DTA glass: 65 deg."""
+    depth = water / (np.pi * radius ** 2)
+    return float(np.arctan2(height - depth, radius))
+PALM_SKIN_GEOM = "3mcskin_coll_r"
+HAND_PROXIMAL = "capitate"               # MCP-line midpoint minus this: the distal direction
 A_MAX = 1.0 - 1e-6
 RHO = 1e5            # cost per (Nm)^2 of unbalanced generalised force (reserve slack): 1 Nm costs 1e5
 
@@ -58,10 +78,12 @@ RHO = 1e5            # cost per (Nm)^2 of unbalanced generalised force (reserve 
 class Posture:
     """Kinematics, statics and the nested optimisation on a seated model."""
 
-    def __init__(self, m, w=1.0, free_wrist=False, weights=None, trunk_passive=True):
+    def __init__(self, m, w=1.0, free_wrist=False, weights=None, trunk_passive=True, wrist_passive=False,
+                 fixed=None):
         self.m, self.d, self.w = m, mujoco.MjData(m), float(w)
         jid = lambda n: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, n)
-        self.names = INDEPENDENT + (WRIST_JOINTS if free_wrist else ())
+        self.has_neck = jid(NECK_JOINT) >= 0               # seated_model(neck=True)
+        self.names = INDEPENDENT + ((NECK_JOINT,) if self.has_neck else ()) + (WRIST_JOINTS if free_wrist else ())
         self.ind = [jid(n) for n in self.names]
         if min(self.ind) < 0:
             raise KeyError("model lacks an independent coordinate (use models.seated)")
@@ -69,32 +91,52 @@ class Posture:
         self.dadr = np.array([m.jnt_dofadr[j] for j in self.ind])
         self.lo = np.array([m.jnt_range[j][0] for j in self.ind])
         self.hi = np.array([m.jnt_range[j][1] for j in self.ind])
+        for n, v in (fixed or {}).items():                # coordinates held at a value (rad)
+            k = self.names.index(n)
+            self.lo[k] = self.hi[k] = float(v)
         self.pinned = [jid(n) for n in PINNED if jid(n) >= 0 and n not in self.names]
         self.coupled = [(m.eq_obj1id[i], m.eq_obj2id[i], m.eq_data[i][:5].copy()) for i in range(m.neq)
                         if m.eq_type[i] == mujoco.mjtEq.mjEQ_JOINT and m.eq_active0[i]]
         self.muscles = np.where(m.actuator_dyntype == mujoco.mjtDyn.mjDYN_MUSCLE)[0]
-        self.trunk = np.array([mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_ACTUATOR, n) for n in TRUNK_ACTUATORS])
-        self.act = np.r_[self.muscles, self.trunk]           # optimisation order: muscles, then trunk
+        torque_act = {**TRUNK_ACTUATORS, **(NECK_ACTUATORS if self.has_neck else {})}
+        self.trunk = np.array([mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_ACTUATOR, n) for n in torque_act])
+        # optimisation order: muscles, then the torque actuators (trunk, then neck)
+        self.act = np.r_[self.muscles, self.trunk]
         # per-actuator effort weights c (cost sum c_i [a_i^2 + w a_i/(1-a_i)]); ones = unweighted
         self.c = np.ones(len(self.act)) if weights is None else np.asarray(weights, float)
         if self.c.shape != (len(self.act),) or np.any(self.c <= 0):
-            raise ValueError(f"weights must be {len(self.act)} positive values (muscles, then trunk)")
+            raise ValueError(f"weights must be {len(self.act)} positive values (muscles, trunk, neck)")
         self.sites = [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, s) for s in WRIST_SITES]
-        self.trunk_passive = trunk_passive         # McGill 1994 passive trunk stiffness (models.seated)
-        self.trunk_dofs = np.array([m.jnt_dofadr[jid(n)] for n in TRUNK_JOINTS])
-        # passive trunk load is charged like the actuator acting in the same direction
-        # (decision.md 11c): per trunk joint, (weight, strength) for + and - torque
+        # passive tissue: McGill 1994 trunk and Liu 2025 neck stiffness (models.seated)
+        self.trunk_passive = trunk_passive
+        self.wrist_passive = bool(wrist_passive and free_wrist)    # Formica 2012 (models.seated)
+        self.passive_joints = (TRUNK_JOINTS + ((NECK_JOINT,) if self.has_neck else ())
+                               + (WRIST_JOINTS if self.wrist_passive else ()))
+        self.passive_dofs = np.array([m.jnt_dofadr[jid(n)] for n in self.passive_joints])
+        # passive load is charged like the actuators acting in the same direction (decision.md
+        # 11c): cost tau^2 / D. Torque actuator: c (tau/tau_max)^2, D = tau_max^2 / c. Wrist
+        # (no single actuator): the minimum-effort cost of producing tau with the muscles that
+        # act that way, D = sum b_i^2 / c_i (b_i: their torque per unit activation, neutral pose).
         nm = len(self.muscles)
         self._pas_charge = []
-        for j in TRUNK_JOINTS:
+        for j in self.passive_joints:
             pair = {}
-            for k, (name, (joint, sign)) in enumerate(TRUNK_ACTUATORS.items()):
+            for k, (name, (joint, sign)) in enumerate(torque_act.items()):
                 if joint == j:
-                    pair[sign] = (self.c[nm + k], abs(m.actuator_gear[self.trunk[k], 0]))
+                    pair[sign] = abs(m.actuator_gear[self.trunk[k], 0]) ** 2 / self.c[nm + k]
             self._pas_charge.append(pair)
-        self.trunk_ind = [self.names.index(n) for n in TRUNK_JOINTS]
-        self.trunk_qadr = np.array([m.jnt_qposadr[jid(n)] for n in TRUNK_JOINTS])
+        self.passive_ind = [self.names.index(n) for n in self.passive_joints]
+        self.passive_qadr = np.array([m.jnt_qposadr[jid(n)] for n in self.passive_joints])
+        if self.wrist_passive:
+            B0, _ = self.statics(np.zeros(len(self.names)))
+            for j in WRIST_JOINTS:
+                b = B0[self.names.index(j), :nm]
+                self._pas_charge[self.passive_joints.index(j)] = {
+                    s: float(np.sum(b[s * b > 0] ** 2 / self.c[:nm][s * b > 0])) for s in (1, -1)}
         self.grip = [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, b) for b in GRIP_BODIES]
+        self.mouth = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, "mouth")
+        self.hand_prox = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, HAND_PROXIMAL)
+        self.palm_skin = float(m.geom_size[mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_GEOM, PALM_SKIN_GEOM), 0])
 
     # ------------------------------------------------------------ kinematics
     def set(self, x):
@@ -157,6 +199,37 @@ class Posture:
         u = v / n
         return (np.eye(3) - np.outer(u, u)) / n @ (Js[0] - Js[1]) @ self.G(x)
 
+    def glass_axis(self, x, radius=GLASS_RADIUS):
+        """(point on the glass axis at the MCP-line midpoint, unit axis = grip line) at posture x.
+        Palmar direction = grip line x distal direction (checked: finger flexion moves the
+        fingertips that way)."""
+        self.set(x)
+        mujoco.mj_kinematics(self.m, self.d)
+        p2, p5 = self.d.xpos[self.grip[0]], self.d.xpos[self.grip[1]]
+        u = (p2 - p5) / np.linalg.norm(p2 - p5)
+        mid = 0.5 * (p2 + p5)
+        dist = mid - self.d.xpos[self.hand_prox]
+        dist -= (dist @ u) * u
+        n = np.cross(u, dist / np.linalg.norm(dist))
+        return mid + n * (radius + self.palm_skin), u
+
+    def rim_point(self, x, h, radius=GLASS_RADIUS):
+        """Lowest point of the rim (where the water reaches the lips) of the glass held at
+        posture x, its rim h above the MCP-line level along the axis; and the axis."""
+        A, u = self.glass_axis(x, radius)
+        down = np.array([0.0, 0.0, -1.0]) - (-u[2]) * u      # straight down, perpendicular to the axis
+        return A + u * h + radius * down / np.linalg.norm(down), u
+
+    def rim(self, x, h, tilt, radius=GLASS_RADIUS):
+        """Sip residuals (all 0 at a valid sip): lowest rim point - lips (3, m) and
+        cos(axis angle from vertical) - cos(tilt); and the axis' Y component (>= 0: the top
+        of the glass tilted back toward the face)."""
+        C, u = self.rim_point(x, h, radius)
+        return np.r_[C - self.d.site_xpos[self.mouth], u[2] - np.cos(tilt)], u[1]
+
+    def _fd_jac(self, f, x, eps=1e-6):
+        return np.array([(f(x + e * eps) - f(x - e * eps)) / (2 * eps) for e in np.eye(len(x))]).T
+
     # ---------------------------------------------------------------- statics
     def statics(self, x):
         """Equilibrium as A a = c in the independent coordinates."""
@@ -166,8 +239,8 @@ class Posture:
         d.ctrl[:] = 0.0
         mujoco.mj_forward(m, d)
         tau0 = d.qfrc_actuator.copy()                   # muscles' passive force
-        if self.trunk_passive:                         # trunk tissues' passive moment
-            tau0[self.trunk_dofs] += trunk_passive_torques(*d.qpos[self.trunk_qadr])
+        if self.trunk_passive:                         # trunk (and neck) tissues' passive moment
+            tau0[self.passive_dofs] += self.passive_torques(d.qpos[self.passive_qadr])
         grav = d.qfrc_bias.copy()                       # zero velocity: gravity only
         F0 = d.actuator_force.copy()
         R = np.zeros((m.nu, m.nv))
@@ -234,6 +307,17 @@ class Posture:
         lam = r.x * scale                              # multipliers of the unscaled equations
         return a, self.cost_of(a) + float(rho @ sl ** 2), res, lam
 
+    def passive_torques(self, q):
+        """Passive tissue torques (Nm) on self.passive_joints at their angles q (rad)."""
+        tau = [trunk_passive_torques(*q[:3])]
+        k = 3
+        if self.has_neck:
+            tau.append([neck_passive_torque(q[k])])
+            k += 1
+        if self.wrist_passive:
+            tau.append(wrist_passive_torques(q[k], q[k + 1]))
+        return np.concatenate(tau)
+
     def passive_load_cost(self, x):
         """Cost of the passive trunk moments, charged like the trunk actuator acting in the
         same direction: sum c_d (|tau_passive| / tau_max,d)^2. Without it the cheapest
@@ -241,12 +325,11 @@ class Posture:
         the whole gravity load on passive stiffness and none on muscle)."""
         if not self.trunk_passive:
             return 0.0
-        tau = trunk_passive_torques(*[x[i] for i in self.trunk_ind])
+        tau = self.passive_torques(np.array([x[i] for i in self.passive_ind]))
         J = 0.0
         for t, pair in zip(tau, self._pas_charge):
             if t != 0.0:
-                c, tmax = pair[1 if t > 0 else -1]
-                J += c * (t / tmax) ** 2
+                J += t ** 2 / pair[1 if t > 0 else -1]
         return float(J)
 
     def cost_and_grad(self, x, h=1e-6):
@@ -261,7 +344,7 @@ class Posture:
             Ap, cp = self.statics(xp)
             g[k] = -lam @ ((Ap - A) @ a - (cp - c)) / h
         Jp = self.passive_load_cost(x)
-        for i in self.trunk_ind:
+        for i in self.passive_ind:
             xp = x.copy()
             xp[i] += h
             g[i] += (self.passive_load_cost(xp) - Jp) / h
@@ -269,7 +352,7 @@ class Posture:
 
     # ---------------------------------------------------------- outer (posture)
     def solve(self, target, x0, upright=False, sagittal=False, tol_mm=0.5, tol_deg=1.0, maxiter=300,
-              infeasible_cost=1e4):
+              infeasible_cost=1e4, rim_height=None, tilt=None):
         """Optimal posture holding the wrist at `target` (world, m), starting from x0.
 
         upright: also keep the grip line (index to little-finger MCP) vertical,
@@ -277,13 +360,24 @@ class Posture:
         sagittal: only forbid sideways tilt of the grip line (its X component 0,
         index on top): the glass may tilt toward the face, by an amount the cost
         decides (drinking).
+        rim_height (m): instead of a wrist target (target ignored), a sip: the glass held
+        in the hand (rim rim_height above the MCP line along its axis) tilted `tilt` rad
+        from vertical (default sip_tilt()) toward the face, its lowest rim point at the
+        lips (needs the "mouth" site; use with sagittal=True).
         """
         target = np.asarray(target, float)
 
         def J(x):
             cost, g, res = self.cost_and_grad(x)          # includes the reserve-slack cost
             return cost, g
-        cons = [{"type": "eq", "fun": lambda x: self.wrist(x) - target, "jac": lambda x: self.wrist_jac(x)}]
+        if rim_height is None:
+            cons = [{"type": "eq", "fun": lambda x: self.wrist(x) - target, "jac": lambda x: self.wrist_jac(x)}]
+        else:
+            tilt = sip_tilt() if tilt is None else tilt
+            eq = lambda x: self.rim(x, rim_height, tilt)[0]
+            side = lambda x: np.array([self.rim(x, rim_height, tilt)[1]])
+            cons = [{"type": "eq", "fun": eq, "jac": lambda x: self._fd_jac(eq, x)},
+                    {"type": "ineq", "fun": side, "jac": lambda x: self._fd_jac(side, x)}]
         if upright or sagittal:
             k = slice(0, 2) if upright else slice(0, 1)
             cons += [{"type": "eq", "fun": lambda x: self.grip_axis(x)[k], "jac": lambda x: self.grip_axis_jac(x)[k]},
@@ -293,10 +387,15 @@ class Posture:
         x = r.x
         a, cost, res, lam = self.activations(x)
         cost += self.passive_load_cost(x)
-        err_mm = 1000 * np.linalg.norm(self.wrist(x) - target)
+        wrist = self.wrist(x)
+        if rim_height is None:
+            err_mm = 1000 * np.linalg.norm(wrist - target)
+        else:
+            e, side = self.rim(x, rim_height, tilt)
+            err_mm = 1000 * np.linalg.norm(e[:3]) + (0.0 if side >= -1e-6 and abs(e[3]) < 1e-4 else np.inf)
         tilt = float(np.degrees(np.arccos(np.clip(self.grip_axis(x)[2], -1, 1))))
         side = float(np.degrees(np.arcsin(np.clip(abs(self.grip_axis(x)[0]), 0, 1))))
         ok = err_mm < tol_mm and res < 1e-3 and (not upright or tilt < tol_deg) and (not sagittal or side < tol_deg)
-        return dict(x=x, a=a, cost=cost, equilibrium_residual=res, wrist_error_mm=err_mm, grip_tilt_deg=tilt,
+        return dict(x=x, a=a, cost=cost, equilibrium_residual=res, wrist_error_mm=err_mm, wrist=wrist, grip_tilt_deg=tilt,
                     grip_side_tilt_deg=side,
                     ok=bool(ok), message=r.message, nit=r.nit, names=self.names)

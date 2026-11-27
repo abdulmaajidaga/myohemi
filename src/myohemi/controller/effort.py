@@ -20,6 +20,8 @@ healthy Pick predicted with 30 deg trunk lean, measured 3 deg). Weights:
   muscles carry MuJoCo's default range (0.75-1.05). Kept for comparison only;
   true volume weights need the original OpenSim fibre lengths.
 * ``None``: all ones (unweighted).
+* Neck actuators (models with a neck): c_d = tau_max * NECK_RATIOS[d], the same rule
+  with the Vasavada/Mortensen neck muscles; "pcsa" only.
 
 Weights are divided by the mean arm-muscle weight (only ratios matter).
 """
@@ -30,7 +32,13 @@ import functools
 import mujoco
 import numpy as np
 
-from myohemi.models.seated import TRUNK_ACTUATORS
+from myohemi.models.seated import NECK_ACTUATORS, TRUNK_ACTUATORS
+
+# Neck: sum F r / sum F r^2 (1/m) of the Vasavada/Mortensen neck muscles about the one neck
+# hinge (analysis.neck_parameters, decision.md 13): myo_sim has no neck muscles, so the
+# effort equivalence uses that model's peak forces and moment arms (only their ratio: the
+# model's absolute flexion strength is known to be low).
+NECK_RATIOS = {"neck_flexor": 59.23, "neck_extensor": 29.78}
 
 # our trunk actuator -> (MyoTorso master coordinate index, sign of its positive direction)
 # MyoTorso conventions (checked): flex_extension + = extension, lat_bending + = right,
@@ -75,17 +83,21 @@ def torso_ratios():
     return out
 
 
-def effort_weights(m, mode="pcsa", trunk_factor=1.0):
-    """Weights for Posture (order: the model's muscles, then TRUNK_ACTUATORS).
+def effort_weights(m, mode="pcsa", trunk_factor=1.0, neck_factor=1.0):
+    """Weights for Posture (order: the model's muscles, TRUNK_ACTUATORS, then
+    NECK_ACTUATORS if the model has them).
 
     trunk_factor multiplies the six trunk weights (and so the passive-trunk-load
     charge, which uses them): the one parameter calibrated on the healthy subjects
     (decision.md 11d), because a static effort cost does not by itself reproduce how
-    little healthy people use the trunk."""
+    little healthy people use the trunk. neck_factor does the same for the neck (1:
+    not calibrated, decision.md 13)."""
     muscles = np.where(m.actuator_dyntype == mujoco.mjtDyn.mjDYN_MUSCLE)[0]
     trunk = [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_ACTUATOR, n) for n in TRUNK_ACTUATORS]
+    neck = [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_ACTUATOR, n) for n in NECK_ACTUATORS]
+    neck = neck if min(neck) >= 0 else []
     if mode is None:
-        return np.ones(len(muscles) + len(trunk))
+        return np.ones(len(muscles) + len(trunk) + len(neck))
     F = m.actuator_gainprm[muscles, 2]
     tau = np.abs(m.actuator_gear[trunk, 0])
     rat = torso_ratios()
@@ -97,5 +109,8 @@ def effort_weights(m, mode="pcsa", trunk_factor=1.0):
         ct = tau * np.array([rat[n][1] for n in TRUNK_ACTUATORS])
     else:
         raise ValueError(f"unknown mode {mode!r}")
-    c = np.r_[cm, trunk_factor * ct]
+    cn = np.abs(m.actuator_gear[neck, 0]) * np.array([NECK_RATIOS[n] for n in NECK_ACTUATORS]) if neck else []
+    if neck and mode != "pcsa":
+        raise ValueError("neck weights exist only for mode='pcsa'")
+    c = np.r_[cm, trunk_factor * ct, neck_factor * np.asarray(cn)]
     return c / cm.mean()

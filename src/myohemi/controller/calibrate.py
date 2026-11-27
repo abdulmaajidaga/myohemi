@@ -76,3 +76,84 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+# ---------------------------------------------------------------- rim height (decision.md 13)
+RIM_GRID_MM = (20, 35, 50, 65, 80)          # glass 100 mm high: rim 20-80 mm above the MCP line
+RIM_MEASURES = ("wrist_medial_mm", "wrist_forward_mm", "wrist_up_mm")
+
+
+def run_rim_grid(grid=RIM_GRID_MM, jobs=None):
+    """Healthy, first trial per subject, Drink only, task-defined (sip) at each rim height;
+    one process pool over all (height, trial) jobs. Writes one csv per height."""
+    from concurrent.futures import ProcessPoolExecutor
+    from myohemi.controller.drinking import TRUNK_FACTOR_FROZEN, W_FROZEN, _job, _one_thread, cohort_trials
+    trials = cohort_trials("healthy", first_only=True)
+    args = [("healthy", t, W_FROZEN, 0.25, TRUNK_FACTOR_FROZEN, None, h / 1000.0, ("drink",)) for h in grid for t in trials]
+    with ProcessPoolExecutor(max_workers=jobs or os.cpu_count(), initializer=_one_thread) as ex:
+        rows = [r for rs in ex.map(_job, args) for r in rs]
+    T = pd.DataFrame(rows)
+    os.makedirs(CALIB_DIR, exist_ok=True)
+    for h, g in T.groupby("rim_height_mm"):
+        g.round(4).to_csv(os.path.join(CALIB_DIR, f"rim_healthy_first_rim{h:g}.csv"), index=False)
+    return T
+
+
+def rim_errors(G):
+    """Mean squared wrist error (mm^2, over medial/forward/up, relative to the shoulder) per
+    (rim height, subject); NaN where the solve failed."""
+    G = G.copy()
+    G["err"] = sum((G[f"pred_{k}"] - G[f"meas_{k}"]) ** 2 for k in RIM_MEASURES) / len(RIM_MEASURES)
+    G["err"] = G.err.where(G.ok)
+    return G.groupby(["rim_height_mm", "subject"]).err.mean().unstack("subject")
+
+
+def calibrate_rim():
+    G = load_grid("rim_healthy_first_rim*.csv")
+    E = rim_errors(G)
+    print("RMS wrist error (mm) per rim height:\n", np.sqrt(E.mean(axis=1, skipna=False)).round(1))
+    rows = []
+    for s in E.columns:
+        score = E.drop(columns=s).mean(axis=1, skipna=False)
+        best = score.idxmin()
+        rows.append(dict(subject=s, rim_height_mm=best, heldout_rms_mm=np.sqrt(E.loc[best, s])))
+    L = pd.DataFrame(rows)
+    print(L.groupby("rim_height_mm").size().rename("times chosen"))
+    L.round(2).to_csv(os.path.join(CALIB_DIR, "rim_loo.csv"), index=False)
+    return E, L
+
+
+# ---------------------------------------------------------------- head angle (decision.md 13)
+NECK_GRID_DEG = (20.0, 10.0, 0.0, -10.0, -20.0, -31.3)   # + bowed, - tipped back; -31.3 = Nakatake
+RIM_NOMINAL_MM = 50                                      # grip at mid-glass (glass 100 mm)
+
+
+def run_neck_grid(grid=NECK_GRID_DEG, rim_mm=RIM_NOMINAL_MM, jobs=None):
+    """Healthy, first trial per subject, sip with the head held at each angle (one for everyone)."""
+    from concurrent.futures import ProcessPoolExecutor
+    from myohemi.controller.drinking import TRUNK_FACTOR_FROZEN, W_FROZEN, _job, _one_thread, cohort_trials
+    trials = cohort_trials("healthy", first_only=True)
+    args = [("healthy", t, W_FROZEN, 0.25, TRUNK_FACTOR_FROZEN, None, rim_mm / 1000.0, ("drink",), n)
+            for n in grid for t in trials]
+    with ProcessPoolExecutor(max_workers=jobs or os.cpu_count(), initializer=_one_thread) as ex:
+        rows = [r for rs in ex.map(_job, args) for r in rs]
+    T = pd.DataFrame(rows)
+    os.makedirs(CALIB_DIR, exist_ok=True)
+    T.round(4).to_csv(os.path.join(CALIB_DIR, f"neck_healthy_first_rim{rim_mm}.csv"), index=False)
+    return T
+
+
+def calibrate_neck(rim_mm=RIM_NOMINAL_MM):
+    G = pd.read_csv(os.path.join(CALIB_DIR, f"neck_healthy_first_rim{rim_mm}.csv"), dtype={"subject": str})
+    G["err"] = (sum((G[f"pred_{k}"] - G[f"meas_{k}"]) ** 2 for k in RIM_MEASURES) / len(RIM_MEASURES)).where(G.ok)
+    E = G.groupby(["neck_deg", "subject"]).err.mean().unstack("subject")
+    print("RMS wrist error (mm) per head angle:\n", np.sqrt(E.mean(axis=1, skipna=False)).round(1))
+    rows = []
+    for s in E.columns:
+        score = E.drop(columns=s).mean(axis=1, skipna=False)
+        best = score.idxmin()
+        rows.append(dict(subject=s, neck_deg=best, heldout_rms_mm=np.sqrt(E.loc[best, s])))
+    L = pd.DataFrame(rows)
+    print(L.groupby("neck_deg").size().rename("times chosen"))
+    L.round(2).to_csv(os.path.join(CALIB_DIR, f"neck_loo_rim{rim_mm}.csv"), index=False)
+    return E, L

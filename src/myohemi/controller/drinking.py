@@ -46,9 +46,21 @@ ARM = ("elv_angle", "shoulder_elv", "shoulder_rot", "elbow_flexion", "pro_sup")
 GENERIC_START = {"elv_angle": 45.0, "shoulder_elv": 30.0, "elbow_flexion": 60.0}   # deg; not from the data
 # Frozen controller parameters (calibrated on the healthy subjects, decision.md 11d)
 W_FROZEN, TRUNK_FACTOR_FROZEN = 0.3, 3.0
+# Rim height of the glass above the MCP line for the task-defined Drink (sip), calibrated on the
+# healthy subjects by leave-one-subject-out (decision.md 13).
+# Head during the sip (decision.md 13): one angle for everyone, calibrated on the healthy subjects
+# (leave-one-subject-out, grip at mid-glass): +10 deg (bowed). Nakatake et al. 2023's healthy
+# change (-31.3 deg, tipped back) fitted the MHH arms worst. The grip (rim height) is the nominal
+# mid-glass, not calibrated (head and grip act alike on the arm; only one can be fitted).
+RIM_HEIGHT_FROZEN = 0.050
+NECK_SIP_DEG = 10.0
 # Multi-start (decision.md 11c): fixed generic starts, not from the data.
 START_GRID = [{"shoulder_elv": 30.0, "elbow_flexion": 60.0, "elv_angle": p, "pro_sup": f}
               for p in (20.0, 60.0, 100.0) for f in (-40.0, 40.0)]
+# Task-defined Drink (sip) starts (decision.md 13): generic, hand near the face, not from the
+# data; from START_GRID (elbow 60, arm low) most sip solves failed.
+SIP_START_GRID = [{"shoulder_elv": 70.0, "elbow_flexion": 120.0, "elv_angle": p, "pro_sup": f, "neck_flexion": n}
+                  for p in (20.0, 60.0, 100.0) for f in (-40.0, 40.0) for n in (0.0, 20.0)]
 VALIDATION_MEASURES = ("shoulder_elv", "elbow_flexion", "trunk_forward", "trunk_lateral", "trunk_axial",
                        "trunk_displacement_mm")
 
@@ -63,6 +75,11 @@ def trunk_measures(m, d):
     return dict(trunk_forward=np.degrees(np.arctan2(-up[1], up[2])),
                 trunk_lateral=np.degrees(np.arctan2(-up[0], up[2])),
                 trunk_axial=np.degrees(np.arctan2(ant[0], -ant[1]))), d.xpos[c].copy()
+
+
+def _wrist_measures(rel_mm):
+    """Wrist relative to the shoulder centre (mm, chair axes): + medial, + forward, + up."""
+    return {"wrist_medial_mm": rel_mm[0], "wrist_forward_mm": -rel_mm[1], "wrist_up_mm": rel_mm[2]}
 
 
 def _ik_state(kin, row):
@@ -102,33 +119,55 @@ def trial_tasks(group, trial):
         sl = slice(max(f - HALF, 0), f + HALF + 1)
         wrist_lab = 0.5 * (M["WRA"][sl] + M["WRB"][sl]).mean(axis=0) / 1000.0
         row = A.iloc[sl].mean()
-        ang, pos = chest_in_chair(row)
+        ang, pos = chest_in_chair(row)                  # leaves the IK at this phase's mean pose
+        shoulder = to_chair(kin.d.xpos[mujoco.mj_name2id(kin.m, mujoco.mjtObj.mjOBJ_BODY, "humerus")])
+        rel = 1000 * (to_chair(wrist_lab) - shoulder)   # wrist relative to the shoulder centre, mm
         out[phase] = dict(
             target=seated_root + to_chair(wrist_lab), frame=f,
             measured={**{a: row[a] for a in ARM},
                       "trunk_forward": ang[0] - rest_angles[0], "trunk_lateral": ang[1] - rest_angles[1],
                       "trunk_axial": ang[2] - rest_angles[2],
-                      "trunk_displacement_mm": 1000 * -(pos - rest_pos)[1]})   # anterior = -Y
+                      "trunk_displacement_mm": 1000 * -(pos - rest_pos)[1],   # anterior = -Y
+                      **_wrist_measures(rel)})
     return dict(s_upper=r.s_upper, s_fore=r.s_fore, phases=out)
 
 
-def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", starts=START_GRID, trunk_factor=1.0,
-            weakness=None):
+def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", starts=None, trunk_factor=1.0,
+            weakness=None, rim_height=None, free_wrist=None, wrist_passive=False, neck_deg=NECK_SIP_DEG):
     """Solve the seated model for one phase from each start; keep the lowest-cost
-    solution that meets all constraints. Return predicted measures."""
+    solution that meets all constraints. Return predicted measures.
+
+    rim_height (m): task-defined Drink (decision.md 13): the model gets a neck and the
+    lips must lie on the glass rim (Posture.solve(rim_height=...)) instead of the
+    measured wrist; the wrist position is then a prediction. Pick is unchanged (wrist
+    target, head neutral: no neck). free_wrist: None = free with a wrist target, pinned at
+    neutral for the sip (decision.md 13: freed, it goes to its range limits). neck_deg: the
+    head held at this angle for the sip (None: free)."""
     glass = glass_drink if phase == "drink" else 0.0
-    m = seated_model(task["s_upper"], task["s_fore"], glass_mass=glass, trunk_strength=trunk_strength)
+    rim = rim_height if phase == "drink" else None
+    m = seated_model(task["s_upper"], task["s_fore"], glass_mass=glass, trunk_strength=trunk_strength,
+                     neck=rim is not None)
     if weakness == "mccrea":                       # per-muscle active strength fitted on this model
         from myohemi.impairment.strength import apply_strength, fit_strength
         apply_strength(m, fit_strength(m)[0])
     elif weakness is not None:
         raise ValueError(f"unknown weakness {weakness!r}")
-    P = Posture(m, w=w, free_wrist=True, weights=effort_weights(m, effort, trunk_factor))
+    if free_wrist is None:
+        free_wrist = rim is None
+    if starts is None:
+        starts = START_GRID if rim is None else SIP_START_GRID
+    fixed = {"neck_flexion": np.radians(neck_deg)} if rim is not None and neck_deg is not None else None
+    P = Posture(m, w=w, free_wrist=free_wrist, weights=effort_weights(m, effort, trunk_factor),
+                wrist_passive=wrist_passive, fixed=fixed)
     ph = task["phases"][phase]
     best = None
+    seen = set()
     for start in starts:
-        x0 = np.array([np.radians(start.get(n, 0.0)) for n in P.names])
-        r = P.solve(ph["target"], x0, upright=(phase == "pick"), sagittal=(phase == "drink"))
+        x0 = np.clip(np.array([np.radians(start.get(n, 0.0)) for n in P.names]), P.lo, P.hi)
+        if tuple(np.round(x0, 9)) in seen:              # starts that differ only in a held coordinate
+            continue
+        seen.add(tuple(np.round(x0, 9)))
+        r = P.solve(ph["target"], x0, upright=(phase == "pick"), sagittal=(phase == "drink"), rim_height=rim)
         if best is None or (r["ok"], -r["cost"]) > (best["ok"], -best["cost"]):
             best = r
     r = best
@@ -138,22 +177,30 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
     P.set(np.zeros(len(P.names)))
     mujoco.mj_forward(m, P.d)
     ang0, pos0 = trunk_measures(m, P.d)
+    P.set(r["x"])
+    mujoco.mj_kinematics(m, P.d)
+    shoulder = P.d.xpos[mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "humerus")]
     q = dict(zip(P.names, np.degrees(r["x"])))
-    pred = {**{a: q[a] for a in ARM}, "wrist_flexion": q["flexion"], "wrist_deviation": q["deviation"],
-            **{k: ang[k] - ang0[k] for k in ang}, "trunk_displacement_mm": 1000 * -(pos - pos0)[1]}
-    return dict(pred=pred, ok=r["ok"], cost=r["cost"], wrist_error_mm=r["wrist_error_mm"],
+    pred = {**{a: q[a] for a in ARM}, "wrist_flexion": q.get("flexion", 0.0), "wrist_deviation": q.get("deviation", 0.0),
+            **{k: ang[k] - ang0[k] for k in ang}, "trunk_displacement_mm": 1000 * -(pos - pos0)[1],
+            **_wrist_measures(1000 * (r["wrist"] - shoulder)), "neck_flexion": q.get("neck_flexion", 0.0)}
+    return dict(pred=pred, ok=r["ok"], cost=r["cost"], wrist_error_mm=r["wrist_error_mm"], x=r["x"], model=m,
                 residual=r["equilibrium_residual"], message=str(r["message"]), n_starts=len(starts))
 
 
 def _job(args):
-    group, trial, w, glass, trunk_factor, weakness = args
+    group, trial, w, glass, trunk_factor, weakness, rim_height, phases, *rest = args
+    neck_deg = rest[0] if rest else NECK_SIP_DEG
     task = trial_tasks(group, trial)
     rows = []
-    for phase in PHASES:
-        res = predict(task, phase, w, glass, trunk_factor=trunk_factor, weakness=weakness)
+    for phase in phases:
+        res = predict(task, phase, w, glass, trunk_factor=trunk_factor, weakness=weakness, rim_height=rim_height,
+                      neck_deg=neck_deg)
         meas = task["phases"][phase]["measured"]
         row = dict(group=group, subject=trial.split("_")[0], trial=trial, phase=phase, w=w, glass_drink=glass,
                    trunk_factor=trunk_factor, weakness=weakness or "none",
+                   rim_height_mm=np.nan if rim_height is None else 1000 * rim_height,
+                   neck_deg=np.nan if neck_deg is None else neck_deg,
                    ok=res["ok"], cost=res["cost"], wrist_error_mm=res["wrist_error_mm"], residual=res["residual"])
         for k, v in res["pred"].items():
             row["pred_" + k] = v
@@ -183,18 +230,33 @@ def cohort_trials(group, first_only=False):
 
 
 def run(group="healthy", w=1.0, glass=0.25, jobs=None, subjects=None, trunk_factor=1.0, first_only=False,
-        out_name=None, weakness=None):
+        out_name=None, weakness=None, rim_height=None, phases=tuple(PHASES)):
     trials = cohort_trials(group, first_only)
     if subjects:
         trials = [t for t in trials if t.split("_")[0] in subjects]
-    args = [(group, t, w, glass, trunk_factor, weakness) for t in trials]
+    args = [(group, t, w, glass, trunk_factor, weakness, rim_height, tuple(phases)) for t in trials]
     with ProcessPoolExecutor(max_workers=jobs or os.cpu_count(), initializer=_one_thread) as ex:
         rows = [r for rs in ex.map(_job, args) for r in rs]
     T = pd.DataFrame(rows)
     out = os.path.join(get_path("output_dir"), "posture")
     os.makedirs(out, exist_ok=True)
     name = out_name or f"{group}_w{w:g}_tf{trunk_factor:g}_glass{glass:g}.csv"
-    T.round(4).to_csv(os.path.join(out, name), index=False)
+    os.makedirs(os.path.dirname(os.path.join(out, name)), exist_ok=True)
+    T.drop(columns=[c for c in ("model", "x") if c in T]).round(4).to_csv(os.path.join(out, name), index=False)
+    return T
+
+
+def run_sip(jobs=None, out_name=None, rim_height=RIM_HEIGHT_FROZEN, neck_deg=NECK_SIP_DEG):
+    """Task-defined Drink with the frozen controller and rim height: all healthy trials, and the
+    stroke trials without deficits and with McCrea weakness (decision.md 13)."""
+    configs = [("healthy", None), ("stroke", None), ("stroke", "mccrea")]
+    out_name = out_name or f"sip_frozen_rim{1000 * rim_height:g}_neck{neck_deg:g}.csv"
+    args = [(g, t, W_FROZEN, 0.25, TRUNK_FACTOR_FROZEN, wk, rim_height, ("drink",), neck_deg)
+            for g, wk in configs for t in cohort_trials(g)]
+    with ProcessPoolExecutor(max_workers=jobs or os.cpu_count(), initializer=_one_thread) as ex:
+        rows = [r for rs in ex.map(_job, args) for r in rs]
+    T = pd.DataFrame(rows)
+    T.round(4).to_csv(os.path.join(get_path("output_dir"), "posture", out_name), index=False)
     return T
 
 

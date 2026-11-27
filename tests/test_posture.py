@@ -48,6 +48,31 @@ class TestInner(unittest.TestCase):
         self.assertTrue(costs[0] < costs[1] < costs[2], costs)
 
 
+class TestNeck(unittest.TestCase):
+    """The neck hinge as an independent coordinate (decision.md 13)."""
+
+    @classmethod
+    def setUpClass(cls):
+        from myohemi.controller.effort import effort_weights
+        m = seated_model(glass_mass=0.3, neck=True)
+        cls.P = Posture(m, w=1.0, weights=effort_weights(m))
+        cls.x = np.radians([5, 2, 3, 60, 50, 10, 90, 20, 15])
+
+    def test_neck_is_independent_and_balanced(self):
+        self.assertEqual(self.P.names[-1], "neck_flexion")
+        a, _, res, _ = self.P.activations(self.x)
+        self.assertLess(res, 1e-5)
+        k = list(self.P.act).index(mujoco.mj_name2id(self.P.m, mujoco.mjtObj.mjOBJ_ACTUATOR, "neck_extensor"))
+        self.assertGreater(a[k], 0.0)                 # head bowed 15 deg: extensors hold it
+
+    def test_envelope_gradient_with_passive_neck(self):
+        P, x = self.P, self.x
+        _, g, _ = P.cost_and_grad(x)
+        f = lambda v: P.activations(v)[1] + P.passive_load_cost(v)
+        fd = np.array([(f(x + e * 1e-5) - f(x - e * 1e-5)) / 2e-5 for e in np.eye(len(x))])
+        np.testing.assert_allclose(g, fd, atol=0.02)
+
+
 class TestSolve(unittest.TestCase):
     def test_reaches_target_in_equilibrium_and_beats_reference(self):
         P = Posture(seated_model(glass_mass=0.3), w=1.0)

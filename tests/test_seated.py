@@ -5,8 +5,8 @@ import mujoco
 import numpy as np
 
 from myohemi.models.myoarm import arm_spec
-from myohemi.models.seated import (BODY_MASS, HEAD_NECK_FRACTION, TRUNK_ACTUATORS, TRUNK_STRENGTH,
-                                   seated_model)
+from myohemi.models.seated import (BODY_MASS, HEAD_NECK_FRACTION, NECK_HINGE, NECK_PASSIVE, NECK_STRENGTH,
+                                   TRUNK_ACTUATORS, TRUNK_STRENGTH, neck_passive_torque, seated_model)
 
 
 def body(m, n):
@@ -89,6 +89,44 @@ class TestSeatedModel(unittest.TestCase):
         s = seated_model(1.1, 0.95)
         k = ik.build_model(1.1, 0.95)
         np.testing.assert_allclose(s.actuator_lengthrange[:63], k.actuator_lengthrange, rtol=1e-12)
+
+
+
+class TestNeck(unittest.TestCase):
+    """Optional neck hinge (decision.md 13)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.m = seated_model(neck=True)
+        cls.d = mujoco.MjData(cls.m)
+
+    def test_flexion_bows_the_head_about_the_hinge(self):
+        m, d = self.m, self.d
+        j = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, "neck_flexion")
+        setq(m, d, {})
+        np.testing.assert_allclose(d.xanchor[j], NECK_HINGE, atol=1e-9)
+        com0 = d.xipos[body(m, "head")].copy()
+        setq(m, d, {"neck_flexion": 20})
+        com = d.xipos[body(m, "head")]
+        self.assertLess(com[1], com0[1] - 0.02)     # head forward (anterior = -Y)
+        self.assertLess(com[2], com0[2])            # and down
+
+    def test_neck_adds_only_the_hinge_and_two_actuators(self):
+        m0 = seated_model()
+        self.assertEqual(self.m.nq, m0.nq + 1)
+        self.assertEqual(self.m.nu, m0.nu + 2)
+        for n, tau in NECK_STRENGTH.items():
+            a = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_ACTUATOR, n)
+            self.assertAlmostEqual(abs(self.m.actuator_gear[a, 0]), tau)
+        np.testing.assert_allclose(self.m.body_subtreemass[body(self.m, "head_attach")],
+                                   HEAD_NECK_FRACTION * BODY_MASS, rtol=1e-9)
+
+    def test_passive_torque_opposes_and_matches_fit(self):
+        a, b = NECK_PASSIVE["flexion"]
+        self.assertAlmostEqual(neck_passive_torque(np.radians(30)), -a / b * np.expm1(b * 30))
+        a, b = NECK_PASSIVE["extension"]
+        self.assertAlmostEqual(neck_passive_torque(np.radians(-30)), a / b * np.expm1(b * 30))
+        self.assertEqual(neck_passive_torque(0.0), 0.0)
 
 
 if __name__ == "__main__":

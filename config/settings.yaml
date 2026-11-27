@@ -13,3 +13,8 @@ paths:
   phase_indices_healthy: "data/phase_indices/healthy_phase_indices.json"
   phase_indices_stroke: "data/phase_indices/stroke_phase_indices.json"
   output_dir: "output"
+  # Neck parameters (analysis/neck_parameters.py, decision.md 13). Local only.
+  # Liu et al. 2025 passive neck moment-angle data, figshare (80 xlsx, one per participant).
+  neck_stiffness: "data/neck stiffness"
+  # Abbott et al. (Mendeley 10.17632/jm5dhwwmyd.2): Vasavada/Mortensen neck model, KinModels.mat.
+  neck_model: "data/neck_model/KinModels.mat"

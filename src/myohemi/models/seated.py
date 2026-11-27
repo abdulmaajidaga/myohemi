@@ -16,7 +16,9 @@ Built from ``myo_sim``'s MyoArm (``models.myoarm.arm_spec``) with load-time edit
 * **Reference body: de Leva's (1996) 73.0 kg male.** MyoArm's right arm already
   matches it; head + neck raised to 6.94% of 73.0 kg (5.07 kg), centre of mass
   kept, inertia scaled with the mass.
-* **Optional:** a glass (point mass at the hand's centre of mass) and the left
+* **Optional:** the neck (``neck=True``: one head-on-torso flexion hinge, two torque
+  actuators, passive stiffness; decision.md 13), a glass (point mass at the hand's
+  centre of mass) and the left
   arm (4.94% of 73.0 kg, at the mirror image of the right arm's centre of mass,
   for the sensitivity run only).
 * The same per-subject segment scaling and length-range rescaling as the IK
@@ -74,6 +76,59 @@ MCGILL_STIFFNESS = {
 }
 
 
+# --- Neck (decision.md 13), optional (seated_spec(neck=True)) -------------------------------
+# One flexion/extension hinge for the whole head-on-torso rotation, at the motion-weighted
+# centre of the cervical levels: Zhou et al. 2020 (in vivo, C0-T1) put the level-weighted
+# mean between C3-C4 and C4-C5, i.e. halfway from C7-T1 to C0-C1; to first order a hinge
+# there moves the head as the distributed rotation does. Liu et al. 2024 found the passive-
+# flexion centre of rotation "around the mid-cervical region". In the model's own mesh:
+# C7-T1 at z 1.512 (cervical mesh bottom 1.504, T1 top 1.517), C0-C1 at the mesh top 1.611;
+# AP: 8 mm behind the anterior vertebral-body edge at that height (y 0.104), i.e. inside
+# the body (world, unscaled model, m).
+NECK_HINGE = (0.0, 0.112, 0.5 * (1.512 + 1.611))
+# Strength (Nm): Cagnie et al. 2007 (Arch Phys Med Rehabil 88:1441), Biodex isometric, 48
+# men aged 20-59 (12 per decade), mean peak torque (abstract; the per-decade table not read).
+NECK_STRENGTH = {"neck_flexor": 24.0, "neck_extensor": 36.4}
+NECK_ACTUATORS = {"neck_flexor": ("neck_flexion", +1), "neck_extensor": ("neck_flexion", -1)}
+NECK_JOINT = "neck_flexion"           # + = flexion (head forward/down), about world X
+# Passive head-torso moment, Liu et al. 2025 data, ages 40-79 (n 43), relative to M(0)
+# (sled friction), exponential fit: analysis.neck_parameters (a Nm/deg, b 1/deg).
+NECK_PASSIVE = {"flexion": (0.0151, 0.0250), "extension": (0.0125, 0.0170)}
+# Range: the same participants' mean passive ROM (deg), flexion and extension.
+NECK_RANGE_DEG = (-62.5, 48.9)
+
+
+# Mouth (decision.md 13): the lips' front surface on the midline at the incisal level. The
+# model's skull and jaw meshes meet at the incisal edges at z 1.595, most anterior y 0.026
+# (world, unscaled); the lips lie ~15 mm in front of the incisors (Burstone's cephalometric
+# norms for men, upper lip 15.1 +- 1.9 mm, quoted second-hand, original not read).
+MOUTH = (0.0, 0.026 - 0.015, 1.595)
+
+
+# Passive wrist stiffness (decision.md 13): Formica et al. 2012 (J Neurophysiol 108:1158,
+# PMC3424077, Table 2), 7 men aged 24-42, wrist robot at < 0.2 rad/s, EMG ~1% MVC: linear
+# torque-angle slopes (Nm/rad) within +-17 deg of neutral, direction-specific (the two sides of
+# neutral differ, P < 0.01). Beyond 17 deg a linear extrapolation (the range ends are stiffer,
+# "mostly due to ligament stretch", not quantified). MyoArm's own muscles give < 0.02 Nm/rad.
+# Model signs (checked by geometry and muscle actions): flexion + = flexion; deviation + = radial.
+WRIST_PASSIVE = {"flexion": 0.605, "extension": 1.146, "radial": 1.927, "ulnar": 1.328}
+WRIST_JOINTS = ("flexion", "deviation")
+
+
+def wrist_passive_torques(flex_rad, dev_rad):
+    """Passive generalised torques (Nm) on (flexion, deviation), opposing the displacement."""
+    kf = WRIST_PASSIVE["flexion" if flex_rad >= 0 else "extension"]
+    kd = WRIST_PASSIVE["radial" if dev_rad >= 0 else "ulnar"]
+    return np.array([-kf * flex_rad, -kd * dev_rad])
+
+
+def neck_passive_torque(theta_rad):
+    """Passive generalised torque (Nm) on neck_flexion at theta (+ = flexion), opposing it."""
+    t = np.degrees(theta_rad)
+    a, b = NECK_PASSIVE["flexion" if t >= 0 else "extension"]
+    return -np.sign(t) * a / b * np.expm1(b * abs(t))
+
+
 def _fit_exponential(points):
     th, k = np.array(points, float).T
     b, ln_a = np.polyfit(th, np.log(k), 1)
@@ -115,8 +170,9 @@ def _default_frames(spec):
     return m, d
 
 
-def seated_spec(s_upper=1.0, s_fore=1.0, glass_mass=0.0, trunk_strength=None, left_arm=False):
-    """Editable seated model. glass_mass in kg (0: none); trunk_strength: {actuator: Nm}."""
+def seated_spec(s_upper=1.0, s_fore=1.0, glass_mass=0.0, trunk_strength=None, left_arm=False, neck=False):
+    """Editable seated model. glass_mass in kg (0: none); trunk_strength: {actuator: Nm};
+    neck: add the neck flexion hinge and its two torque actuators (NECK_*)."""
     trunk_strength = dict(TRUNK_STRENGTH if trunk_strength is None else trunk_strength)
     if set(trunk_strength) != set(TRUNK_ACTUATORS):
         raise KeyError(f"trunk_strength needs exactly {sorted(TRUNK_ACTUATORS)}")
@@ -149,6 +205,23 @@ def seated_spec(s_upper=1.0, s_fore=1.0, glass_mass=0.0, trunk_strength=None, le
     head.ipos = m0.body_ipos[bid("head")]
     head.iquat = m0.body_iquat[bid("head")]
     head.explicitinertial = True
+
+    if neck:                                       # head-on-torso flexion hinge (decision.md 13)
+        jt = head.add_joint()
+        jt.name, jt.type = NECK_JOINT, mujoco.mjtJoint.mjJNT_HINGE
+        jt.pos = local("head", np.array(NECK_HINGE) - d0.xpos[bid("head")])
+        jt.axis = local("head", (1, 0, 0))
+        jt.range = np.radians(NECK_RANGE_DEG)
+        jt.limited = mujoco.mjtLimited.mjLIMITED_TRUE
+        for name, (joint, sign) in NECK_ACTUATORS.items():
+            a = spec.add_actuator()
+            a.name, a.target, a.trntype = name, joint, mujoco.mjtTrn.mjTRN_JOINT
+            a.gear = [sign * NECK_STRENGTH[name], 0, 0, 0, 0, 0]
+            a.ctrlrange = [0.0, 1.0]
+            a.ctrllimited = mujoco.mjtLimited.mjLIMITED_TRUE
+
+    s = head.add_site()                            # the lips (MOUTH), on the head
+    s.name, s.pos = "mouth", local("head", np.array(MOUTH) - d0.xpos[bid("head")])
 
     if left_arm:                                   # mirror of the right arm's COM about the midline
         p = d0.subtree_com[bid("clavicle")].copy()
