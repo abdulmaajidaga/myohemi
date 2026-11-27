@@ -39,6 +39,7 @@ Gains are calibrated, never copied from the literature or EMG (decision.md §9b)
 """
 from __future__ import annotations
 
+import mujoco
 import numpy as np
 
 from myosuite.core.muscle_conditions import _peak_force
@@ -51,6 +52,11 @@ from myohemi.impairment.weakness import actions, muscle_groups
 REFERENCE_POSE = {"elv_angle": 0, "shoulder_elv": 20, "elbow_flexion": 90}
 TARGETS = ("elbow_flexor", "forearm_supinator", "wrist_flexor", "shoulder_external_rotator")
 DEFAULT_OFF = ("shoulder_external_rotator",)
+# Elbow-flexor target = the elbow_flexor group plus both biceps heads by name (decision.md 14):
+# muscle_groups files short-head biceps under shoulder adduction (its largest action), which
+# left the targets with only 73% of maximal elbow flexion; the synergy literature's elbow
+# flexors are biceps, brachialis and brachioradialis (Dewald & Beer 2001; Ellis et al. 2007).
+BICEPS = ("BIClong", "BICshort")
 
 
 def target_muscles(m, groups=None, pose=REFERENCE_POSE):
@@ -61,6 +67,10 @@ def target_muscles(m, groups=None, pose=REFERENCE_POSE):
     er = [i for i in range(m.nu)
           if np.argmax(np.abs(sh[i])) == 2 and sh[i, 2] < 0 and abs(sh[i, 2]) > 1e-3]
     out = {t: list(groups.get(t, [])) for t in TARGETS if t != "shoulder_external_rotator"}
+    for n in BICEPS:
+        i = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_ACTUATOR, n)
+        if i >= 0 and i not in out["elbow_flexor"]:
+            out["elbow_flexor"].append(i)
     out["shoulder_external_rotator"] = er
     return out
 
@@ -84,6 +94,9 @@ class FlexorSynergy(LinearCoupling):
     """Shoulder-abduction effort adds k * effort to each target muscle group."""
 
     name = "hemiparetic_flexor_synergy"
+    # Runs before co-contraction (decision.md 14): co-contraction then responds to the flexors'
+    # total drive, synergy included, as the EMG gain (triceps per unit biceps activity) measures.
+    order = 60
 
     def __init__(self, m, gains=None, groups=None, pose=REFERENCE_POSE):
         gains = dict(gains or {})
@@ -106,3 +119,56 @@ class FlexorSynergy(LinearCoupling):
     def effort(self, u):
         """Abduction effort (0-1) of a command u, as the stage computes it."""
         return np.asarray(u) @ (self.weights / self.weights.sum())
+
+
+class PostureSynergy:
+    """Flexor synergy with posture-dependent abduction weights, for the posture solver
+    (decision.md 14). At each posture: w_i = max(0, abduction action_i) * peak force_i (the
+    3D shoulder moment as in weakness.actions, from the current state), effort = w . u / sum w,
+    so maximal abduction is effort 1 at any posture. ``matrix(d)`` returns C for the state in
+    ``d`` (after mj_forward). The fixed-weight ``FlexorSynergy`` stays the MyoSuite stage."""
+
+    def __init__(self, m, gains, pose=REFERENCE_POSE):
+        from myohemi.impairment.weakness import SHOULDER_BODIES
+        self.m = m
+        self.gains = dict(gains)
+        unknown = set(self.gains) - set(TARGETS)
+        if unknown:
+            raise KeyError(f"unknown synergy target(s) {sorted(unknown)}; allowed: {TARGETS}")
+        self.targets = target_muscles(m, pose=pose)
+        self.F = _peak_force(m)
+        bid = lambda n: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, n)
+        gh_bodies = {bid(n) for n in SHOULDER_BODIES} | {bid(n + "_r") for n in SHOULDER_BODIES}
+        self.gh = [j for j in range(m.njnt) if m.jnt_bodyid[j] in gh_bodies and m.jnt_type[j] == mujoco.mjtJoint.mjJNT_HINGE]
+        d = mujoco.MjData(m)
+        d.qpos[:] = m.qpos0
+        mujoco.mj_kinematics(m, d)
+        scap = next(b for b in (bid("scapula"), bid("scapula_r")) if b >= 0)
+        ant = d.xmat[scap].reshape(3, 3)[:, 0].copy()
+        ant[2] = 0.0
+        self.anterior = ant / np.linalg.norm(ant)              # as weakness.actions
+        self.is_target = np.zeros(m.nu, bool)
+        for ids in self.targets.values():
+            self.is_target[ids] = True
+
+    def weights(self, d):
+        m = self.m
+        R = np.zeros((m.nu, m.nv))
+        mujoco.mju_sparse2dense(R, d.actuator_moment, d.moment_rownnz, d.moment_rowadr, d.moment_colind)
+        A = np.stack([d.xaxis[j] for j in self.gh], axis=1)
+        torque = -R[:, [m.jnt_dofadr[j] for j in self.gh]] @ np.linalg.pinv(A)
+        w = np.maximum(torque @ -self.anterior, 0.0) * self.F
+        w[self.is_target] = 0.0
+        w[w < 1e-9 * max(w.max(), 1e-300)] = 0.0
+        return w
+
+    def matrix(self, d):
+        w = self.weights(d)
+        C = np.zeros((self.m.nu, self.m.nu))
+        if w.sum() <= 0:
+            return C
+        row = w / w.sum()
+        for t, k in self.gains.items():
+            if k:
+                C[self.targets[t], :] += k * row
+        return C

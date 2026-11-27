@@ -75,6 +75,7 @@ class CoContraction(LinearCoupling):
     """Antagonist co-activation proportional to agonist drive, plus a tonic floor."""
 
     name = "hemiparetic_cocontraction"
+    order = 70          # after the flexor synergy (60): responds to the total drive (decision.md 14)
 
     def __init__(self, m, gains=None, floor=None, groups=None):
         groups = groups or muscle_groups(m)[0]

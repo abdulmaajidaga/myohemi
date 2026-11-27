@@ -79,7 +79,7 @@ class Posture:
     """Kinematics, statics and the nested optimisation on a seated model."""
 
     def __init__(self, m, w=1.0, free_wrist=False, weights=None, trunk_passive=True, wrist_passive=False,
-                 fixed=None):
+                 fixed=None, coupling=None, synergy=None):
         self.m, self.d, self.w = m, mujoco.MjData(m), float(w)
         jid = lambda n: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, n)
         self.has_neck = jid(NECK_JOINT) >= 0               # seated_model(neck=True)
@@ -107,6 +107,20 @@ class Posture:
         if self.c.shape != (len(self.act),) or np.any(self.c <= 0):
             raise ValueError(f"weights must be {len(self.act)} positive values (muscles, trunk, neck)")
         self.sites = [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, s) for s in WRIST_SITES]
+        # Coupling impairments (co-contraction, flexor synergy; impairment.coupling): the solver
+        # chooses the voluntary command u, the muscles receive u + C u (decision.md 14); effort
+        # is charged on the command. C is (nu, nu) over actuator ids; torque actuators uncoupled.
+        # synergy: gains for impairment.synergy.PostureSynergy, recomputed at each posture. The
+        # stages are chained as in MyoSuite (synergy order 60, then co-contraction 70): the
+        # muscles receive (I + C_cc)(I + C_syn) u (decision.md 14).
+        self.Mc0 = np.eye(len(self.act))
+        if coupling is not None:
+            self.Mc0 += np.asarray(coupling, float)[np.ix_(self.act, self.act)]
+        self.Mc = self.Mc0.copy()
+        self.synergy = None
+        if synergy:
+            from myohemi.impairment.synergy import PostureSynergy
+            self.synergy = PostureSynergy(m, synergy)
         # passive tissue: McGill 1994 trunk and Liu 2025 neck stiffness (models.seated)
         self.trunk_passive = trunk_passive
         self.wrist_passive = bool(wrist_passive and free_wrist)    # Formica 2012 (models.seated)
@@ -243,13 +257,15 @@ class Posture:
             tau0[self.passive_dofs] += self.passive_torques(d.qpos[self.passive_qadr])
         grav = d.qfrc_bias.copy()                       # zero velocity: gravity only
         F0 = d.actuator_force.copy()
+        if self.synergy is not None:                   # posture-dependent abduction weights
+            self.Mc = self.Mc0 @ (np.eye(len(self.act)) + self.synergy.matrix(d)[np.ix_(self.act, self.act)])
         R = np.zeros((m.nu, m.nv))
         mujoco.mju_sparse2dense(R, d.actuator_moment, d.moment_rownnz, d.moment_rowadr, d.moment_colind)
         d.act[:] = 1.0
         d.ctrl[self.trunk] = 1.0
         mujoco.mj_forward(m, d)
         dF = d.actuator_force - F0                     # force per unit activation
-        B = R[self.act].T * dF[self.act]               # (nv, n_act)
+        B = (R[self.act].T * dF[self.act]) @ self.Mc   # (nv, n_act), per unit of command
         Gx = self.G(x)
         return Gx.T @ B, Gx.T @ (grav - tau0)
 
@@ -270,6 +286,13 @@ class Posture:
                 lo = np.where(up, lo, mid)
             a[on] = 0.5 * (lo + hi)
         return a
+
+    def drive(self, u, x=None):
+        """Activations the muscles receive for command u (u + C u; = u without coupling), at
+        posture x (needed with a posture-dependent synergy; default: the last statics)."""
+        if x is not None and self.synergy is not None:
+            self.statics(x)
+        return self.Mc @ u
 
     def cost_of(self, a):
         return float(np.sum(self.c * (a ** 2 + self.w * a / (1.0 - a))))

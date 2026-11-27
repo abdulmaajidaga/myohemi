@@ -54,6 +54,16 @@ W_FROZEN, TRUNK_FACTOR_FROZEN = 0.3, 3.0
 # mid-glass, not calibrated (head and grip act alike on the arm; only one can be fitted).
 RIM_HEIGHT_FROZEN = 0.050
 NECK_SIP_DEG = 10.0
+# Coupling deficits (decision.md 14), stages chained (synergy, then co-contraction). Normal
+# coupling in both groups: co-contraction 0.343 (healthy EMG gain 0.25); synergy 0.461 (Dewald &
+# Beer 2001 healthy 0.44). Stroke: McCrea weakness + synergy 0.889 (Dewald paretic 0.85); no
+# co-contraction excess: synergy + weakness already give the patients' gain (≈ 0.78 vs 0.70).
+DEFICITS = {
+    "healthy": dict(cocontraction={("elbow_flexor", "elbow_extensor"): 0.343},
+                    synergy={"elbow_flexor": 0.461, "forearm_supinator": 0.461, "wrist_flexor": 0.461}),
+    "stroke": dict(cocontraction={("elbow_flexor", "elbow_extensor"): 0.343},   # no stroke excess (§14)
+                   synergy={"elbow_flexor": 0.889, "forearm_supinator": 0.889, "wrist_flexor": 0.889}),
+}
 # Multi-start (decision.md 11c): fixed generic starts, not from the data.
 START_GRID = [{"shoulder_elv": 30.0, "elbow_flexion": 60.0, "elv_angle": p, "pro_sup": f}
               for p in (20.0, 60.0, 100.0) for f in (-40.0, 40.0)]
@@ -133,14 +143,16 @@ def trial_tasks(group, trial):
 
 
 def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", starts=None, trunk_factor=1.0,
-            weakness=None, rim_height=None, free_wrist=None, wrist_passive=False, neck_deg=NECK_SIP_DEG):
+            weakness=None, rim_height=None, free_wrist=None, wrist_passive=False, neck_deg=NECK_SIP_DEG,
+            cocontraction=None, synergy=None):
     """Solve the seated model for one phase from each start; keep the lowest-cost
     solution that meets all constraints. Return predicted measures.
 
     rim_height (m): task-defined Drink (decision.md 13): the model gets a neck and the
     lips must lie on the glass rim (Posture.solve(rim_height=...)) instead of the
     measured wrist; the wrist position is then a prediction. Pick is unchanged (wrist
-    target, head neutral: no neck). free_wrist: None = free with a wrist target, pinned at
+    target, head neutral: no neck). cocontraction / synergy: gains for impairment.cocontraction
+    / impairment.synergy, applied as a coupling in the statics (decision.md 14). free_wrist: None = free with a wrist target, pinned at
     neutral for the sip (decision.md 13: freed, it goes to its range limits). neck_deg: the
     head held at this angle for the sip (None: free)."""
     glass = glass_drink if phase == "drink" else 0.0
@@ -157,8 +169,9 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
     if starts is None:
         starts = START_GRID if rim is None else SIP_START_GRID
     fixed = {"neck_flexion": np.radians(neck_deg)} if rim is not None and neck_deg is not None else None
+    C = coupling_matrix_for(m, cocontraction)
     P = Posture(m, w=w, free_wrist=free_wrist, weights=effort_weights(m, effort, trunk_factor),
-                wrist_passive=wrist_passive, fixed=fixed)
+                wrist_passive=wrist_passive, fixed=fixed, coupling=C, synergy=synergy)
     ph = task["phases"][phase]
     best = None
     seen = set()
@@ -183,24 +196,58 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
     q = dict(zip(P.names, np.degrees(r["x"])))
     pred = {**{a: q[a] for a in ARM}, "wrist_flexion": q.get("flexion", 0.0), "wrist_deviation": q.get("deviation", 0.0),
             **{k: ang[k] - ang0[k] for k in ang}, "trunk_displacement_mm": 1000 * -(pos - pos0)[1],
-            **_wrist_measures(1000 * (r["wrist"] - shoulder)), "neck_flexion": q.get("neck_flexion", 0.0)}
+            **_wrist_measures(1000 * (r["wrist"] - shoulder)), "neck_flexion": q.get("neck_flexion", 0.0),
+            **muscle_activations(m, P, r["a"], r["x"])}
     return dict(pred=pred, ok=r["ok"], cost=r["cost"], wrist_error_mm=r["wrist_error_mm"], x=r["x"], model=m,
                 residual=r["equilibrium_residual"], message=str(r["message"]), n_starts=len(starts))
+
+
+# EMG channels (MHH) -> model muscles; the model value is the mean activation of the heads
+# (MHH order, Averta et al. 2021 Table 3; abductor pollicis brevis and abductor digiti minimi
+# have no counterpart in MyoArm, whose intrinsic hand muscles are lumped)
+EMG_MUSCLES = {"deltoid_clavicular": ("DELT1",), "biceps": ("BIClong", "BICshort"),
+               "triceps": ("TRIlong", "TRIlat", "TRImed"), "flexor_digitorum_superficialis": ("FDS2", "FDS3", "FDS4", "FDS5"),
+               "extensor_digitorum": ("EDC2", "EDC3", "EDC4", "EDC5"), "brachioradialis": ("BRD",),
+               "flexor_carpi_ulnaris": ("FCU",), "extensor_carpi_ulnaris": ("ECU",), "pronator_teres": ("PT",),
+               "flexor_carpi_radialis": ("FCR",)}
+
+
+def coupling_matrix_for(m, cocontraction=None, synergy=None):
+    """(nu, nu) coupling C from co-contraction and synergy gains (None: no coupling)."""
+    if not cocontraction and not synergy:
+        return None
+    C = np.zeros((m.nu, m.nu))
+    if cocontraction:
+        from myohemi.impairment.cocontraction import coupling_matrix
+        C += coupling_matrix(m, cocontraction)
+    if synergy:
+        from myohemi.impairment.synergy import FlexorSynergy
+        C += FlexorSynergy(m, synergy).C
+    return C
+
+
+def muscle_activations(m, P, u, x):
+    """Activations received (drive) by the EMG-recorded muscles at posture x, mean over their heads."""
+    a = dict(zip([mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_ACTUATOR, i) for i in P.act], P.drive(u, x)))
+    return {f"a_{k}": float(np.mean([a[n] for n in names])) for k, names in EMG_MUSCLES.items()}
 
 
 def _job(args):
     group, trial, w, glass, trunk_factor, weakness, rim_height, phases, *rest = args
     neck_deg = rest[0] if rest else NECK_SIP_DEG
+    extra = rest[1] if len(rest) > 1 else {}             # e.g. cocontraction / synergy gains
     task = trial_tasks(group, trial)
     rows = []
     for phase in phases:
         res = predict(task, phase, w, glass, trunk_factor=trunk_factor, weakness=weakness, rim_height=rim_height,
-                      neck_deg=neck_deg)
+                      neck_deg=neck_deg, **extra)
         meas = task["phases"][phase]["measured"]
         row = dict(group=group, subject=trial.split("_")[0], trial=trial, phase=phase, w=w, glass_drink=glass,
                    trunk_factor=trunk_factor, weakness=weakness or "none",
                    rim_height_mm=np.nan if rim_height is None else 1000 * rim_height,
                    neck_deg=np.nan if neck_deg is None else neck_deg,
+                   **{f"k_{a}_{b}": v for (a, b), v in (extra.get("cocontraction") or {}).items()},
+                   **{f"syn_{t}": v for t, v in (extra.get("synergy") or {}).items()},
                    ok=res["ok"], cost=res["cost"], wrist_error_mm=res["wrist_error_mm"], residual=res["residual"])
         for k, v in res["pred"].items():
             row["pred_" + k] = v
@@ -257,6 +304,21 @@ def run_sip(jobs=None, out_name=None, rim_height=RIM_HEIGHT_FROZEN, neck_deg=NEC
         rows = [r for rs in ex.map(_job, args) for r in rs]
     T = pd.DataFrame(rows)
     T.round(4).to_csv(os.path.join(get_path("output_dir"), "posture", out_name), index=False)
+    return T
+
+
+def run_full(jobs=None, out_name="full_model.csv", phases=("pick", "drink")):
+    """Healthy model (normal coupling) on all healthy trials; stroke model (McCrea weakness +
+    stroke coupling) on all stroke trials; plus the stroke trials with the healthy model as the
+    no-deficit reference (decision.md 14)."""
+    configs = [("healthy", None, DEFICITS["healthy"]), ("stroke", None, DEFICITS["healthy"]),
+               ("stroke", "mccrea", DEFICITS["stroke"])]
+    args = [(g, t, W_FROZEN, 0.25, TRUNK_FACTOR_FROZEN, wk, RIM_HEIGHT_FROZEN, tuple(phases), NECK_SIP_DEG, extra)
+            for g, wk, extra in configs for t in cohort_trials(g)]
+    with ProcessPoolExecutor(max_workers=jobs or os.cpu_count(), initializer=_one_thread) as ex:
+        rows = [r for rs in ex.map(_job, args) for r in rs]
+    T = pd.DataFrame(rows)
+    T.round(5).to_csv(os.path.join(get_path("output_dir"), "posture", out_name), index=False)
     return T
 
 

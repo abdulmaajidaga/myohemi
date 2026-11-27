@@ -73,6 +73,58 @@ class TestNeck(unittest.TestCase):
         np.testing.assert_allclose(g, fd, atol=0.02)
 
 
+class TestCoupling(unittest.TestCase):
+    """Coupling impairments in the statics (decision.md 14): command u, muscles receive u + C u."""
+
+    @classmethod
+    def setUpClass(cls):
+        from myohemi.impairment.cocontraction import coupling_matrix
+        m = seated_model(glass_mass=0.3)
+        cls.C = coupling_matrix(m, {("elbow_flexor", "elbow_extensor"): 0.4})
+        cls.P = Posture(m, w=1.0, coupling=cls.C)
+        cls.P0 = Posture(m, w=1.0)
+        cls.x = np.radians([5, 2, 3, 60, 50, 10, 90, 20])
+
+    def test_equilibrium_holds_with_the_coupled_drive(self):
+        u, _, res, _ = self.P.activations(self.x)
+        self.assertLess(res, 1e-5)
+        A, c = self.P0.statics(self.x)                 # uncoupled statics, per unit of activation
+        np.testing.assert_allclose(A @ self.P.drive(u), c, atol=1e-4)
+
+    def test_extensors_receive_the_coupled_drive(self):
+        u, _, _, _ = self.P.activations(self.x)
+        a = self.P.drive(u)
+        ext = [k for k, i in enumerate(self.P.act) if self.C[i].any()]
+        self.assertTrue(ext)
+        self.assertTrue(np.all(a[ext] >= u[ext] - 1e-12))
+
+    def test_coupling_costs_effort(self):
+        self.assertGreater(self.P.activations(self.x)[1], self.P0.activations(self.x)[1])
+
+    def test_stages_chained_synergy_then_cocontraction(self):
+        from myohemi.impairment.cocontraction import CoContraction
+        from myohemi.impairment.synergy import FlexorSynergy
+        self.assertLess(FlexorSynergy.order, CoContraction.order)   # MyoSuite runs lower orders first
+        m = self.P.m
+        P = Posture(m, w=1.0, coupling=self.C, synergy={"elbow_flexor": 0.5})
+        A, _ = P.statics(self.x)
+        u = np.zeros(len(P.act))
+        u[[k for k, i in enumerate(P.act) if P.synergy.weights(P.d)[i] > 0]] = 0.5  # abductors only
+        Csyn = P.synergy.matrix(P.d)[np.ix_(P.act, P.act)]
+        Ccc = self.C[np.ix_(P.act, P.act)]
+        v = u + Csyn @ u
+        np.testing.assert_allclose(P.drive(u), v + Ccc @ v, atol=1e-12)
+        ext = [k for k, i in enumerate(P.act) if self.C[i].any()]
+        self.assertGreater(P.drive(u)[ext].min(), 0.0)              # extensors follow the synergy drive
+
+    def test_envelope_gradient_with_coupling(self):
+        P, x = self.P, self.x
+        _, g, _ = P.cost_and_grad(x)
+        f = lambda v: P.activations(v)[1] + P.passive_load_cost(v)
+        fd = np.array([(f(x + e * 1e-5) - f(x - e * 1e-5)) / 2e-5 for e in np.eye(len(x))])
+        np.testing.assert_allclose(g, fd, atol=0.02)
+
+
 class TestSolve(unittest.TestCase):
     def test_reaches_target_in_equilibrium_and_beats_reference(self):
         P = Posture(seated_model(glass_mass=0.3), w=1.0)

@@ -157,3 +157,135 @@ def calibrate_neck(rim_mm=RIM_NOMINAL_MM):
     print(L.groupby("neck_deg").size().rename("times chosen"))
     L.round(2).to_csv(os.path.join(CALIB_DIR, f"neck_loo_rim{rim_mm}.csv"), index=False)
     return E, L
+
+
+# ---------------------------------------------------------------- co-contraction (decision.md 14)
+ELBOW_PAIR = ("elbow_flexor", "elbow_extensor")
+EMG_ELBOW_GAIN = {"healthy": 0.25, "stroke": 0.70}      # cocontraction_emg, task 12, subject means
+
+
+def run_cocontraction_grid(healthy_k=(0.15, 0.25, 0.35), stroke_k=(0.5, 0.7, 0.9), jobs=None):
+    """Elbow flexor -> extensor coupling: healthy first trials (no deficit) and all stroke trials
+    (McCrea weakness), Pick and Drink (frozen sip), one pool. Writes cocontraction_grid.csv."""
+    from concurrent.futures import ProcessPoolExecutor
+    from myohemi.controller.drinking import (NECK_SIP_DEG, RIM_HEIGHT_FROZEN, TRUNK_FACTOR_FROZEN, W_FROZEN, _job,
+                                             _one_thread, cohort_trials)
+    args = []
+    for group, ks, first, wk in (("healthy", healthy_k, True, None), ("stroke", stroke_k, False, "mccrea")):
+        for k in ks:
+            for t in cohort_trials(group, first_only=first):
+                args.append((group, t, W_FROZEN, 0.25, TRUNK_FACTOR_FROZEN, wk, RIM_HEIGHT_FROZEN, ("pick", "drink"),
+                             NECK_SIP_DEG, {"cocontraction": {ELBOW_PAIR: k}}))
+    with ProcessPoolExecutor(max_workers=jobs or os.cpu_count(), initializer=_one_thread) as ex:
+        rows = [r for rs in ex.map(_job, args) for r in rs]
+    T = pd.DataFrame(rows)
+    T.round(5).to_csv(os.path.join(CALIB_DIR, "cocontraction_grid.csv"), index=False)
+    return T
+
+
+def cocontraction_gains(T=None):
+    """Simulated elbow gain per subject (slope through the origin of triceps on biceps activation
+    over the phases, as the EMG analysis over time samples), averaged over subjects."""
+    if T is None:
+        T = pd.read_csv(os.path.join(CALIB_DIR, "cocontraction_grid.csv"), dtype={"subject": str})
+    k = "k_elbow_flexor_elbow_extensor"
+    S = (T[T.ok].groupby(["group", k, "subject"])
+         .apply(lambda g: float(g.pred_a_triceps @ g.pred_a_biceps / (g.pred_a_biceps @ g.pred_a_biceps)) if (g.pred_a_biceps > 0).any() else np.nan)
+         .rename("gain").reset_index())
+    out = S.groupby(["group", k]).gain.agg(["mean", "median", "std", "count"])
+    print(out.round(3))
+    return S, out
+
+
+# ---------------------------------------------------------------- flexor synergy (decision.md 14)
+# Dewald & Beer 2001 Fig. 4 (read from the figure, approximate): elbow flexion torque generated
+# during maximal shoulder abduction (shoulder ~80 deg abducted, elbow 90 deg), as a fraction of
+# maximal elbow-flexion torque: healthy 0.44, paretic 0.85 (notes/literature_values.csv).
+DEWALD_POSE = {"elv_angle": 0, "shoulder_elv": 80, "elbow_flexion": 90}
+DEWALD_SECONDARY = {"healthy": 0.44, "stroke": 0.85}
+
+
+def secondary_elbow_flexion(m, synergy=None, cocontraction=None, pose=DEWALD_POSE):
+    """Dewald & Beer's test on the model: maximal shoulder abduction (every muscle with an
+    abduction moment fully commanded, the others not), the coupled drive clipped at 1 as in the
+    excitation stages, chained synergy -> co-contraction, the synergy with posture-dependent
+    weights (as in the posture solver); returns the elbow flexion torque then / the subject's own
+    maximal elbow-flexion torque (with the same coupling), and the torques (Nm)."""
+    import mujoco
+    from myohemi.controller.drinking import coupling_matrix_for
+    from myohemi.impairment.strength import _active_force, _muscles
+    from myohemi.impairment.synergy import PostureSynergy
+    from myohemi.impairment.weakness import actions
+    mus = _muscles(m)
+    A, F = actions(m, [pose]), _active_force(m, pose)
+    abd, elb = A["abd"][mus] * F[mus], A["elbow_flexion"][mus] * F[mus]
+    abd[np.abs(abd) < 1e-6 * np.abs(abd).max()] = 0.0      # least-squares round-off (as synergy.abduction_weights)
+    u = (abd > 0).astype(float)
+    Ccc = coupling_matrix_for(m, cocontraction)
+    Ccc = np.zeros((m.nu, m.nu)) if Ccc is None else Ccc
+    C = np.zeros((m.nu, m.nu))
+    if synergy:
+        d = mujoco.MjData(m)
+        d.qpos[:] = m.qpos0
+        for j in range(m.njnt):
+            n = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_JOINT, j)
+            if n in pose:
+                d.qpos[m.jnt_qposadr[j]] = np.radians(pose[n])
+        mujoco.mj_forward(m, d)
+        C = PostureSynergy(m, synergy).matrix(d)
+    def chain(u, Csyn):
+        a = np.clip(u + Csyn[np.ix_(mus, mus)] @ u, 0.0, 1.0)     # synergy stage (order 60)
+        return np.clip(a + Ccc[np.ix_(mus, mus)] @ a, 0.0, 1.0)   # then co-contraction (order 70)
+    a = chain(u, C)
+    tau_abd, tau_elb = float(abd @ a), float(elb @ a)
+    # the subject's own maximal elbow flexion (Dewald's normaliser): every elbow flexor fully
+    # commanded, through the same coupling (no abduction effort, so no synergy drive)
+    tau_elb_max = float(elb @ chain((elb > 0).astype(float), np.zeros_like(C)))
+    return tau_elb / tau_elb_max, dict(abduction=tau_abd, elbow=tau_elb, elbow_max=tau_elb_max)
+
+
+def calibrate_synergy(targets=("elbow_flexor", "forearm_supinator", "wrist_flexor"), k_cc=None):
+    """Synergy gain k (same for the on-by-default targets) reproducing Dewald's healthy and paretic
+    secondary elbow flexion, on the reference model (healthy) and with McCrea weakness (stroke)."""
+    from scipy.optimize import brentq
+    from myohemi.impairment.strength import apply_strength, fit_strength
+    from myohemi.models.seated import seated_model
+    k_cc = k_cc or {"healthy": 0.27, "stroke": 1.04}
+    out = {}
+    for group in ("healthy", "stroke"):
+        m = seated_model()
+        if group == "stroke":
+            apply_strength(m, fit_strength(m)[0])
+        cc = {ELBOW_PAIR: k_cc[group]}
+        f = lambda k: secondary_elbow_flexion(m, {t: k for t in targets}, cc)[0] - DEWALD_SECONDARY[group]
+        ks = np.linspace(0, 3, 61)
+        fr = [f(k) + DEWALD_SECONDARY[group] for k in ks]
+        print(group, "fraction vs k:", [(round(k, 2), round(v, 3)) for k, v in zip(ks[::6], fr[::6])])
+        if f(3.0) < 0:
+            print(group, "target", DEWALD_SECONDARY[group], "not reachable: max", round(max(fr), 3))
+            out[group] = dict(k=np.nan, fraction_max=max(fr))
+            continue
+        k = brentq(f, 0.0, 3.0)
+        frac, tau = secondary_elbow_flexion(m, {t: k for t in targets}, cc)
+        out[group] = dict(k=k, fraction=frac, **tau, fraction_without=secondary_elbow_flexion(m, None, cc)[0])
+        print(group, {a: round(b, 3) for a, b in out[group].items()})
+    return out
+
+
+def run_cocontraction_grid_with_synergy(healthy_k=(0.8, 1.6, 2.4), stroke_k=(0.5, 0.8, 1.1), jobs=None,
+                                        out_name="cocontraction_grid_synergy.csv"):
+    """As run_cocontraction_grid, with each group's calibrated synergy on (drinking.DEFICITS)."""
+    from concurrent.futures import ProcessPoolExecutor
+    from myohemi.controller.drinking import (DEFICITS, NECK_SIP_DEG, RIM_HEIGHT_FROZEN, TRUNK_FACTOR_FROZEN, W_FROZEN,
+                                             _job, _one_thread, cohort_trials)
+    args = []
+    for group, ks, first, wk in (("healthy", healthy_k, True, None), ("stroke", stroke_k, False, "mccrea")):
+        for k in ks:
+            for t in cohort_trials(group, first_only=first):
+                args.append((group, t, W_FROZEN, 0.25, TRUNK_FACTOR_FROZEN, wk, RIM_HEIGHT_FROZEN, ("pick", "drink"),
+                             NECK_SIP_DEG, {"cocontraction": {ELBOW_PAIR: k}, "synergy": DEFICITS[group]["synergy"]}))
+    with ProcessPoolExecutor(max_workers=jobs or os.cpu_count(), initializer=_one_thread) as ex:
+        rows = [r for rs in ex.map(_job, args) for r in rs]
+    T = pd.DataFrame(rows)
+    T.round(5).to_csv(os.path.join(CALIB_DIR, out_name), index=False)
+    return T
