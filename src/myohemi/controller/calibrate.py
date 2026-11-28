@@ -244,7 +244,7 @@ def secondary_elbow_flexion(m, synergy=None, cocontraction=None, pose=DEWALD_POS
     return tau_elb / tau_elb_max, dict(abduction=tau_abd, elbow=tau_elb, elbow_max=tau_elb_max)
 
 
-def calibrate_synergy(targets=("elbow_flexor", "forearm_supinator", "wrist_flexor"), k_cc=None):
+def calibrate_synergy(targets=("elbow_flexor", "forearm_supinator", "wrist_flexor"), k_cc=None, profile="mccrea"):
     """Synergy gain k (same for the on-by-default targets) reproducing Dewald's healthy and paretic
     secondary elbow flexion, on the reference model (healthy) and with McCrea weakness (stroke)."""
     from scipy.optimize import brentq
@@ -255,7 +255,7 @@ def calibrate_synergy(targets=("elbow_flexor", "forearm_supinator", "wrist_flexo
     for group in ("healthy", "stroke"):
         m = seated_model()
         if group == "stroke":
-            apply_strength(m, fit_strength(m)[0])
+            apply_strength(m, fit_strength(m, profile=profile)[0])
         cc = {ELBOW_PAIR: k_cc[group]}
         f = lambda k: secondary_elbow_flexion(m, {t: k for t in targets}, cc)[0] - DEWALD_SECONDARY[group]
         ks = np.linspace(0, 3, 61)

@@ -48,6 +48,27 @@ _ACTIONS = {
 }
 
 
+# Dewald & Beer 2001 (Muscle Nerve 24:273), Table 2, sex-pooled means: paretic / NON-PARETIC
+# maximal isometric torque, the same 8 patients (FMA 17-56/66) whose flexor synergy anchors the
+# synergy gains (decision.md 14: one cohort for both deficits). Reference = the non-paretic arm
+# (itself ~15% weaker than healthy, McCrea 2003): not corrected.
+DEWALD_RATIOS = {
+    "elbow_flexion": 0.47, "elbow_extension": 0.33, "shoulder_flexion": 0.75, "shoulder_extension": 0.47,
+    "shoulder_abduction": 0.63, "shoulder_adduction": 0.44, "shoulder_external_rotation": 0.39,
+    "shoulder_internal_rotation": 0.59,
+}
+# All actions tested at one posture: 80 deg shoulder abduction, 0 deg flexion (upper arm in the
+# coronal plane: MyoArm elv_angle 0), elbow 90 deg, forearm neutral (Dewald & Beer 2001, Methods).
+_DEWALD_POSE = {"elv_angle": 0, "shoulder_elv": 80, "elbow_flexion": 90}
+# With the arm abducted 80 deg, the thorax's side-to-side axis lies almost along the humerus, so
+# "flexion" about it degenerates into humeral rotation (infraspinatus came out as the main flexor).
+# Shoulder flexion/extension here = horizontal flexion (abducted arm moved forward), about the
+# vertical axis: our interpretation of Dewald's DOF (axes not stated in the paper; decision.md 14).
+_DEWALD_ACTIONS = {name: ("hflex" if key == "flex" else key, sign, _DEWALD_POSE)
+                   for name, (key, sign, _) in _ACTIONS.items()}
+PROFILES = {"mccrea": (MCCREA_RATIOS, _ACTIONS), "dewald": (DEWALD_RATIOS, _DEWALD_ACTIONS)}
+
+
 def _muscles(m):
     return np.where(m.actuator_dyntype == mujoco.mjtDyn.mjDYN_MUSCLE)[0]
 
@@ -69,19 +90,23 @@ def _active_force(m, pose):
     return F[1] - F[0]
 
 
-def capacity_matrix(m):
+def capacity_matrix(m, test_actions=None):
     """{action: p (n_muscles,)}: torque contribution per unit strength factor at the test posture."""
     mus = _muscles(m)
     P = {}
-    for name, (key, sign, pose) in _ACTIONS.items():
+    for name, (key, sign, pose) in (test_actions or _ACTIONS).items():
         A = actions(m, [pose])[key][mus]
         P[name] = np.maximum(0.0, sign * A) * _active_force(m, pose)[mus]
     return P
 
 
-def fit_strength(m, ratios=MCCREA_RATIOS, weight=1e3, bounds=(0.0, 1.0)):
-    """Per-muscle factors on active peak force reproducing `ratios`. Returns (f, achieved ratios)."""
-    P = capacity_matrix(m)
+def fit_strength(m, ratios=MCCREA_RATIOS, weight=1e3, bounds=(0.0, 1.0), profile=None):
+    """Per-muscle factors on active peak force reproducing `ratios` (or a named `profile`:
+    "mccrea", "dewald"; its ratios and test postures). Returns (f, achieved ratios)."""
+    test_actions = None
+    if profile is not None:
+        ratios, test_actions = PROFILES[profile]
+    P = capacity_matrix(m, test_actions)
     mean = float(np.mean(list(ratios.values())))
     rows, rhs = [], []
     for name, r in ratios.items():

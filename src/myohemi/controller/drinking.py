@@ -62,8 +62,11 @@ DEFICITS = {
     "healthy": dict(cocontraction={("elbow_flexor", "elbow_extensor"): 0.343},
                     synergy={"elbow_flexor": 0.461, "forearm_supinator": 0.461, "wrist_flexor": 0.461}),
     "stroke": dict(cocontraction={("elbow_flexor", "elbow_extensor"): 0.343},   # no stroke excess (§14)
-                   synergy={"elbow_flexor": 0.889, "forearm_supinator": 0.889, "wrist_flexor": 0.889}),
+                   synergy={"elbow_flexor": 0.892, "forearm_supinator": 0.892, "wrist_flexor": 0.892}),
 }
+# Single-cohort stroke profile (decision.md 14): weakness and synergy both from Dewald & Beer
+# 2001's 8 patients (strength ratios Table 2, secondary elbow flexion Fig. 4).
+WEAKNESS_PROFILE = "dewald"
 # Multi-start (decision.md 11c): fixed generic starts, not from the data.
 START_GRID = [{"shoulder_elv": 30.0, "elbow_flexion": 60.0, "elv_angle": p, "pro_sup": f}
               for p in (20.0, 60.0, 100.0) for f in (-40.0, 40.0)]
@@ -159,9 +162,9 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
     rim = rim_height if phase == "drink" else None
     m = seated_model(task["s_upper"], task["s_fore"], glass_mass=glass, trunk_strength=trunk_strength,
                      neck=rim is not None)
-    if weakness == "mccrea":                       # per-muscle active strength fitted on this model
+    if weakness in ("mccrea", "dewald"):           # per-muscle active strength fitted on this model
         from myohemi.impairment.strength import apply_strength, fit_strength
-        apply_strength(m, fit_strength(m)[0])
+        apply_strength(m, fit_strength(m, profile=weakness)[0])
     elif weakness is not None:
         raise ValueError(f"unknown weakness {weakness!r}")
     if free_wrist is None:
@@ -312,7 +315,7 @@ def run_full(jobs=None, out_name="full_model.csv", phases=("pick", "drink")):
     stroke coupling) on all stroke trials; plus the stroke trials with the healthy model as the
     no-deficit reference (decision.md 14)."""
     configs = [("healthy", None, DEFICITS["healthy"]), ("stroke", None, DEFICITS["healthy"]),
-               ("stroke", "mccrea", DEFICITS["stroke"])]
+               ("stroke", WEAKNESS_PROFILE, DEFICITS["stroke"])]
     args = [(g, t, W_FROZEN, 0.25, TRUNK_FACTOR_FROZEN, wk, RIM_HEIGHT_FROZEN, tuple(phases), NECK_SIP_DEG, extra)
             for g, wk, extra in configs for t in cohort_trials(g)]
     with ProcessPoolExecutor(max_workers=jobs or os.cpu_count(), initializer=_one_thread) as ex:

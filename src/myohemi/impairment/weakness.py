@@ -122,7 +122,7 @@ def actions(m, poses):
     anterior /= np.linalg.norm(anterior)
     up = np.array([0.0, 0.0, 1.0])
     right = np.cross(anterior, up)
-    out = {k: np.zeros(m.nu) for k in ("flex", "abd", "introt", *distal, "hand")}
+    out = {k: np.zeros(m.nu) for k in ("flex", "abd", "introt", "hflex", *distal, "hand")}
     for pose in poses:
         d.qpos[:] = m.qpos0
         for j, v in pose.items():
@@ -146,6 +146,9 @@ def actions(m, poses):
         out["flex"] += torque @ right                              # about the right-pointing axis
         out["abd"] += sgn * (torque @ -anterior)                   # right arm: about -anterior
         out["introt"] += sgn * (torque @ long_axis)                # right arm: about +long axis
+        # horizontal flexion (abducted arm moved forward), about the vertical axis; sign checked:
+        # pectoralis major (clavicular) and anterior deltoid +, posterior deltoid - (decision.md 14)
+        out["hflex"] += sgn * (torque @ up)
         for j, k in distal.items():
             out[j] += act[:, k]
         if hand:
