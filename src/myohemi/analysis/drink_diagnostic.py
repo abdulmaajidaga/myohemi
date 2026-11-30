@@ -82,6 +82,58 @@ def run_neck(necks=(None, 20.0, 30.0, 40.0), jobs=None, groups=("healthy", "stro
     return T
 
 
+def _lean(args):
+    group, trial, lateral, neck = args
+    task = trial_tasks(group, trial)
+    meas = task["phases"]["drink"]["measured"]
+    fix = None if lateral is None else {"trunk_lateral_lean": lateral}
+    r = predict(task, "drink", W_FROZEN, 0.25, trunk_factor=TRUNK_FACTOR_FROZEN, weakness=WEAKNESS_PROFILE,
+                rim_height=RIM_HEIGHT_FROZEN, neck_deg=neck, fix=fix, **DEFICITS["stroke"])
+    row = dict(group=group, trial=trial, subject=trial.split("_")[0], model="stroke",
+               lateral_setting="free" if lateral is None else lateral, neck_setting="free" if neck is None else neck,
+               ok=r["ok"], cost=r["cost"])
+    row.update({f"pred_{k}": r["pred"].get(k, np.nan) for k in MEASURES})
+    row.update({f"meas_{k}": meas.get(k, np.nan) for k in MEASURES})
+    return row
+
+
+def run_lean(laterals=(None, 0.0, -5.0), necks=(NECK_SIP_DEG, None), jobs=None):
+    """The stroke model's sideways trunk lean at the sip (-15 to -24 deg; patients -4 to +4):
+    the trunk's lateral-lean coordinate held (deg; None = free) with the neck at 10 deg or free."""
+    args = [("stroke", t, lat, n) for t in cohort_trials("stroke", first_only=True) for lat in laterals for n in necks]
+    with ProcessPoolExecutor(max_workers=jobs or os.cpu_count(), initializer=_one_thread) as ex:
+        T = pd.DataFrame(list(ex.map(_lean, args)))
+    out = os.path.join(get_path("output_dir"), "posture", "diagnostics", "drink_trunk_lean.csv")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    T.round(5).to_csv(out, index=False)
+    return T
+
+
+def _elev(args):
+    group, trial, model, elv = args
+    task = trial_tasks(group, trial)
+    weakness, deficits = (None, DEFICITS["healthy"]) if model == "healthy" else (WEAKNESS_PROFILE, DEFICITS["stroke"])
+    r = predict(task, "drink", W_FROZEN, 0.25, trunk_factor=TRUNK_FACTOR_FROZEN, weakness=weakness,
+                rim_height=RIM_HEIGHT_FROZEN, neck_deg=None, fix={"shoulder_elv": elv}, **deficits)
+    row = dict(group=group, trial=trial, subject=trial.split("_")[0], model=model, elevation=elv, ok=r["ok"],
+               cost=r["cost"])
+    row.update({f"pred_{k}": r["pred"].get(k, np.nan) for k in MEASURES})
+    return row
+
+
+def run_elevation(elevations=(45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 75.0), jobs=None):
+    """Cost of the sip (neck free) against shoulder elevation held at each value, healthy and
+    stroke models on the patients' first trials: how much the model gains by raising the arm."""
+    args = [("stroke", t, model, e) for t in cohort_trials("stroke", first_only=True)
+            for model in ("healthy", "stroke") for e in elevations]
+    with ProcessPoolExecutor(max_workers=jobs or os.cpu_count(), initializer=_one_thread) as ex:
+        T = pd.DataFrame(list(ex.map(_elev, args)))
+    out = os.path.join(get_path("output_dir"), "posture", "diagnostics", "drink_elevation_cost.csv")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    T.round(5).to_csv(out, index=False)
+    return T
+
+
 def summary(T):
     """Per model: free vs held means, and the cost of holding the measured elevation."""
     cols = ["cost", "pred_shoulder_elv", "pred_elv_angle", "pred_elbow_flexion", "pred_trunk_forward",

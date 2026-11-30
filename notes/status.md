@@ -49,16 +49,21 @@ Miller severity, while the MHH patients have good hands (16–20 of 20, FMA Part
   not measured in MHH; the literature reports head movement in stroke drinking without angles.
 - **The shoulder still stays high** (64° vs the patients' 52°): the model lowers the hand by
   elbow flexion and plane of elevation, the patients by elevation.
-- **The model leans the trunk sideways** (−14.6°) where the patients do not: to check.
+- **The sideways trunk lean (−17 to −24° in the stroke model) is how the model brings the lips to
+  a low hand.** Held upright as in the patients, the model raises the arm instead.
+- **A low arm is expensive for the model because of the task geometry, not the shoulder**: the
+  deltoid works harder as the arm rises; the cost of a low arm is in reaching the lips (sideways
+  lean, arm swung forward) with a one-hinge neck (no forward head translation) and a fixed sip
+  (glass tilt, rim height). MyoArm's abduction strength–angle relation is not the cause.
 
 ## Open, in order of importance for the paper
 
-1. Drink: free the neck (head angle a prediction) or keep it fixed? User decision.
-2. Drink: why elevation rather than elbow / plane in the patients (strength–angle relation of
-   MyoArm's abductors, §14; force reserve; synergy form).
-3. The model's sideways trunk lean at Drink.
-4. Synergy linear in effort: fails Ellis et al. 2007's submaximal dual task (§14).
-5. Stroke elbow co-contraction 0.25 in the model vs 0.70 in the EMG.
+1. Drink: the head. Options: (a) free the neck (head flexion a prediction); (b) give the head a
+   forward translation (a second neck DOF: protraction); (c) define Drink by the measured wrist
+   (as Pick) and report the head as what the model needs. User decision.
+2. Drink: the sideways trunk lean the model uses instead of a lower head (follows from 1).
+3. Synergy linear in effort: fails Ellis et al. 2007's submaximal dual task (§14).
+4. Stroke elbow co-contraction 0.25 in the model vs 0.70 in the EMG.
 
 ## Parked (extensions, switchable, not in the core model)
 
