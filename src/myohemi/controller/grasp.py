@@ -51,7 +51,10 @@ END_MARGIN = 0.005                                # m: thumb tip contact kept th
 # flat indenter, force intervals 0-1, 1-2, ..., 5-6 N. Regions used by the grasp's contacts:
 # DP_F distal phalanges of the fingers, DP_T distal phalanx of the thumb, MP intermediate
 # phalanges, PP proximal phalanges (fingers and thumb), D_Palm distal palm except under the middle
-# finger (the 2nd / 5th metacarpal contacts are ~10 mm proximal to the MCP joints).
+# finger (the 2nd / 5th metacarpal contacts are ~10 mm proximal to the MCP joints). Not used by
+# the posture solver: compliant contacts were built and removed (decision.md 14) -- the contact
+# forces reach the arm only through their net wrench (= the glass weight), so compliance changes
+# neither the commands nor the posture, only how the force is shared among the contacts.
 TISSUE_STIFFNESS = {
     "DP_F": (0.27, 1.86, 3.61, 4.72, 6.12, 6.88),
     "DP_T": (0.23, 1.37, 2.45, 3.25, 4.20, 4.67),

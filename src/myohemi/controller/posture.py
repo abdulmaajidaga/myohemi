@@ -78,39 +78,18 @@ RHO = 1e5            # cost per (Nm)^2 of unbalanced generalised force (reserve 
 # reserve slack; results are checked insensitive to it).
 EPS_CONTACT = 1e-4
 FRICTION_DIRECTIONS = 4   # friction cone as a pyramid: normal +- mu along two tangents
-# Compliant contacts (decision.md 14): the contact problem for given commands (minimum elastic
-# energy, OSQP) and the muscle problem for its contact states are iterated until the states
-# settle. CONTACT_REG: relative regulariser making the contact energy strictly convex (each
-# contact's 4 pyramid coefficients span only 3 force directions); CONTACT_ZERO (N): a pyramid
-# coefficient this small is inactive; MAX_CONTACT_ITER: cap on the alternation.
-CONTACT_REG = 1e-6
-CONTACT_ZERO = 1e-7
-MAX_CONTACT_ITER = 30
-CONTACT_FORCE_TOL = 0.02     # N: contact normal forces settled
-RES_OK = 1e-3                # Nm: equilibrium met (as solve()'s ok)
-CONTACT_SLACK = 1e3          # contact problem: cost per (scaled equilibrium residual)^2; the pad energy
-                             # is ~1e-3 per N^2, so the residual is ~1e-5 (1e6 made the rows ill-conditioned)
 
 
 class Posture:
     """Kinematics, statics and the nested optimisation on a seated model."""
 
     def __init__(self, m, w=1.0, free_wrist=False, weights=None, trunk_passive=True, wrist_passive=False,
-                 fixed=None, coupling=None, synergy=None, grasp=None, glass_load=0.0, friction=None,
-                 compliance=None):
+                 fixed=None, coupling=None, synergy=None, grasp=None, glass_load=0.0, friction=None):
         """grasp: controller.grasp.load_grasp() -- the hand held at the grasp around the glass
         (finger and thumb joints fixed, their equilibrium kept) and the glass held through the
         grasp's contacts, with friction coefficient `friction` (effective: safety margin included);
         glass_load (kg) is then the glass's mass, carried by the contacts only (build the model
-        without a glass point mass). decision.md 14.
-
-        compliance: None (rigid contacts: the solver picks any contact forces inside the friction
-        cones that balance the hand and the glass) or {"interval": i, "shear_ratio": r}: the
-        finger pads and palm are elastic (normal stiffness grasp.contact_stiffness, Pérez-González
-        et al. 2013, force interval i; tangential r x normal). For given commands the contact
-        forces are then the ones a real hand would have: minimum elastic energy, hand joints and
-        glass in equilibrium, forces inside the friction cones (each contact sticks, slips or
-        opens accordingly); the commands are optimised knowing that (see _compliant_activations)."""
+        without a glass point mass). decision.md 14."""
         self.m, self.d, self.w = m, mujoco.MjData(m), float(w)
         jid = lambda n: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, n)
         self.has_neck = jid(NECK_JOINT) >= 0               # seated_model(neck=True)
@@ -202,17 +181,6 @@ class Posture:
             self.glass_c, self.glass_u = np.array(grasp["glass_centre"]), np.array(grasp["glass_axis"])
             self.friction, self.glass_load = float(friction), float(glass_load)
             self.n_beta = FRICTION_DIRECTIONS * len(self.contacts)
-        self.compliant = bool(grasp and compliance)
-        self.contact_iterations = 0
-        if self.compliant:
-            from myohemi.controller.grasp import contact_stiffness
-            self.kn = np.array([contact_stiffness(c["body"], compliance.get("interval", 1)) for c in grasp["contacts"]])
-            self.kt = compliance.get("shear_ratio", 1.0) * self.kn
-            hand = set(held)
-            self.hg_rows = np.r_[[i for i, n in enumerate(self.names) if n in hand],
-                                 len(self.names) + np.arange(6)].astype(int)       # hand joints, glass
-            self.arm_rows = np.array([i for i, n in enumerate(self.names) if n not in hand], int)
-            self._Z = None                                 # inactive pyramid coefficients (contact states)
 
     # ------------------------------------------------------------ kinematics
     def set(self, x):
@@ -308,13 +276,7 @@ class Posture:
 
     # ---------------------------------------------------------------- statics
     def statics(self, x):
-        """Equilibrium as A a = c in the independent coordinates. With compliant contacts: the
-        muscle problem for the current contact states (_piece)."""
-        if self.compliant and self._Z is not None:
-            return self._piece(*self._rigid_statics(x), self._Z)
-        return self._rigid_statics(x)
-
-    def _rigid_statics(self, x):
+        """Equilibrium as A a = c in the independent coordinates."""
         m, d = self.m, self.d
         self.set(x)
         d.act[:] = 0.0
@@ -351,16 +313,6 @@ class Posture:
         C = d.xpos[self.lunate] + d.xmat[self.lunate].reshape(3, 3) @ self.glass_c
         Wf = -np.concatenate(gens, axis=0).T                                     # (3, n_beta)
         Wm = -np.stack([np.cross(pts[k] - C, g) for k in range(len(pts)) for g in gens[k]], axis=1)
-        if self.compliant:                             # contact energy 1/2 beta^T H beta
-            H = np.zeros((self.n_beta, self.n_beta))
-            for k, g in enumerate(gens):
-                nw = g.mean(axis=0)
-                nw /= np.linalg.norm(nw)
-                P = np.outer(nw, nw)
-                Ck = P / self.kn[k] + (np.eye(3) - P) / self.kt[k]
-                sl = slice(FRICTION_DIRECTIONS * k, FRICTION_DIRECTIONS * (k + 1))
-                H[sl, sl] = g @ Ck @ g.T
-            self._H = H + CONTACT_REG * np.mean(np.diag(H)) * np.eye(self.n_beta)
         top = np.hstack([Gx.T @ B, Gx.T @ Jc])
         bottom = np.hstack([np.zeros((6, B.shape[1])), np.vstack([Wf, Wm])])
         weight = self.glass_load * m.opt.gravity
@@ -412,124 +364,7 @@ class Posture:
         return float(np.sum(self.c * (a ** 2 + self.w * a / (1.0 - a))))
 
     def activations(self, x, statics=None):
-        """Optimal activations at posture x. Returns (a, cost, residual Nm, multipliers)."""
-        if self.compliant:
-            return self._compliant_activations(x)
-        return self._activations_fixed(x, statics)
-
-    # ------------------------------------------------- compliant contacts (decision.md 14)
-    def _lower(self, Ar, cr, u):
-        """The contact problem at commands u: min 1/2 beta^T H beta (elastic energy of the pads)
-        s.t. hand-joint and glass equilibrium, beta >= 0 (friction pyramids). Returns the boolean
-        mask of inactive coefficients.
-
-        Equilibrium is enforced by a heavily penalised residual (CONTACT_SLACK, rows scaled as in
-        the inner problem), as the reserve slack: the commands come from the muscle problem, whose
-        own slack leaves ~1e-6 residuals, and the feasible set is thin there (exact rows were often
-        infeasible). min 1/2 |R beta|^2 + 1/2 CONTACT_SLACK |E beta - e|^2, beta >= 0 (H = R^T R) is
-        a nonnegative least-squares problem: solved exactly by an active-set method (scipy nnls),
-        which returns true zeros (OSQP did not reach the needed accuracy)."""
-        from scipy.optimize import nnls
-        na = len(self.act)
-        E, e = Ar[self.hg_rows, na:], cr[self.hg_rows] - Ar[self.hg_rows, :na] @ u
-        sc = 1.0 / np.maximum(np.linalg.norm(E, axis=1), 1e-12)
-        E, e = E * sc[:, None], e * sc
-        R = np.linalg.cholesky(self._H).T
-        w = np.sqrt(CONTACT_SLACK)
-        beta, _ = nnls(np.vstack([R, w * E]), np.r_[np.zeros(self.n_beta), w * e], maxiter=50 * self.n_beta)
-        self._lower_beta, self._lower_slack = beta, (E @ beta - e) / sc
-        return beta <= CONTACT_ZERO
-
-    def _piece(self, Ar, cr, Z):
-        """Muscle problem for contact states Z (inactive coefficients), unknowns (u, t >= 0).
-
-        For Z fixed, the contact problem (_lower, same row scaling) has the unique solution
-        beta_f = M e, M = (H_ff + rho E_f^T E_f)^-1 rho E_f^T, linear in the hand-joint and glass
-        loads e = e0 - A_u u. Rows: arm equilibrium with these contact forces; the hand-joint and
-        glass equilibrium E_f beta_f = e (exact where active contacts reach; where none does, e.g.
-        a finger with no active contact, the muscles alone must balance it); and the states'
-        validity as rows g(u) - t = 0, t >= 0: beta_f >= 0 and the inactive coefficients'
-        multipliers nu_Z = H_Zf beta_f + rho E_Z^T (E_f beta_f - e) >= 0 (scaled to N by the
-        median normal stiffness). The same penalised form as _lower, so its states are consistent
-        with these rows (a projected exact form was not: its pieces excluded the commands they
-        came from)."""
-        na = len(self.act)
-        hg, arm = self.hg_rows, self.arm_rows
-        sc = 1.0 / np.maximum(np.linalg.norm(Ar[hg, na:], axis=1), 1e-12)
-        E = Ar[hg, na:] * sc[:, None]
-        Au, e0 = Ar[hg, :na] * sc[:, None], cr[hg] * sc
-        f = ~Z
-        rho = CONTACT_SLACK
-        H = self._H
-        Ef = E[:, f]
-        I = np.eye(len(hg))
-        M = np.linalg.solve(H[np.ix_(f, f)] + rho * Ef.T @ Ef, rho * Ef.T)
-        Nz = (H[np.ix_(Z, f)] @ M + rho * E[:, Z].T @ (Ef @ M - I)) * np.median(self.kn)
-        Ab = Ar[arm, na:][:, f]
-        A_arm = Ar[arm, :na] - Ab @ M @ Au
-        c_arm = cr[arm] - Ab @ M @ e0
-        R = (Ef @ M - I) / sc[:, None]                 # hand / glass residual, original units
-        G = np.vstack([-M @ Au, -Nz @ Au])             # g(u) = G u + g0 >= 0
-        g0 = np.r_[M @ e0, Nz @ e0]
-        gn = np.maximum(np.linalg.norm(G, axis=1), 1e-12)   # unit rows: the reserve slack's weight grows
-        G, g0 = G / gn[:, None], g0 / gn                    # with the row norm (ill-conditioned dual)
-        ni = len(G)
-        A = np.vstack([np.hstack([A_arm, np.zeros((len(arm), ni))]),
-                       np.hstack([-R @ Au, np.zeros((len(hg), ni))]),
-                       np.hstack([G, -np.eye(ni)])])
-        c = np.r_[c_arm, -R @ e0, -g0]
-        self._piece_map = (f, M, Au, e0)
-        return A, c
-
-    def _contact_beta(self, u):
-        f, M, Au, e0 = self._piece_map
-        beta = np.zeros(self.n_beta)
-        beta[f] = M @ (e0 - Au @ u)
-        return beta
-
-    def _compliant_activations(self, x):
-        """Alternate the contact problem (_lower, at the current commands) and the muscle problem
-        for its contact states (_piece). First call: commands from the rigid-contact solution;
-        later calls start from the previous posture's states. Stops when the contact normal forces
-        change by less than CONTACT_FORCE_TOL with the equilibrium met (RES_OK), or the states
-        repeat; near-zero contact forces make neighbouring states nearly equivalent (a light
-        healthy grip flipped states for 30 iterations at cost differences of 1e-4), so the forces,
-        not the exact states, decide. Not settled after MAX_CONTACT_ITER: the iterate with the
-        smallest residual is kept (contact_iterations = MAX_CONTACT_ITER + 1)."""
-        Ar, cr = self._rigid_statics(x)
-        if self._Z is None:
-            a, *_ = self._activations_fixed(x, (Ar, cr))
-            self._lam = None
-            Z = self._lower(Ar, cr, a)
-            self._Z = Z if Z is not None else np.zeros(self.n_beta, bool)
-        seen, best, prevN = set(), None, None
-        for it in range(MAX_CONTACT_ITER):
-            A, c = self._piece(Ar, cr, self._Z)
-            out = self._activations_fixed(x, (A, c))
-            beta = self._contact_beta(out[0])
-            N = beta.reshape(-1, FRICTION_DIRECTIONS).sum(axis=1)
-            snap = dict(out=out, Z=self._Z.copy(), map=self._piece_map, z=self._z, st=self._statics_used, beta=beta)
-            if best is None or out[2] < best["out"][2]:
-                best = snap
-            if out[2] < RES_OK and prevN is not None and np.max(np.abs(N - prevN)) < CONTACT_FORCE_TOL:
-                break
-            prevN = N
-            Z = self._lower(Ar, cr, out[0])
-            if Z is None or np.array_equal(Z, self._Z) or Z.tobytes() in seen:
-                break
-            seen.add(self._Z.tobytes())
-            self._Z = Z
-        else:
-            snap = best
-            it = MAX_CONTACT_ITER
-        self.contact_iterations = it + 1
-        self._Z, self._piece_map, self._z, self._statics_used = snap["Z"], snap["map"], snap["z"], snap["st"]
-        self.contact_beta = snap["beta"]
-        return snap["out"]
-
-    def _activations_fixed(self, x, statics=None):
-        """Inner problem for given statics (A, c): optimal commands. Returns (a, cost, residual
-        Nm, multipliers).
+        """Optimal activations at posture x. Returns (a, cost, residual Nm, multipliers).
 
         Maximises the concave dual over the multipliers (one per equilibrium
         equation) with L-BFGS; a(lambda) is the closed minimiser of the separable
@@ -584,7 +419,6 @@ class Posture:
         lam = r.x * scale                              # multipliers of the unscaled equations
         if self.contacts:
             self._lam = lam
-        self._z, self._statics_used = z, (A0, c0)
         return a, self.cost_of(a) + EPS_CONTACT * float(self.beta @ self.beta) + float(rho @ sl ** 2), res, lam
 
     NEWTON_TOL = 1e-9           # max |dual gradient| (scaled equilibrium violation) at convergence
@@ -619,13 +453,6 @@ class Posture:
             lam, f, g = lam + t * step, fn, gn
         return lam, bool(np.max(np.abs(g)) < self.NEWTON_TOL)
 
-    def contact_normals(self):
-        """Normal force (N) at each grasp contact after the last activations()."""
-        if not self.contacts:
-            return np.zeros(0)
-        beta = self.contact_beta if self.compliant else self.beta
-        return beta.reshape(-1, FRICTION_DIRECTIONS).sum(axis=1)
-
     def passive_torques(self, q):
         """Passive tissue torques (Nm) on self.passive_joints at their angles q (rad)."""
         tau = [trunk_passive_torques(*q[:3])]
@@ -654,8 +481,9 @@ class Posture:
     def cost_and_grad(self, x, h=1e-6):
         """Optimal inner cost J*(x) and its gradient (envelope theorem:
         dJ*/dx = -lambda^T (dA/dx a* - dc/dx); only the statics are differentiated)."""
-        a, cost, res, lam = self.activations(x)
-        (A, c), z = self._statics_used, self._z
+        A, c = self.statics(x)
+        a, cost, res, lam = self.activations(x, (A, c))
+        z = np.r_[a, self.beta]
         g = np.zeros(len(x))
         for k in range(len(x)):
             if self.lo[k] == self.hi[k]:               # held coordinate: never moves
@@ -707,7 +535,7 @@ class Posture:
                      bounds=list(zip(self.lo, self.hi)), options={"maxiter": maxiter, "ftol": 1e-10})
         x = r.x
         a, cost, res, lam = self.activations(x)
-        contact_normal = self.contact_normals()
+        contact_normal = (self.beta.reshape(-1, FRICTION_DIRECTIONS).sum(axis=1) if self.contacts else np.zeros(0))
         cost += self.passive_load_cost(x)
         wrist = self.wrist(x)
         if rim_height is None:
