@@ -55,14 +55,14 @@ W_FROZEN, TRUNK_FACTOR_FROZEN = 0.3, 3.0
 RIM_HEIGHT_FROZEN = 0.050
 NECK_SIP_DEG = 10.0
 # Coupling deficits (decision.md 14), stages chained (synergy, then co-contraction). Normal
-# coupling in both groups: co-contraction 0.343 (healthy EMG gain 0.25); synergy 0.461 (Dewald &
-# Beer 2001 healthy 0.44). Stroke: McCrea weakness + synergy 0.889 (Dewald paretic 0.85); no
-# co-contraction excess: synergy + weakness already give the patients' gain (≈ 0.78 vs 0.70).
+# co-contraction in both groups: 0.250 (healthy EMG gain, median 0.25; calibrated without a
+# synergy). No obligatory synergy in the healthy model: Ellis et al. 2007's controls keep their
+# elbow torque at every abduction level (user decision 2026-11-30). Stroke: Dewald weakness +
+# synergy 0.891 (Dewald & Beer 2001 paretic 0.85), no co-contraction excess.
 DEFICITS = {
-    "healthy": dict(cocontraction={("elbow_flexor", "elbow_extensor"): 0.343},
-                    synergy={"elbow_flexor": 0.461, "forearm_supinator": 0.461, "wrist_flexor": 0.461}),
-    "stroke": dict(cocontraction={("elbow_flexor", "elbow_extensor"): 0.343},   # no stroke excess (§14)
-                   synergy={"elbow_flexor": 0.892, "forearm_supinator": 0.892, "wrist_flexor": 0.892}),
+    "healthy": dict(cocontraction={("elbow_flexor", "elbow_extensor"): 0.250}),
+    "stroke": dict(cocontraction={("elbow_flexor", "elbow_extensor"): 0.250},   # no stroke excess (§14)
+                   synergy={"elbow_flexor": 0.891, "forearm_supinator": 0.891, "wrist_flexor": 0.891}),
 }
 # Single-cohort stroke profile (decision.md 14): weakness and synergy both from Dewald & Beer
 # 2001's 8 patients (strength ratios Table 2, secondary elbow flexion Fig. 4).

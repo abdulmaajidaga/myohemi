@@ -164,9 +164,11 @@ ELBOW_PAIR = ("elbow_flexor", "elbow_extensor")
 EMG_ELBOW_GAIN = {"healthy": 0.25, "stroke": 0.70}      # cocontraction_emg, task 12: median over subjects (of trial means)
 
 
-def run_cocontraction_grid(healthy_k=(0.15, 0.25, 0.35), stroke_k=(0.5, 0.7, 0.9), jobs=None):
+def run_cocontraction_grid(healthy_k=(0.15, 0.25, 0.35), stroke_k=(0.5, 0.7, 0.9), jobs=None,
+                           out_name="cocontraction_grid.csv"):
     """Elbow flexor -> extensor coupling: healthy first trials (no deficit) and all stroke trials
-    (McCrea weakness), Pick and Drink (frozen sip), one pool. Writes cocontraction_grid.csv."""
+    (McCrea weakness), Pick and Drink (frozen sip), one pool. Writes calib/<out_name>. An empty
+    k tuple skips that group."""
     from concurrent.futures import ProcessPoolExecutor
     from myohemi.controller.drinking import (NECK_SIP_DEG, RIM_HEIGHT_FROZEN, TRUNK_FACTOR_FROZEN, W_FROZEN, _job,
                                              _one_thread, cohort_trials)
@@ -179,7 +181,7 @@ def run_cocontraction_grid(healthy_k=(0.15, 0.25, 0.35), stroke_k=(0.5, 0.7, 0.9
     with ProcessPoolExecutor(max_workers=jobs or os.cpu_count(), initializer=_one_thread) as ex:
         rows = [r for rs in ex.map(_job, args) for r in rs]
     T = pd.DataFrame(rows)
-    T.round(5).to_csv(os.path.join(CALIB_DIR, "cocontraction_grid.csv"), index=False)
+    T.round(5).to_csv(os.path.join(CALIB_DIR, out_name), index=False)
     return T
 
 
@@ -283,7 +285,7 @@ def run_cocontraction_grid_with_synergy(healthy_k=(0.8, 1.6, 2.4), stroke_k=(0.5
         for k in ks:
             for t in cohort_trials(group, first_only=first):
                 args.append((group, t, W_FROZEN, 0.25, TRUNK_FACTOR_FROZEN, wk, RIM_HEIGHT_FROZEN, ("pick", "drink"),
-                             NECK_SIP_DEG, {"cocontraction": {ELBOW_PAIR: k}, "synergy": DEFICITS[group]["synergy"]}))
+                             NECK_SIP_DEG, {"cocontraction": {ELBOW_PAIR: k}, "synergy": DEFICITS[group].get("synergy")}))
     with ProcessPoolExecutor(max_workers=jobs or os.cpu_count(), initializer=_one_thread) as ex:
         rows = [r for rs in ex.map(_job, args) for r in rs]
     T = pd.DataFrame(rows)

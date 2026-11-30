@@ -1,0 +1,25 @@
+position,level,flexion,extension,mvt_abd_nm,mvt_flexion_nm,mvt_extension_nm,group,model
+pos2,0.25,1.0,1.0,80.9276,73.9545,31.4016,healthy,full
+pos2,0.5,1.0,1.0,80.9276,73.9545,31.4016,healthy,full
+pos2,0.75,0.9991,0.4726,80.9276,73.9545,31.4016,healthy,full
+pos4,0.25,0.9997,0.6856,37.4267,74.7423,35.238,healthy,full
+pos4,0.5,0.9993,0.4033,37.4267,74.7423,35.238,healthy,full
+pos4,0.75,0.9989,0.118,37.4267,74.7423,35.238,healthy,full
+pos2,0.25,1.0,1.0,87.8176,73.9545,31.4016,healthy,no synergy
+pos2,0.5,1.0,1.0,87.8176,73.9545,31.4016,healthy,no synergy
+pos2,0.75,1.0,1.0,87.8176,73.9545,31.4016,healthy,no synergy
+pos4,0.25,1.0,1.0,42.2863,74.7423,35.238,healthy,no synergy
+pos4,0.5,1.0,1.0,42.2863,74.7423,35.238,healthy,no synergy
+pos4,0.75,1.0,0.8908,42.2863,74.7423,35.238,healthy,no synergy
+pos2,0.25,1.0,1.0,41.3079,36.1034,10.1792,stroke,full
+pos2,0.5,1.0,0.2538,41.3079,36.1034,10.1792,stroke,full
+pos2,0.75,1.0,-0.8892,41.3079,36.1034,10.1792,stroke,full
+pos4,0.25,1.0,0.3804,21.5663,36.5073,11.7626,stroke,full
+pos4,0.5,1.0,-0.0987,21.5663,36.5073,11.7626,stroke,full
+pos4,0.75,1.0,-0.5821,21.5663,36.5073,11.7626,stroke,full
+pos2,0.25,1.0,1.0,54.0157,36.1034,10.1792,stroke,no synergy
+pos2,0.5,1.0,1.0,54.0157,36.1034,10.1792,stroke,no synergy
+pos2,0.75,1.0,1.0,54.0157,36.1034,10.1792,stroke,no synergy
+pos4,0.25,1.0,1.0,23.6905,36.5073,11.7626,stroke,no synergy
+pos4,0.5,1.0,1.0,23.6905,36.5073,11.7626,stroke,no synergy
+pos4,0.75,1.0,0.9814,23.6905,36.5073,11.7626,stroke,no synergy
