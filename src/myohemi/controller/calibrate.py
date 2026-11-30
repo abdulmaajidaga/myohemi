@@ -427,3 +427,26 @@ def channel_gains(T, pairs, by=()):
         out.append(S.assign(pair=f"{b} per {a}"))
     S = pd.concat(out, ignore_index=True)
     return S, S.groupby(list(by) + ["pair"]).gain.median()
+
+
+# ---------------------------------------------------------------- friction coefficient sensitivity (decision.md 14)
+def run_friction_sensitivity(mus=(0.5, 0.75, 1.25), jobs=None, out_name="friction_sensitivity.csv"):
+    """First trial per subject, Pick and Drink: healthy model on healthy trials, stroke model
+    (weakness + stroke coupling) on stroke trials, each at friction coefficients `mus`
+    (drinking.DEFICITS otherwise; mu 1.0 is the full run). Writes calib/<out_name>."""
+    from concurrent.futures import ProcessPoolExecutor
+    from myohemi.controller.drinking import (DEFICITS, NECK_SIP_DEG, RIM_HEIGHT_FROZEN, TRUNK_FACTOR_FROZEN, W_FROZEN,
+                                             WEAKNESS_PROFILE, _job, _one_thread, cohort_trials)
+    args = []
+    for mu in mus:
+        for group, wk in (("healthy", None), ("stroke", WEAKNESS_PROFILE)):
+            extra = dict(DEFICITS[group], grip={"friction": mu})
+            for t in cohort_trials(group, first_only=True):
+                args.append((group, t, W_FROZEN, 0.25, TRUNK_FACTOR_FROZEN, wk, RIM_HEIGHT_FROZEN, ("pick", "drink"),
+                             NECK_SIP_DEG, extra))
+    with ProcessPoolExecutor(max_workers=jobs or os.cpu_count(), initializer=_one_thread) as ex:
+        rows = [r for rs in ex.map(_job, args) for r in rs]
+    T = pd.DataFrame(rows)
+    os.makedirs(CALIB_DIR, exist_ok=True)
+    T.round(5).to_csv(os.path.join(CALIB_DIR, out_name), index=False)
+    return T
