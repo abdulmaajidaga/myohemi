@@ -46,6 +46,29 @@ HAND_GEOM_KEYS = ("mc", "ph", "thumb")            # collision capsules of the pa
 GRASP_LOCKED = ("md2_flexion", "md3_flexion", "md4_flexion", "md5_flexion", "mp_flexion", "ip_flexion")
 CONTACT_TOL = 1e-3                                # m: a capsule this close to the glass touches it
 END_MARGIN = 0.005                                # m: thumb tip contact kept this far from the glass ends
+# Normal stiffness of the hand's soft tissue (decision.md 14): Pérez-González, Vergara & Sancho-Bru
+# 2013 (J Biomech 46:2644, pdfs/8.pdf), Table 4: mean stiffness (N/mm), 20 healthy subjects, 3.8 mm
+# flat indenter, force intervals 0-1, 1-2, ..., 5-6 N. Regions used by the grasp's contacts:
+# DP_F distal phalanges of the fingers, DP_T distal phalanx of the thumb, MP intermediate
+# phalanges, PP proximal phalanges (fingers and thumb), D_Palm distal palm except under the middle
+# finger (the 2nd / 5th metacarpal contacts are ~10 mm proximal to the MCP joints).
+TISSUE_STIFFNESS = {
+    "DP_F": (0.27, 1.86, 3.61, 4.72, 6.12, 6.88),
+    "DP_T": (0.23, 1.37, 2.45, 3.25, 4.20, 4.67),
+    "MP": (0.35, 1.48, 2.60, 3.45, 4.41, 4.64),
+    "PP": (0.28, 1.18, 1.95, 2.33, 2.88, 2.95),
+    "D_Palm": (0.30, 1.25, 1.78, 1.95, 2.03, 1.87),
+}
+CONTACT_REGION = {"distal_thumb": "DP_T", "proximal_thumb": "PP", "secondmc": "D_Palm", "fifthmc": "D_Palm",
+                  **{b: "DP_F" for b in ("distph2", "distph3", "distph4", "distph5")},
+                  **{b: "MP" for b in ("midph2", "midph3", "midph4", "midph5")},
+                  **{b: "PP" for b in ("2proxph", "3proxph", "4proxph", "5proxph")}}
+
+
+def contact_stiffness(body, interval=1):
+    """Normal tissue stiffness (N/m) under a grasp contact on `body`, Pérez-González et al.
+    2013 Table 4, force interval `interval` (0: 0-1 N, 1: 1-2 N, ..., 5: 5-6 N)."""
+    return 1000.0 * TISSUE_STIFFNESS[CONTACT_REGION[body]][interval]
 
 
 def _glass_spec_model():

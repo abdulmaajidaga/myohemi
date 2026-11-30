@@ -197,7 +197,8 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
     grasp_kw = {}
     if grip:
         from myohemi.controller.grasp import load_grasp
-        grasp_kw = dict(grasp=load_grasp(), glass_load=glass, friction=grip["friction"])
+        grasp_kw = dict(grasp=load_grasp(), glass_load=glass, friction=grip["friction"],
+                        compliance=grip.get("compliance"))
     P = Posture(m, w=w, free_wrist=free_wrist, weights=effort_weights(m, effort, trunk_factor),
                 wrist_passive=wrist_passive, fixed=fixed, coupling=C, synergy=synergy, **grasp_kw)
     ph = task["phases"][phase]
