@@ -401,11 +401,17 @@ class Posture:
             r = minimize(neg_dual, np.zeros(len(c)), jac=True, method="L-BFGS-B",
                          options={"maxiter": 5000, "gtol": 1e-10, "ftol": 1e-15})
         else:
-            # contact forces make the dual stiff: larger L-BFGS memory, warm start from the last
-            # posture's multipliers (in scaled units)
+            # contact forces make the dual stiff (curvature 1/(2 EPS_CONTACT) along them): Newton on
+            # the dual with its exact (generalised) Hessian and a backtracking line search, warm
+            # started from the last posture's multipliers; if it does not converge, L-BFGS from
+            # where it stopped.
             lam0 = self._lam / scale if self._lam is not None and len(self._lam) == len(c) else np.zeros(len(c))
-            r = minimize(neg_dual, lam0, jac=True, method="L-BFGS-B",
-                         options={"maxiter": 20000, "maxcor": 50, "gtol": 1e-12, "ftol": 1e-16})
+            lam_opt, converged = self._dual_newton(neg_dual, primal, A, rho, lam0, na)
+            if not converged:
+                r = minimize(neg_dual, lam_opt, jac=True, method="L-BFGS-B",
+                             options={"maxiter": 20000, "maxcor": 50, "gtol": 1e-12, "ftol": 1e-16})
+                lam_opt = r.x
+            r = type("R", (), {"x": lam_opt})
         z = primal(r.x)
         a, self.beta = z[:na], z[na:]
         sl = r.x / (2 * rho)
@@ -414,6 +420,38 @@ class Posture:
         if self.contacts:
             self._lam = lam
         return a, self.cost_of(a) + EPS_CONTACT * float(self.beta @ self.beta) + float(rho @ sl ** 2), res, lam
+
+    NEWTON_TOL = 1e-9           # max |dual gradient| (scaled equilibrium violation) at convergence
+
+    def _dual_newton(self, neg_dual, primal, A, rho, lam, na, maxiter=100):
+        """Minimise the (convex, piecewise-smooth) negative dual by Newton steps. Hessian:
+        A diag(dz/ds) A^T + diag(1/(2 rho)), with da/ds = 1/(c f''(a)) for active muscles
+        (f'' = 2 + 2w/(1-a)^3), 1/(2 EPS_CONTACT) for active contact coefficients, 0 otherwise.
+        Returns (multipliers, converged)."""
+        w = self.w
+        f, g = neg_dual(lam)
+        for _ in range(maxiter):
+            if np.max(np.abs(g)) < self.NEWTON_TOL:
+                return lam, True
+            z = primal(lam)
+            a = z[:na]
+            dz = np.zeros(len(z))
+            on = a > 0
+            dz[:na][on] = 1.0 / (self.c[on] * (2.0 + 2.0 * w / (1.0 - a[on]) ** 3))
+            dz[na:][z[na:] > 0] = 1.0 / (2 * EPS_CONTACT)
+            H = (A * dz) @ A.T + np.diag(1.0 / (2 * rho))
+            step = -np.linalg.solve(H, g)
+            slope = g @ step
+            t = 1.0
+            for _ in range(40):
+                fn, gn = neg_dual(lam + t * step)
+                if fn <= f + 1e-4 * t * slope:
+                    break
+                t *= 0.5
+            else:
+                return lam, False
+            lam, f, g = lam + t * step, fn, gn
+        return lam, bool(np.max(np.abs(g)) < self.NEWTON_TOL)
 
     def passive_torques(self, q):
         """Passive tissue torques (Nm) on self.passive_joints at their angles q (rad)."""
