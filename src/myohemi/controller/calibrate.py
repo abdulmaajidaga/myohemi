@@ -289,3 +289,94 @@ def run_cocontraction_grid_with_synergy(healthy_k=(0.8, 1.6, 2.4), stroke_k=(0.5
     T = pd.DataFrame(rows)
     T.round(5).to_csv(os.path.join(CALIB_DIR, out_name), index=False)
     return T
+
+
+# ---------------------------------------------------------------- Ellis et al. 2007 dual task (decision.md 14)
+# Hold a fraction of maximal shoulder abduction (+-15%, the protocol's target window) and maximise
+# elbow flexion or extension, each normalised by the same arm's single-task maximum. Positions:
+# 2 = 75 deg abduction, 40 deg horizontal adduction, elbow 90; 4 = 20 deg abduction, coronal, elbow 90.
+ELLIS_POSITIONS = {"pos2": {"elv_angle": 40, "shoulder_elv": 75, "elbow_flexion": 90},
+                   "pos4": {"elv_angle": 0, "shoulder_elv": 20, "elbow_flexion": 90}}
+# Measured (Ellis et al. 2007 text): best elbow torque / single-task MVT; stroke n = 8, controls
+# "regardless of abduction level" flexion 0.71-0.84, extension 0.64-0.76. None = not reported.
+ELLIS_DUAL = {("stroke", "pos2", "extension"): (0.32, None, -0.07),
+              ("stroke", "pos4", "extension"): (0.14, None, -0.08),
+              ("stroke", "pos2", "flexion"): (0.50, 0.67, 0.76),
+              ("stroke", "pos4", "flexion"): (0.59, 0.77, 0.75)}
+
+
+def _dual_task_problem(m, pose, deficits):
+    """Abduction (about the synergy's elevation axis) and elbow-flexion torque per unit command,
+    and the drive matrix (I + C_cc)(I + C_syn), over the muscles at `pose` (qpos set directly)."""
+    import mujoco
+    from myohemi.controller.drinking import coupling_matrix_for
+    from myohemi.impairment.strength import _active_force, _muscles
+    from myohemi.impairment.synergy import PostureSynergy
+    from myohemi.impairment.weakness import actions
+    mus = _muscles(m)
+    F = _active_force(m, pose)
+    elb = actions(m, [pose])["elbow_flexion"] * F
+    d = mujoco.MjData(m)
+    d.qpos[:] = m.qpos0
+    for j in range(m.njnt):
+        n = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_JOINT, j)
+        if n in pose:
+            d.qpos[m.jnt_qposadr[j]] = np.radians(pose[n])
+    mujoco.mj_forward(m, d)
+    syn = deficits.get("synergy")
+    S = PostureSynergy(m, syn or {"elbow_flexor": 0.0})
+    R = np.zeros((m.nu, m.nv))
+    mujoco.mju_sparse2dense(R, d.actuator_moment, d.moment_rownnz, d.moment_rowadr, d.moment_colind)
+    A = np.stack([d.xaxis[j] for j in S.gh], axis=1)
+    abd = ((-R[:, [m.jnt_dofadr[j] for j in S.gh]] @ np.linalg.pinv(A)) @ S.abduction_axis(d)) * F
+    n = len(mus)
+    Csyn = S.matrix(d)[np.ix_(mus, mus)] if syn else np.zeros((n, n))
+    Ccc = coupling_matrix_for(m, deficits.get("cocontraction"))
+    Ccc = np.zeros((n, n)) if Ccc is None else Ccc[np.ix_(mus, mus)]
+    M = (np.eye(n) + Ccc) @ (np.eye(n) + Csyn)
+    return abd[mus] @ M, elb[mus] @ M, M
+
+
+def _max_torque(c, M, band=None):
+    """max c.u over commands 0 <= u <= 1 with received drive M u <= 1 (and lo <= g.u <= hi)."""
+    from scipy.optimize import linprog
+    A, b = [M], [np.ones(len(c))]
+    if band is not None:
+        g, lo, hi = band
+        A += [g[None], -g[None]]
+        b += [[hi], [-lo]]
+    r = linprog(-c, A_ub=np.vstack(A), b_ub=np.concatenate(b), bounds=[(0, 1)] * len(c), method="highs")
+    return -r.fun if r.status == 0 else np.nan
+
+
+def ellis_dual_task(m, deficits, levels=(0.25, 0.5, 0.75), tol=0.15):
+    """Ellis et al. 2007's dual task on model m with coupling `deficits` (drinking.DEFICITS form)."""
+    rows = []
+    for pos, pose in ELLIS_POSITIONS.items():
+        ga, ge, M = _dual_task_problem(m, pose, deficits)
+        mvt = dict(abd=_max_torque(ga, M), flexion=_max_torque(ge, M), extension=_max_torque(-ge, M))
+        for p in levels:
+            band = (ga, (1 - tol) * p * mvt["abd"], (1 + tol) * p * mvt["abd"])
+            rows.append(dict(position=pos, level=p, flexion=_max_torque(ge, M, band) / mvt["flexion"],
+                             extension=_max_torque(-ge, M, band) / mvt["extension"],
+                             mvt_abd_nm=mvt["abd"], mvt_flexion_nm=mvt["flexion"], mvt_extension_nm=mvt["extension"]))
+    return pd.DataFrame(rows)
+
+
+def run_ellis_dual_task(out_name="ellis_dual_task.csv"):
+    """Both groups' models, with and without their synergy. Writes calib/ellis_dual_task.csv."""
+    from myohemi.controller.drinking import DEFICITS, WEAKNESS_PROFILE
+    from myohemi.impairment.strength import apply_strength, fit_strength
+    from myohemi.models.seated import seated_model
+    mh, ms = seated_model(), seated_model()
+    apply_strength(ms, fit_strength(ms, profile=WEAKNESS_PROFILE)[0])
+    out = []
+    for group, m in (("healthy", mh), ("stroke", ms)):
+        full = DEFICITS[group]
+        for label, deficits in (("full", full), ("no synergy", {"cocontraction": full["cocontraction"]})):
+            T = ellis_dual_task(m, deficits)
+            out.append(T.assign(group=group, model=label))
+    T = pd.concat(out, ignore_index=True)
+    os.makedirs(CALIB_DIR, exist_ok=True)
+    T.round(4).to_csv(os.path.join(CALIB_DIR, out_name), index=False)
+    return T
