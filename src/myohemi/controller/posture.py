@@ -73,17 +73,37 @@ PALM_SKIN_GEOM = "3mcskin_coll_r"
 HAND_PROXIMAL = "capitate"               # MCP-line midpoint minus this: the distal direction
 A_MAX = 1.0 - 1e-6
 RHO = 1e5            # cost per (Nm)^2 of unbalanced generalised force (reserve slack): 1 Nm costs 1e5
+# Grip (decision.md 14): contact forces have no effort of their own (the muscles pay for them);
+# this tiny cost per N^2 only keeps the inner problem's dual smooth (a numerical device, like the
+# reserve slack; results are checked insensitive to it).
+EPS_CONTACT = 1e-4
+FRICTION_DIRECTIONS = 4   # friction cone as a pyramid: normal +- mu along two tangents
 
 
 class Posture:
     """Kinematics, statics and the nested optimisation on a seated model."""
 
     def __init__(self, m, w=1.0, free_wrist=False, weights=None, trunk_passive=True, wrist_passive=False,
-                 fixed=None, coupling=None, synergy=None):
+                 fixed=None, coupling=None, synergy=None, grasp=None, glass_load=0.0, friction=None):
+        """grasp: controller.grasp.load_grasp() -- the hand held at the grasp around the glass
+        (finger and thumb joints fixed, their equilibrium kept) and the glass held through the
+        grasp's contacts, with friction coefficient `friction` (effective: safety margin included);
+        glass_load (kg) is then the glass's mass, carried by the contacts only (build the model
+        without a glass point mass). decision.md 14."""
         self.m, self.d, self.w = m, mujoco.MjData(m), float(w)
         jid = lambda n: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, n)
         self.has_neck = jid(NECK_JOINT) >= 0               # seated_model(neck=True)
-        self.names = INDEPENDENT + ((NECK_JOINT,) if self.has_neck else ()) + (WRIST_JOINTS if free_wrist else ())
+        from myohemi.controller.grasp import GRASP_LOCKED, HAND_JOINTS
+        held = tuple(j for j in HAND_JOINTS if j not in GRASP_LOCKED)
+        self.names = (INDEPENDENT + ((NECK_JOINT,) if self.has_neck else ()) + (WRIST_JOINTS if free_wrist else ())
+                      + (held if grasp else ()))
+        self.pin_value = {}                                # pinned joints' angle (default 0)
+        if grasp:
+            if friction is None or friction <= 0:
+                raise ValueError("a grasp needs a positive friction coefficient")
+            fixed = {**{j: grasp["angles"][j] for j in held}, **(fixed or {})}
+            self.pin_value = {jid(j): grasp["angles"][j] for j in GRASP_LOCKED}
+        self._lam = None                                   # inner dual warm start (grip)
         self.ind = [jid(n) for n in self.names]
         if min(self.ind) < 0:
             raise KeyError("model lacks an independent coordinate (use models.seated)")
@@ -151,6 +171,16 @@ class Posture:
         self.mouth = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, "mouth")
         self.hand_prox = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, HAND_PROXIMAL)
         self.palm_skin = float(m.geom_size[mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_GEOM, PALM_SKIN_GEOM), 0])
+        # grip contacts: (body, point, normal) in body frames; glass centre / axis in the lunate frame
+        self.contacts = []
+        self.n_beta = 0
+        if grasp:
+            bid = lambda n: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, n)
+            self.contacts = [(bid(c["body"]), np.array(c["point"]), np.array(c["normal"])) for c in grasp["contacts"]]
+            self.lunate = bid("lunate")
+            self.glass_c, self.glass_u = np.array(grasp["glass_centre"]), np.array(grasp["glass_axis"])
+            self.friction, self.glass_load = float(friction), float(glass_load)
+            self.n_beta = FRICTION_DIRECTIONS * len(self.contacts)
 
     # ------------------------------------------------------------ kinematics
     def set(self, x):
@@ -158,7 +188,7 @@ class Posture:
         d.qpos[:] = m.qpos0
         d.qpos[self.qadr] = x
         for j in self.pinned:
-            d.qpos[m.jnt_qposadr[j]] = 0.0
+            d.qpos[m.jnt_qposadr[j]] = self.pin_value.get(j, 0.0)
         for j1, j2, c in self.coupled:
             q2 = d.qpos[m.jnt_qposadr[j2]] - m.qpos0[m.jnt_qposadr[j2]]
             d.qpos[m.jnt_qposadr[j1]] = m.qpos0[m.jnt_qposadr[j1]] + np.polyval(c[::-1], q2)
@@ -267,7 +297,43 @@ class Posture:
         dF = d.actuator_force - F0                     # force per unit activation
         B = (R[self.act].T * dF[self.act]) @ self.Mc   # (nv, n_act), per unit of command
         Gx = self.G(x)
-        return Gx.T @ B, Gx.T @ (grav - tau0)
+        if not self.contacts:
+            return Gx.T @ B, Gx.T @ (grav - tau0)
+        # grip: contact force on the hand = sum_j beta_j g_j (pyramid generators); the glass is in
+        # equilibrium under -sum of them and its weight (moments about its centre)
+        mujoco.mj_kinematics(m, d)
+        mujoco.mj_comPos(m, d)
+        gens, pts = self.contact_generators()
+        Jc = np.zeros((m.nv, self.n_beta))
+        for k, (b, _, _) in enumerate(self.contacts):
+            J = np.zeros((3, m.nv))
+            mujoco.mj_jac(m, d, J, None, pts[k], b)
+            sl = slice(FRICTION_DIRECTIONS * k, FRICTION_DIRECTIONS * (k + 1))
+            Jc[:, sl] = J.T @ gens[k].T
+        C = d.xpos[self.lunate] + d.xmat[self.lunate].reshape(3, 3) @ self.glass_c
+        Wf = -np.concatenate(gens, axis=0).T                                     # (3, n_beta)
+        Wm = -np.stack([np.cross(pts[k] - C, g) for k in range(len(pts)) for g in gens[k]], axis=1)
+        top = np.hstack([Gx.T @ B, Gx.T @ Jc])
+        bottom = np.hstack([np.zeros((6, B.shape[1])), np.vstack([Wf, Wm])])
+        weight = self.glass_load * m.opt.gravity
+        return np.vstack([top, bottom]), np.r_[Gx.T @ (grav - tau0), -weight, np.zeros(3)]
+
+    def contact_generators(self):
+        """World contact points and, per contact, the (FRICTION_DIRECTIONS, 3) pyramid generators
+        n +- mu t1, n +- mu t2 (t1 along the glass axis, t2 = n x t1), at the current kinematics."""
+        d = self.d
+        u = d.xmat[self.lunate].reshape(3, 3) @ self.glass_u
+        gens, pts = [], []
+        for b, p, n in self.contacts:
+            R = d.xmat[b].reshape(3, 3)
+            nw = R @ n
+            t1 = u - (u @ nw) * nw
+            t1 /= np.linalg.norm(t1)
+            t2 = np.cross(nw, t1)
+            mu = self.friction
+            gens.append(np.array([nw + mu * t1, nw - mu * t1, nw + mu * t2, nw - mu * t2]))
+            pts.append(d.xpos[b] + R @ p)
+        return gens, pts
 
     # ------------------------------------------------------------- inner (convex)
     def _a_of_s(self, s):
@@ -317,18 +383,37 @@ class Posture:
         # rho_k s_k^2 with rho_k = RHO / scale_k^2, minimised at s_k = lam_k / (2 rho_k).
         rho = RHO / scale ** 2
 
+        na = len(self.act)
+
+        def primal(lam):
+            s = A.T @ lam
+            a = self._a_of_s(s[:na])
+            beta = np.maximum(s[na:], 0.0) / (2 * EPS_CONTACT)      # contact forces (grip)
+            return np.r_[a, beta]
+
         def neg_dual(lam):
-            a = self._a_of_s(A.T @ lam)
+            z = primal(lam)
             sl = lam / (2 * rho)
-            D = self.cost_of(a) + rho @ sl ** 2 - lam @ (A @ a + sl - c)
-            return -D, -(c - A @ a - sl)
-        r = minimize(neg_dual, np.zeros(len(c)), jac=True, method="L-BFGS-B",
-                     options={"maxiter": 5000, "gtol": 1e-10, "ftol": 1e-15})
-        a = self._a_of_s(A.T @ r.x)
+            beta = z[na:]
+            D = self.cost_of(z[:na]) + EPS_CONTACT * beta @ beta + rho @ sl ** 2 - lam @ (A @ z + sl - c)
+            return -D, -(c - A @ z - sl)
+        if not self.contacts:
+            r = minimize(neg_dual, np.zeros(len(c)), jac=True, method="L-BFGS-B",
+                         options={"maxiter": 5000, "gtol": 1e-10, "ftol": 1e-15})
+        else:
+            # contact forces make the dual stiff: larger L-BFGS memory, warm start from the last
+            # posture's multipliers (in scaled units)
+            lam0 = self._lam / scale if self._lam is not None and len(self._lam) == len(c) else np.zeros(len(c))
+            r = minimize(neg_dual, lam0, jac=True, method="L-BFGS-B",
+                         options={"maxiter": 20000, "maxcor": 50, "gtol": 1e-12, "ftol": 1e-16})
+        z = primal(r.x)
+        a, self.beta = z[:na], z[na:]
         sl = r.x / (2 * rho)
-        res = float(np.linalg.norm(c0 - A0 @ a))
+        res = float(np.linalg.norm(c0 - A0 @ z))
         lam = r.x * scale                              # multipliers of the unscaled equations
-        return a, self.cost_of(a) + float(rho @ sl ** 2), res, lam
+        if self.contacts:
+            self._lam = lam
+        return a, self.cost_of(a) + EPS_CONTACT * float(self.beta @ self.beta) + float(rho @ sl ** 2), res, lam
 
     def passive_torques(self, q):
         """Passive tissue torques (Nm) on self.passive_joints at their angles q (rad)."""
@@ -360,12 +445,15 @@ class Posture:
         dJ*/dx = -lambda^T (dA/dx a* - dc/dx); only the statics are differentiated)."""
         A, c = self.statics(x)
         a, cost, res, lam = self.activations(x, (A, c))
+        z = np.r_[a, self.beta]
         g = np.zeros(len(x))
         for k in range(len(x)):
+            if self.lo[k] == self.hi[k]:               # held coordinate: never moves
+                continue
             xp = x.copy()
             xp[k] += h
             Ap, cp = self.statics(xp)
-            g[k] = -lam @ ((Ap - A) @ a - (cp - c)) / h
+            g[k] = -lam @ ((Ap - A) @ z - (cp - c)) / h
         Jp = self.passive_load_cost(x)
         for i in self.passive_ind:
             xp = x.copy()
@@ -409,6 +497,7 @@ class Posture:
                      bounds=list(zip(self.lo, self.hi)), options={"maxiter": maxiter, "ftol": 1e-10})
         x = r.x
         a, cost, res, lam = self.activations(x)
+        contact_normal = (self.beta.reshape(-1, FRICTION_DIRECTIONS).sum(axis=1) if self.contacts else np.zeros(0))
         cost += self.passive_load_cost(x)
         wrist = self.wrist(x)
         if rim_height is None:
@@ -420,5 +509,5 @@ class Posture:
         side = float(np.degrees(np.arcsin(np.clip(abs(self.grip_axis(x)[0]), 0, 1))))
         ok = err_mm < tol_mm and res < 1e-3 and (not upright or tilt < tol_deg) and (not sagittal or side < tol_deg)
         return dict(x=x, a=a, cost=cost, equilibrium_residual=res, wrist_error_mm=err_mm, wrist=wrist, grip_tilt_deg=tilt,
-                    grip_side_tilt_deg=side,
+                    grip_side_tilt_deg=side, contact_normal=contact_normal,
                     ok=bool(ok), message=r.message, nit=r.nit, names=self.names)

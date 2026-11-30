@@ -147,7 +147,7 @@ def trial_tasks(group, trial):
 
 def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", starts=None, trunk_factor=1.0,
             weakness=None, rim_height=None, free_wrist=None, wrist_passive=False, neck_deg=NECK_SIP_DEG,
-            cocontraction=None, synergy=None, hold_wrist=True):
+            cocontraction=None, synergy=None, hold_wrist=True, grip=None):
     """Solve the seated model for one phase from each start; keep the lowest-cost
     solution that meets all constraints. Return predicted measures.
 
@@ -159,10 +159,13 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
     neutral for the sip (decision.md 13: freed, it goes to its range limits). hold_wrist: a wrist
     that is not free is held at neutral by its muscles (fixed coordinate, its equilibrium kept,
     as the head); False = locked, the lock carrying the wrist torque (decision.md 14). neck_deg:
-    the head held at this angle for the sip (None: free)."""
+    the head held at this angle for the sip (None: free). grip: {"friction": mu} -- the hand
+    holds the glass in the power grasp (controller.grasp), its weight carried through friction at
+    the contacts (mu: effective coefficient, safety margin included); None: the glass is a point
+    mass on the hand and the fingers are pinned (decision.md 14)."""
     glass = glass_drink if phase == "drink" else 0.0
     rim = rim_height if phase == "drink" else None
-    m = seated_model(task["s_upper"], task["s_fore"], glass_mass=glass, trunk_strength=trunk_strength,
+    m = seated_model(task["s_upper"], task["s_fore"], glass_mass=0.0 if grip else glass, trunk_strength=trunk_strength,
                      neck=rim is not None)
     if weakness in ("mccrea", "dewald"):           # per-muscle active strength fitted on this model
         from myohemi.impairment.strength import apply_strength, fit_strength
@@ -179,8 +182,12 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
         fixed.update({j: 0.0 for j in WRIST_JOINTS})
     fixed = fixed or None
     C = coupling_matrix_for(m, cocontraction)
+    grasp_kw = {}
+    if grip:
+        from myohemi.controller.grasp import load_grasp
+        grasp_kw = dict(grasp=load_grasp(), glass_load=glass, friction=grip["friction"])
     P = Posture(m, w=w, free_wrist=free_wrist, weights=effort_weights(m, effort, trunk_factor),
-                wrist_passive=wrist_passive, fixed=fixed, coupling=C, synergy=synergy)
+                wrist_passive=wrist_passive, fixed=fixed, coupling=C, synergy=synergy, **grasp_kw)
     ph = task["phases"][phase]
     best = None
     seen = set()
@@ -206,7 +213,8 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
     pred = {**{a: q[a] for a in ARM}, "wrist_flexion": q.get("flexion", 0.0), "wrist_deviation": q.get("deviation", 0.0),
             **{k: ang[k] - ang0[k] for k in ang}, "trunk_displacement_mm": 1000 * -(pos - pos0)[1],
             **_wrist_measures(1000 * (r["wrist"] - shoulder)), "neck_flexion": q.get("neck_flexion", 0.0),
-            **muscle_activations(m, P, r["a"], r["x"])}
+            **muscle_activations(m, P, r["a"], r["x"]),
+            **({"grip_force_N": float(r["contact_normal"].sum())} if grip else {})}
     return dict(pred=pred, ok=r["ok"], cost=r["cost"], wrist_error_mm=r["wrist_error_mm"], x=r["x"], model=m,
                 residual=r["equilibrium_residual"], message=str(r["message"]), n_starts=len(starts))
 
