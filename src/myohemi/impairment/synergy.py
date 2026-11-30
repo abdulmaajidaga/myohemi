@@ -57,6 +57,12 @@ DEFAULT_OFF = ("shoulder_external_rotator",)
 # left the targets with only 73% of maximal elbow flexion; the synergy literature's elbow
 # flexors are biceps, brachialis and brachioradialis (Dewald & Beer 2001; Ellis et al. 2007).
 BICEPS = ("BIClong", "BICshort")
+# Abduction effort is normalised by the maximal abduction torque at one posture, Dewald & Beer
+# 2001's test posture (where the gains are calibrated), not at the current posture (decision.md
+# 14): measured maximal abduction barely changes with arm position (Ellis et al. 2007: 24.4 vs
+# 22.2-24.3 Nm at 20 vs 75 deg abduction), while MyoArm's rises 1.8x, which let the solver escape
+# the synergy by holding the arm high. Set as in calibrate.secondary_elbow_flexion.
+NORM_POSE = {"elv_angle": 0, "shoulder_elv": 80, "elbow_flexion": 90}
 
 
 def target_muscles(m, groups=None, pose=REFERENCE_POSE):
@@ -124,11 +130,22 @@ class FlexorSynergy(LinearCoupling):
 class PostureSynergy:
     """Flexor synergy with posture-dependent abduction weights, for the posture solver
     (decision.md 14). At each posture: w_i = max(0, abduction action_i) * peak force_i (the
-    3D shoulder moment as in weakness.actions, from the current state), effort = w . u / sum w,
-    so maximal abduction is effort 1 at any posture. ``matrix(d)`` returns C for the state in
-    ``d`` (after mj_forward). The fixed-weight ``FlexorSynergy`` stays the MyoSuite stage."""
+    3D shoulder moment as in weakness.actions, from the current state, about the abduction axis
+    ``axis``); effort = w . u / W, with
+    W = sum w at ``norm_pose`` (default NORM_POSE, Dewald's test posture): the abduction torque
+    commanded as a fraction of the subject's maximal abduction torque measured at one posture
+    (it can exceed 1 where the model is stronger). ``matrix(d)`` returns C for the state in ``d``
+    (after mj_forward). The fixed-weight ``FlexorSynergy`` stays the MyoSuite stage.
 
-    def __init__(self, m, gains, pose=REFERENCE_POSE):
+    axis: "elevation" (default): horizontal, perpendicular to the humerus (shoulder to elbow), i.e.
+    the moment that lifts the arm against gravity in whatever plane it is elevated -- the Dewald
+    lab's loading is the vertical force at the hand (Kalinowska et al. 2020), and the coupling
+    holds with the arm swung 40 deg forward (Ellis et al. 2007). With the thorax's fixed
+    anterior axis ("anterior", the earlier definition) the solver escaped the synergy by holding
+    the arm high and to the side (decision.md 14). With the arm within 10 deg of vertical the
+    plane is undefined and the anterior axis is used."""
+
+    def __init__(self, m, gains, pose=REFERENCE_POSE, norm_pose=NORM_POSE, axis="elevation"):
         from myohemi.impairment.weakness import SHOULDER_BODIES
         self.m = m
         self.gains = dict(gains)
@@ -150,6 +167,32 @@ class PostureSynergy:
         self.is_target = np.zeros(m.nu, bool)
         for ids in self.targets.values():
             self.is_target[ids] = True
+        if axis not in ("elevation", "anterior"):
+            raise ValueError(f"axis must be 'elevation' or 'anterior', not {axis!r}")
+        self.axis = axis
+        self.humerus, self.ulna = (next(b for b in (bid(n), bid(n + "_r")) if b >= 0) for n in ("humerus", "ulna"))
+        d = mujoco.MjData(m)                                   # normalising maximum (as calibrate)
+        d.qpos[:] = m.qpos0
+        for j in range(m.njnt):
+            n = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_JOINT, j)
+            if n in norm_pose:
+                d.qpos[m.jnt_qposadr[j]] = np.radians(norm_pose[n])
+        mujoco.mj_forward(m, d)
+        self._sign = 1.0
+        if axis == "elevation":                                # orient as -anterior (abduction +)
+            self._sign = 1.0 if self.abduction_axis(d) @ -self.anterior > 0 else -1.0
+        self.W = float(self.weights(d).sum())
+
+    def abduction_axis(self, d):
+        """Unit axis about which a positive moment abducts / elevates the arm at state d."""
+        if self.axis == "anterior":
+            return -self.anterior
+        h = d.xpos[self.ulna] - d.xpos[self.humerus]
+        ax = np.cross([0.0, 0.0, 1.0], h / np.linalg.norm(h))
+        n = np.linalg.norm(ax)
+        if n < np.sin(np.radians(10.0)):
+            return -self.anterior
+        return self._sign * ax / n
 
     def weights(self, d):
         m = self.m
@@ -157,7 +200,7 @@ class PostureSynergy:
         mujoco.mju_sparse2dense(R, d.actuator_moment, d.moment_rownnz, d.moment_rowadr, d.moment_colind)
         A = np.stack([d.xaxis[j] for j in self.gh], axis=1)
         torque = -R[:, [m.jnt_dofadr[j] for j in self.gh]] @ np.linalg.pinv(A)
-        w = np.maximum(torque @ -self.anterior, 0.0) * self.F
+        w = np.maximum(torque @ self.abduction_axis(d), 0.0) * self.F
         w[self.is_target] = 0.0
         w[w < 1e-9 * max(w.max(), 1e-300)] = 0.0
         return w
@@ -165,9 +208,9 @@ class PostureSynergy:
     def matrix(self, d):
         w = self.weights(d)
         C = np.zeros((self.m.nu, self.m.nu))
-        if w.sum() <= 0:
+        if self.W <= 0:
             return C
-        row = w / w.sum()
+        row = w / self.W
         for t, k in self.gains.items():
             if k:
                 C[self.targets[t], :] += k * row

@@ -143,5 +143,51 @@ class TestMyoSuiteArm(unittest.TestCase):
         np.testing.assert_allclose(act[s.targets["elbow_flexor"]], expect, atol=1e-3)
 
 
+class TestPostureSynergy(unittest.TestCase):
+    """Effort normalised by a fixed maximum (Dewald's posture), not the current posture's
+    (decision.md 14): maximal abduction is effort 1 there, and the normaliser does not grow
+    where MyoArm's abduction capacity does."""
+
+    @classmethod
+    def setUpClass(cls):
+        from myohemi.controller.posture import Posture
+        from myohemi.impairment.synergy import NORM_POSE, PostureSynergy
+        from myohemi.models.seated import seated_model
+        cls.m = seated_model()
+        cls.P = Posture(cls.m)
+        cls.S = PostureSynergy(cls.m, {"elbow_flexor": 1.0})
+        cls.NORM_POSE = NORM_POSE
+
+    def _state(self, pose, rhythm):
+        m, d = self.m, self.P.d
+        if rhythm:
+            x = np.zeros(len(self.P.names))
+            for k, v in pose.items():
+                x[self.P.names.index(k)] = np.radians(v)
+            self.P.set(x)
+        else:
+            d.qpos[:] = m.qpos0
+            for j in range(m.njnt):
+                n = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_JOINT, j)
+                if n in pose:
+                    d.qpos[m.jnt_qposadr[j]] = np.radians(pose[n])
+        mujoco.mj_forward(m, d)
+        return d
+
+    def test_maximal_abduction_is_one_at_norm_pose(self):
+        d = self._state(self.NORM_POSE, rhythm=False)
+        self.assertAlmostEqual(self.S.weights(d).sum() / self.S.W, 1.0, places=9)
+
+    def test_normaliser_fixed_across_postures(self):
+        # MyoArm's abduction capacity at 110 deg elevation is larger than at Dewald's 80 deg;
+        # the effort of maximal abduction there exceeds 1 instead of being rescaled to 1
+        d = self._state({"shoulder_elv": 110, "elv_angle": 0, "elbow_flexion": 90}, rhythm=True)
+        w = self.S.weights(d)
+        C = self.S.matrix(d)
+        tgt = self.S.targets["elbow_flexor"][0]
+        self.assertGreater(w.sum(), self.S.W)
+        self.assertAlmostEqual(C[tgt] @ (w > 0), w.sum() / self.S.W, places=9)
+
+
 if __name__ == "__main__":
     unittest.main()

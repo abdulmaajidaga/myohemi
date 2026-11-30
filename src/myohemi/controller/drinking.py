@@ -37,7 +37,7 @@ import myohemi.kinematics.ik as ik
 from myohemi.controller.effort import effort_weights
 from myohemi.controller.posture import Posture
 from myohemi.data.audit import in_cohort, list_trials
-from myohemi.models.seated import seated_model
+from myohemi.models.seated import WRIST_JOINTS, seated_model
 from myohemi.utils.config import get_path
 
 PHASES = {"pick": 0, "drink": 1}           # index into the phase labels (Pick, Drink, Place)
@@ -147,7 +147,7 @@ def trial_tasks(group, trial):
 
 def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", starts=None, trunk_factor=1.0,
             weakness=None, rim_height=None, free_wrist=None, wrist_passive=False, neck_deg=NECK_SIP_DEG,
-            cocontraction=None, synergy=None):
+            cocontraction=None, synergy=None, hold_wrist=True):
     """Solve the seated model for one phase from each start; keep the lowest-cost
     solution that meets all constraints. Return predicted measures.
 
@@ -156,8 +156,10 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
     measured wrist; the wrist position is then a prediction. Pick is unchanged (wrist
     target, head neutral: no neck). cocontraction / synergy: gains for impairment.cocontraction
     / impairment.synergy, applied as a coupling in the statics (decision.md 14). free_wrist: None = free with a wrist target, pinned at
-    neutral for the sip (decision.md 13: freed, it goes to its range limits). neck_deg: the
-    head held at this angle for the sip (None: free)."""
+    neutral for the sip (decision.md 13: freed, it goes to its range limits). hold_wrist: a wrist
+    that is not free is held at neutral by its muscles (fixed coordinate, its equilibrium kept,
+    as the head); False = locked, the lock carrying the wrist torque (decision.md 14). neck_deg:
+    the head held at this angle for the sip (None: free)."""
     glass = glass_drink if phase == "drink" else 0.0
     rim = rim_height if phase == "drink" else None
     m = seated_model(task["s_upper"], task["s_fore"], glass_mass=glass, trunk_strength=trunk_strength,
@@ -171,7 +173,11 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
         free_wrist = rim is None
     if starts is None:
         starts = START_GRID if rim is None else SIP_START_GRID
-    fixed = {"neck_flexion": np.radians(neck_deg)} if rim is not None and neck_deg is not None else None
+    fixed = {"neck_flexion": np.radians(neck_deg)} if rim is not None and neck_deg is not None else {}
+    if not free_wrist and hold_wrist:              # held at neutral: angle fixed, equilibrium kept
+        free_wrist = True
+        fixed.update({j: 0.0 for j in WRIST_JOINTS})
+    fixed = fixed or None
     C = coupling_matrix_for(m, cocontraction)
     P = Posture(m, w=w, free_wrist=free_wrist, weights=effort_weights(m, effort, trunk_factor),
                 wrist_passive=wrist_passive, fixed=fixed, coupling=C, synergy=synergy)
