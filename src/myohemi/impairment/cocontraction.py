@@ -25,6 +25,7 @@ make explicitly, not a default.
 """
 from __future__ import annotations
 
+import mujoco
 import numpy as np
 
 from myohemi.impairment.coupling import LinearCoupling
@@ -80,3 +81,49 @@ class CoContraction(LinearCoupling):
     def __init__(self, m, gains=None, floor=None, groups=None):
         groups = groups or muscle_groups(m)[0]
         super().__init__(coupling_matrix(m, gains or {}, groups), floor_vector(m, floor or {}, groups))
+
+
+# ---------------------------------------------------------------- grip -> wrist co-contraction
+# (decision.md 14, user decision 2026-11-30.) While gripping, the long finger flexors also flex the
+# wrist, and the wrist extensors co-activate to hold it; the wrist flexors co-activate with the
+# extensors. In the MHH EMG (task 12, healthy medians): ECU 2.10 x FDS; FCR 0.54 x ECU, FCU 0.33 x
+# ECU; no stroke-healthy difference in any of them (p 0.44-0.86), so this is normal coupling in both
+# groups. Groups by anatomy, by name: muscle_groups labels each muscle by its largest action, which
+# files ECU under ulnar deviation, ECRL under radial deviation and the finger muscles under the wrist.
+FINGER_FLEXORS = ("FDS2", "FDS3", "FDS4", "FDS5", "FDP2", "FDP3", "FDP4", "FDP5")
+WRIST_EXTENSORS = ("ECRL", "ECRB", "ECU")         # only ECU is recorded; the radial extensors follow it
+WRIST_FLEXOR_TARGETS = ("FCR", "FCU")
+GRIP_WRIST_KEYS = ("wrist_extensor",) + WRIST_FLEXOR_TARGETS
+
+
+def grip_wrist_matrix(m, gains):
+    """(nu, nu) C with u_out = u + C u: the chain finger flexors -> wrist extensors (gain
+    gains["wrist_extensor"], per unit mean finger-flexor command) -> each wrist flexor (gains["FCR"],
+    gains["FCU"], per unit mean wrist-extensor drive, the coupled part included):
+    I + C = (I + C2)(I + C1)."""
+    unknown = set(gains) - set(GRIP_WRIST_KEYS)
+    if unknown:
+        raise KeyError(f"unknown grip-wrist gain(s) {sorted(unknown)}; allowed: {GRIP_WRIST_KEYS}")
+    for k, v in gains.items():
+        if v < 0:
+            raise ValueError(f"gain for {k} must be >= 0, got {v}")
+    ids = lambda names: [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_ACTUATOR, n) for n in names]
+    ff, we = ids(FINGER_FLEXORS), ids(WRIST_EXTENSORS)
+    if min(ff + we) < 0:
+        raise KeyError("model lacks a finger flexor or wrist extensor named in cocontraction")
+    C1, C2 = np.zeros((m.nu, m.nu)), np.zeros((m.nu, m.nu))
+    C1[np.ix_(we, ff)] = gains.get("wrist_extensor", 0.0) / len(ff)
+    for t in WRIST_FLEXOR_TARGETS:
+        C2[np.ix_(ids([t]), we)] = gains.get(t, 0.0) / len(we)
+    I = np.eye(m.nu)
+    return (I + C2) @ (I + C1) - I
+
+
+class GripWristCoupling(LinearCoupling):
+    """Grip -> wrist extensor -> wrist flexor co-activation (MyoSuite ExcitationStage)."""
+
+    name = "grip_wrist_cocontraction"
+    order = 75          # after the elbow co-contraction (70)
+
+    def __init__(self, m, gains=None):
+        super().__init__(grip_wrist_matrix(m, gains or {}))

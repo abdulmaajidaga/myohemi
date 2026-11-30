@@ -59,10 +59,16 @@ NECK_SIP_DEG = 10.0
 # synergy). No obligatory synergy in the healthy model: Ellis et al. 2007's controls keep their
 # elbow torque at every abduction level (user decision 2026-11-30). Stroke: Dewald weakness +
 # synergy 0.891 (Dewald & Beer 2001 paretic 0.85), no co-contraction excess.
+# Both groups hold the glass by friction (full contact grip, provisional mu 1.0) with normal
+# grip -> wrist co-contraction (finger flexors -> wrist extensors -> FCR / FCU), calibrated on the
+# healthy task-12 EMG (ECU/FDS 2.10, FCR/ECU 0.54, FCU/ECU 0.33; no stroke difference, §14).
+GRIP = {"friction": 1.0}
+GRIP_WRIST = {"wrist_extensor": 1.808, "FCR": 0.533, "FCU": 0.205}
 DEFICITS = {
-    "healthy": dict(cocontraction={("elbow_flexor", "elbow_extensor"): 0.250}),
+    "healthy": dict(cocontraction={("elbow_flexor", "elbow_extensor"): 0.250}, grip=GRIP, grip_wrist=GRIP_WRIST),
     "stroke": dict(cocontraction={("elbow_flexor", "elbow_extensor"): 0.250},   # no stroke excess (§14)
-                   synergy={"elbow_flexor": 0.891, "forearm_supinator": 0.891, "wrist_flexor": 0.891}),
+                   synergy={"elbow_flexor": 0.891, "forearm_supinator": 0.891, "wrist_flexor": 0.891},
+                   grip=GRIP, grip_wrist=GRIP_WRIST),
 }
 # Single-cohort stroke profile (decision.md 14): weakness and synergy both from Dewald & Beer
 # 2001's 8 patients (strength ratios Table 2, secondary elbow flexion Fig. 4).
@@ -147,7 +153,7 @@ def trial_tasks(group, trial):
 
 def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", starts=None, trunk_factor=1.0,
             weakness=None, rim_height=None, free_wrist=None, wrist_passive=False, neck_deg=NECK_SIP_DEG,
-            cocontraction=None, synergy=None, hold_wrist=True, grip=None):
+            cocontraction=None, synergy=None, hold_wrist=True, grip=None, grip_wrist=None):
     """Solve the seated model for one phase from each start; keep the lowest-cost
     solution that meets all constraints. Return predicted measures.
 
@@ -162,7 +168,9 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
     the head held at this angle for the sip (None: free). grip: {"friction": mu} -- the hand
     holds the glass in the power grasp (controller.grasp), its weight carried through friction at
     the contacts (mu: effective coefficient, safety margin included); None: the glass is a point
-    mass on the hand and the fingers are pinned (decision.md 14)."""
+    mass on the hand and the fingers are pinned (decision.md 14). grip_wrist: gains for
+    impairment.cocontraction.grip_wrist_matrix (finger flexors -> wrist extensors -> wrist flexors),
+    chained after the elbow co-contraction."""
     glass = glass_drink if phase == "drink" else 0.0
     rim = rim_height if phase == "drink" else None
     m = seated_model(task["s_upper"], task["s_fore"], glass_mass=0.0 if grip else glass, trunk_strength=trunk_strength,
@@ -182,6 +190,10 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
         fixed.update({j: 0.0 for j in WRIST_JOINTS})
     fixed = fixed or None
     C = coupling_matrix_for(m, cocontraction)
+    if grip_wrist:                                 # chained after co-contraction: (I + C_w)(I + C_cc)
+        from myohemi.impairment.cocontraction import grip_wrist_matrix
+        Cw = grip_wrist_matrix(m, grip_wrist)
+        C = Cw if C is None else (np.eye(m.nu) + Cw) @ (np.eye(m.nu) + C) - np.eye(m.nu)
     grasp_kw = {}
     if grip:
         from myohemi.controller.grasp import load_grasp
@@ -265,6 +277,8 @@ def _job(args):
                    neck_deg=np.nan if neck_deg is None else neck_deg,
                    **{f"k_{a}_{b}": v for (a, b), v in (extra.get("cocontraction") or {}).items()},
                    **{f"syn_{t}": v for t, v in (extra.get("synergy") or {}).items()},
+                   **{f"gw_{t}": v for t, v in (extra.get("grip_wrist") or {}).items()},
+                   **({"friction": extra["grip"]["friction"]} if extra.get("grip") else {}),
                    ok=res["ok"], cost=res["cost"], wrist_error_mm=res["wrist_error_mm"], residual=res["residual"])
         for k, v in res["pred"].items():
             row["pred_" + k] = v

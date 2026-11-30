@@ -104,5 +104,41 @@ class TestCoContraction(unittest.TestCase):
         np.testing.assert_allclose(act[groups["elbow_flexor"]], plain[groups["elbow_flexor"]], atol=1e-6)
 
 
+class TestGripWristCoupling(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.m = load()
+
+    def ids(self, names):
+        return [self.m.actuator(n).id for n in names]
+
+    def test_chain(self):
+        from myohemi.impairment.cocontraction import FINGER_FLEXORS, GripWristCoupling, WRIST_EXTENSORS
+        stage = GripWristCoupling(self.m, {"wrist_extensor": 2.0, "FCR": 0.5, "FCU": 0.3})
+        u = np.zeros(self.m.nu)
+        u[self.ids(FINGER_FLEXORS)] = 0.1
+        v = stage(u)
+        np.testing.assert_allclose(v[self.ids(WRIST_EXTENSORS)], 0.2)           # 2.0 x mean finger flexor
+        self.assertAlmostEqual(v[self.ids(["FCR"])[0]], 0.1)                  # 0.5 x extensor drive (coupled)
+        self.assertAlmostEqual(v[self.ids(["FCU"])[0]], 0.06)
+        self.assertEqual(stage.order, 75)
+
+    def test_wrist_extensor_command_drives_flexors_only(self):
+        from myohemi.impairment.cocontraction import GripWristCoupling, WRIST_EXTENSORS, FINGER_FLEXORS
+        stage = GripWristCoupling(self.m, {"wrist_extensor": 2.0, "FCR": 0.5})
+        u = np.zeros(self.m.nu)
+        u[self.ids(WRIST_EXTENSORS)] = 0.3
+        v = stage(u)
+        self.assertAlmostEqual(v[self.ids(["FCR"])[0]], 0.15)
+        np.testing.assert_allclose(v[self.ids(FINGER_FLEXORS)], 0.0)           # no reverse coupling
+
+    def test_rejects_unknown_and_negative(self):
+        from myohemi.impairment.cocontraction import grip_wrist_matrix
+        with self.assertRaises(KeyError):
+            grip_wrist_matrix(self.m, {"PL": 0.3})
+        with self.assertRaises(ValueError):
+            grip_wrist_matrix(self.m, {"FCR": -0.1})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -382,3 +382,48 @@ def run_ellis_dual_task(out_name="ellis_dual_task.csv"):
     os.makedirs(CALIB_DIR, exist_ok=True)
     T.round(4).to_csv(os.path.join(CALIB_DIR, out_name), index=False)
     return T
+
+
+# ---------------------------------------------------------------- grip -> wrist co-contraction (decision.md 14)
+# MHH EMG, task 12, healthy subject medians (no stroke difference): ECU per FDS, FCR and FCU per ECU.
+EMG_GRIP_WRIST = {("flexor_digitorum_superficialis", "extensor_carpi_ulnaris"): 2.10,
+                  ("extensor_carpi_ulnaris", "flexor_carpi_radialis"): 0.54,
+                  ("extensor_carpi_ulnaris", "flexor_carpi_ulnaris"): 0.33}
+GRIP_FRICTION = 1.0     # provisional (decision.md 14)
+
+
+def run_grip_wrist_grid(k_ext=(1.5, 2.5), k_flex=((0.4, 0.25), (0.7, 0.45)), jobs=None,
+                        out_name="grip_wrist_grid.csv"):
+    """Healthy first trials, Pick and Drink, grip on, healthy coupling (drinking.DEFICITS) plus the
+    grip -> wrist coupling at each (k_ext, (k_FCR, k_FCU)). Writes calib/<out_name>."""
+    from concurrent.futures import ProcessPoolExecutor
+    from myohemi.controller.drinking import (DEFICITS, NECK_SIP_DEG, RIM_HEIGHT_FROZEN, TRUNK_FACTOR_FROZEN, W_FROZEN,
+                                             _job, _one_thread, cohort_trials)
+    args = []
+    for ke in k_ext:
+        for kr, ku in k_flex:
+            extra = dict(DEFICITS["healthy"], grip={"friction": GRIP_FRICTION},
+                         grip_wrist={"wrist_extensor": ke, "FCR": kr, "FCU": ku})
+            for t in cohort_trials("healthy", first_only=True):
+                args.append(("healthy", t, W_FROZEN, 0.25, TRUNK_FACTOR_FROZEN, None, RIM_HEIGHT_FROZEN, ("pick", "drink"),
+                             NECK_SIP_DEG, extra))
+    with ProcessPoolExecutor(max_workers=jobs or os.cpu_count(), initializer=_one_thread) as ex:
+        rows = [r for rs in ex.map(_job, args) for r in rs]
+    T = pd.DataFrame(rows)
+    os.makedirs(CALIB_DIR, exist_ok=True)
+    T.round(5).to_csv(os.path.join(CALIB_DIR, out_name), index=False)
+    return T
+
+
+def channel_gains(T, pairs, by=()):
+    """Per subject: slope through the origin of channel b on channel a (received drive) over the
+    phases, as the EMG gain; returns subject medians per pair (and per `by` columns)."""
+    out = []
+    for (a, b) in pairs:
+        S = (T[T.ok].groupby(list(by) + ["subject"])
+             .apply(lambda g: float(g[f"pred_a_{b}"] @ g[f"pred_a_{a}"] / (g[f"pred_a_{a}"] @ g[f"pred_a_{a}"]))
+                    if (g[f"pred_a_{a}"] > 0).any() else np.nan)
+             .rename("gain").reset_index())
+        out.append(S.assign(pair=f"{b} per {a}"))
+    S = pd.concat(out, ignore_index=True)
+    return S, S.groupby(list(by) + ["pair"]).gain.median()
