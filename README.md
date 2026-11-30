@@ -71,9 +71,15 @@ folder names are dominant / tested limb (confirmed against the protocol paper).
 | `impairment/synergy.py` | Phase 1, mechanism 3 of 4. Flexor synergy: shoulder-abduction effort (torque-weighted command) recruits elbow, forearm, wrist and finger flexors; external rotation included, off by default. Shares the coupling stage with co-contraction. |
 | `impairment/spasticity.py` | Phase 1, mechanism 4 of 4. Spasticity: delayed TSRT stretch reflex (length + velocity threshold set as a joint angle) on the elbow flexors, as a MyoSuite env-aware stage; parameters still to set from literature. |
 | `models/seated.py` | Controller step 2: seated MyoArm (pelvis fixed, trunk joints at L5 with direction-specific torque actuators from Danneskiold-Samsøe 2009 / Pan 2025, head mass to de Leva 1996, optional glass and left arm), same per-subject scaling as the IK. |
+| `impairment/strength.py` | Per-muscle strength fitted to measured paretic strength per joint action; the stroke model uses Dewald & Beer 2001's patients (`profile="dewald"`). |
+| `controller/posture.py` | Static posture solver: effort + force reserve (Faity 2024) under static equilibrium, coupling deficits in the statics, reserve slack; inner problem convex (dual Newton), posture by SLSQP. |
+| `controller/drinking.py` | Pick (measured wrist target) and Drink (task-defined sip: lips on the glass rim) per trial; `DEFICITS` = the core model, `EXTENSIONS["grip"]` = contact grip + grip → wrist coupling (switchable); `run_full` → `output/posture/full_model.csv`. |
+| `controller/calibrate.py`, `controller/grasp.py` | Calibrations (healthy grid, co-contraction and synergy gains, Ellis et al. 2007 dual task, grip → wrist gains, friction sensitivity); power grasp of the glass (extension). |
+| `analysis/emg_pattern.py`, `analysis/drink_diagnostic.py` | Model vs MHH EMG (stroke / healthy per channel); why the model does not lower the arm at Drink. |
 | `envs/` | **Empty.** |
 
-**Every decision from the raw files to the IK, with its evidence, is in
+**Where the model stands against the data, what is open and what is parked:
+[`notes/status.md`](notes/status.md).** **Every decision, with its evidence, is in
 [`notes/decision.md`](notes/decision.md).** Read it before changing a stage.
 
 ### Problems with the rejected manuscript
@@ -121,6 +127,8 @@ patterns — and which deficit matters most?
 - IK on MyoArm, validated against the reference angles (stage 4).
 - Weakness mechanisms (`impairment/weakness.py`), MyoSuite-compatible.
 - Co-contraction mechanism (`impairment/cocontraction.py`); EMG audited, normalised, and elbow co-contraction measured in the patients.
+- Flexor synergy and spasticity mechanisms; weakness fitted to Dewald & Beer 2001's patients.
+- Static posture controller calibrated on the healthy subjects; core stroke model (weakness + synergy + co-contraction) run on all trials, with the EMG comparison (`notes/status.md`).
 
 ### Step 1 — Deficits, parameterised from the literature
 All four as independent, switchable modifiers on MyoSuite's extension points.

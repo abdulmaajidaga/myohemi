@@ -53,6 +53,35 @@ def run(jobs=None, groups=("stroke",)):
     return T
 
 
+def _neck(args):
+    group, trial, model, neck = args
+    task = trial_tasks(group, trial)
+    meas = task["phases"]["drink"]["measured"]
+    weakness, deficits = (None, DEFICITS["healthy"]) if model == "healthy" else (WEAKNESS_PROFILE, DEFICITS["stroke"])
+    r = predict(task, "drink", W_FROZEN, 0.25, trunk_factor=TRUNK_FACTOR_FROZEN, weakness=weakness,
+                rim_height=RIM_HEIGHT_FROZEN, neck_deg=neck, **deficits)
+    row = dict(group=group, trial=trial, subject=trial.split("_")[0], model=model,
+               neck_setting="free" if neck is None else neck, ok=r["ok"], cost=r["cost"])
+    row.update({f"pred_{k}": r["pred"].get(k, np.nan) for k in MEASURES})
+    row.update({f"meas_{k}": meas.get(k, np.nan) for k in MEASURES})
+    return row
+
+
+def run_neck(necks=(None, 20.0, 30.0, 40.0), jobs=None, groups=("healthy", "stroke")):
+    """The sip with the head held at other flexion angles (or free; NECK_SIP_DEG = 10 is the main
+    run): how far the arm comes down as the head comes down to the glass. MHH has no head
+    markers, so the patients' head angle is unknown; this gives the head flexion that would
+    account for their lowered arm, a prediction to test."""
+    args = [(g, t, model, n) for g in groups for t in cohort_trials(g, first_only=True)
+            for model in (("healthy",) if g == "healthy" else ("healthy", "stroke")) for n in necks]
+    with ProcessPoolExecutor(max_workers=jobs or os.cpu_count(), initializer=_one_thread) as ex:
+        T = pd.DataFrame(list(ex.map(_neck, args)))
+    out = os.path.join(get_path("output_dir"), "posture", "diagnostics", "drink_neck_sweep.csv")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    T.round(5).to_csv(out, index=False)
+    return T
+
+
 def summary(T):
     """Per model: free vs held means, and the cost of holding the measured elevation."""
     cols = ["cost", "pred_shoulder_elv", "pred_elv_angle", "pred_elbow_flexion", "pred_trunk_forward",
