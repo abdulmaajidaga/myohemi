@@ -59,17 +59,29 @@ NECK_SIP_DEG = 10.0
 # synergy). No obligatory synergy in the healthy model: Ellis et al. 2007's controls keep their
 # elbow torque at every abduction level (user decision 2026-11-30). Stroke: Dewald weakness +
 # synergy 0.891 (Dewald & Beer 2001 paretic 0.85), no co-contraction excess.
-# Both groups hold the glass by friction (full contact grip, provisional mu 1.0) with normal
-# grip -> wrist co-contraction (finger flexors -> wrist extensors -> FCR / FCU), calibrated on the
-# healthy task-12 EMG (ECU/FDS 2.10, FCR/ECU 0.54, FCU/ECU 0.33; no stroke difference, §14).
+# Core model (decision.md 14, reorganisation 2026-12-01): weakness, synergy and elbow
+# co-contraction; the glass is a point mass on the hand and the fingers are pinned.
+DEFICITS = {
+    "healthy": dict(cocontraction={("elbow_flexor", "elbow_extensor"): 0.250}),
+    "stroke": dict(cocontraction={("elbow_flexor", "elbow_extensor"): 0.250},   # no stroke excess (§14)
+                   synergy={"elbow_flexor": 0.891, "forearm_supinator": 0.891, "wrist_flexor": 0.891}),
+}
+# Extensions, switchable, outside the core model (reported as sensitivity analyses):
+# "grip": the glass held by friction in the full contact grasp (mu 1.0, provisional: it sets the
+# stroke grip and the Pick elbow through the commands, §14) with normal grip -> wrist
+# co-contraction (finger flexors -> wrist extensors -> FCR / FCU), calibrated on the healthy
+# task-12 EMG (ECU/FDS 2.10, FCR/ECU 0.54, FCU/ECU 0.33; no stroke difference, §14).
 GRIP = {"friction": 1.0}
 GRIP_WRIST = {"wrist_extensor": 1.808, "FCR": 0.533, "FCU": 0.205}
-DEFICITS = {
-    "healthy": dict(cocontraction={("elbow_flexor", "elbow_extensor"): 0.250}, grip=GRIP, grip_wrist=GRIP_WRIST),
-    "stroke": dict(cocontraction={("elbow_flexor", "elbow_extensor"): 0.250},   # no stroke excess (§14)
-                   synergy={"elbow_flexor": 0.891, "forearm_supinator": 0.891, "wrist_flexor": 0.891},
-                   grip=GRIP, grip_wrist=GRIP_WRIST),
-}
+EXTENSIONS = {"grip": dict(grip=GRIP, grip_wrist=GRIP_WRIST)}
+
+
+def deficits(group, extensions=()):
+    """The group's coupling deficits (drinking.DEFICITS) plus the named EXTENSIONS."""
+    out = dict(DEFICITS[group])
+    for e in extensions:
+        out.update(EXTENSIONS[e])
+    return out
 # Single-cohort stroke profile (decision.md 14): weakness and synergy both from Dewald & Beer
 # 2001's 8 patients (strength ratios Table 2, secondary elbow flexion Fig. 4).
 WEAKNESS_PROFILE = "dewald"
@@ -153,7 +165,7 @@ def trial_tasks(group, trial):
 
 def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", starts=None, trunk_factor=1.0,
             weakness=None, rim_height=None, free_wrist=None, wrist_passive=False, neck_deg=NECK_SIP_DEG,
-            cocontraction=None, synergy=None, hold_wrist=True, grip=None, grip_wrist=None):
+            cocontraction=None, synergy=None, hold_wrist=True, grip=None, grip_wrist=None, fix=None):
     """Solve the seated model for one phase from each start; keep the lowest-cost
     solution that meets all constraints. Return predicted measures.
 
@@ -170,7 +182,8 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
     the contacts (mu: effective coefficient, safety margin included); None: the glass is a point
     mass on the hand and the fingers are pinned (decision.md 14). grip_wrist: gains for
     impairment.cocontraction.grip_wrist_matrix (finger flexors -> wrist extensors -> wrist flexors),
-    chained after the elbow co-contraction."""
+    chained after the elbow co-contraction. fix: {coordinate: degrees} held at these values
+    (diagnostics, e.g. the measured shoulder elevation)."""
     glass = glass_drink if phase == "drink" else 0.0
     rim = rim_height if phase == "drink" else None
     m = seated_model(task["s_upper"], task["s_fore"], glass_mass=0.0 if grip else glass, trunk_strength=trunk_strength,
@@ -188,6 +201,7 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
     if not free_wrist and hold_wrist:              # held at neutral: angle fixed, equilibrium kept
         free_wrist = True
         fixed.update({j: 0.0 for j in WRIST_JOINTS})
+    fixed.update({k: np.radians(v) for k, v in (fix or {}).items()})
     fixed = fixed or None
     C = coupling_matrix_for(m, cocontraction)
     if grip_wrist:                                 # chained after co-contraction: (I + C_w)(I + C_cc)
@@ -338,12 +352,13 @@ def run_sip(jobs=None, out_name=None, rim_height=RIM_HEIGHT_FROZEN, neck_deg=NEC
     return T
 
 
-def run_full(jobs=None, out_name="full_model.csv", phases=("pick", "drink")):
-    """Healthy model (normal coupling) on all healthy trials; stroke model (McCrea weakness +
-    stroke coupling) on all stroke trials; plus the stroke trials with the healthy model as the
-    no-deficit reference (decision.md 14)."""
-    configs = [("healthy", None, DEFICITS["healthy"]), ("stroke", None, DEFICITS["healthy"]),
-               ("stroke", WEAKNESS_PROFILE, DEFICITS["stroke"])]
+def run_full(jobs=None, out_name="full_model.csv", phases=("pick", "drink"), extensions=()):
+    """Healthy model (normal coupling) on all healthy trials; stroke model (weakness + stroke
+    coupling) on all stroke trials; plus the stroke trials with the healthy model as the
+    no-deficit reference (decision.md 14). extensions: names in EXTENSIONS (e.g. ("grip",)),
+    added to every configuration."""
+    configs = [("healthy", None, deficits("healthy", extensions)), ("stroke", None, deficits("healthy", extensions)),
+               ("stroke", WEAKNESS_PROFILE, deficits("stroke", extensions))]
     args = [(g, t, W_FROZEN, 0.25, TRUNK_FACTOR_FROZEN, wk, RIM_HEIGHT_FROZEN, tuple(phases), NECK_SIP_DEG, extra)
             for g, wk, extra in configs for t in cohort_trials(g)]
     with ProcessPoolExecutor(max_workers=jobs or os.cpu_count(), initializer=_one_thread) as ex:

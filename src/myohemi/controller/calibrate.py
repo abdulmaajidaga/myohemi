@@ -435,12 +435,12 @@ def run_friction_sensitivity(mus=(0.5, 0.75, 1.25), jobs=None, out_name="frictio
     (weakness + stroke coupling) on stroke trials, each at friction coefficients `mus`
     (drinking.DEFICITS otherwise; mu 1.0 is the full run). Writes calib/<out_name>."""
     from concurrent.futures import ProcessPoolExecutor
-    from myohemi.controller.drinking import (DEFICITS, NECK_SIP_DEG, RIM_HEIGHT_FROZEN, TRUNK_FACTOR_FROZEN, W_FROZEN,
-                                             WEAKNESS_PROFILE, _job, _one_thread, cohort_trials)
+    from myohemi.controller.drinking import (NECK_SIP_DEG, RIM_HEIGHT_FROZEN, TRUNK_FACTOR_FROZEN, W_FROZEN,
+                                             WEAKNESS_PROFILE, _job, _one_thread, cohort_trials, deficits)
     args = []
     for mu in mus:
         for group, wk in (("healthy", None), ("stroke", WEAKNESS_PROFILE)):
-            extra = dict(DEFICITS[group], grip={"friction": mu})
+            extra = dict(deficits(group, ("grip",)), grip={"friction": mu})
             for t in cohort_trials(group, first_only=True):
                 args.append((group, t, W_FROZEN, 0.25, TRUNK_FACTOR_FROZEN, wk, RIM_HEIGHT_FROZEN, ("pick", "drink"),
                              NECK_SIP_DEG, extra))

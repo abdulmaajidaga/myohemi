@@ -1,0 +1,78 @@
+"""
+Why the model does not lower the arm at Drink (decision.md 14, reorganisation 2026-12-01).
+
+    python -m myohemi.analysis.drink_diagnostic     # -> output/posture/diagnostics/drink_lowered_arm.csv
+
+The patients drink with the shoulder 18.8 deg less elevated than the healthy subjects; the
+stroke model barely lowers it. For each patient's first trial, the sip (Drink) is solved with the
+healthy model and the stroke model (core deficits, drinking.DEFICITS), each (a) free and (b) with
+shoulder elevation held at the patient's measured value. The cost difference (b) - (a) is the
+price the model puts on the patients' lowered arm; the rest of solution (b) shows how the model
+then keeps the lips on the rim (trunk, elbow, neck, wrist height).
+"""
+from __future__ import annotations
+
+import os
+from concurrent.futures import ProcessPoolExecutor
+
+import numpy as np
+import pandas as pd
+
+from myohemi.utils.config import get_path
+from myohemi.controller.drinking import (DEFICITS, NECK_SIP_DEG, RIM_HEIGHT_FROZEN, TRUNK_FACTOR_FROZEN, W_FROZEN,
+                                         WEAKNESS_PROFILE, _one_thread, cohort_trials, predict, trial_tasks)
+
+MEASURES = ("shoulder_elv", "elv_angle", "shoulder_rot", "elbow_flexion", "pro_sup", "trunk_forward", "trunk_lateral",
+            "trunk_axial", "trunk_displacement_mm", "wrist_up_mm", "wrist_forward_mm", "wrist_medial_mm", "neck_flexion",
+            "a_deltoid_clavicular", "a_biceps", "a_triceps")
+
+
+def _one(args):
+    group, trial, model, held = args
+    task = trial_tasks(group, trial)
+    meas = task["phases"]["drink"]["measured"]
+    weakness, deficits = (None, DEFICITS["healthy"]) if model == "healthy" else (WEAKNESS_PROFILE, DEFICITS["stroke"])
+    fix = {"shoulder_elv": meas["shoulder_elv"]} if held else None
+    r = predict(task, "drink", W_FROZEN, 0.25, trunk_factor=TRUNK_FACTOR_FROZEN, weakness=weakness,
+                rim_height=RIM_HEIGHT_FROZEN, neck_deg=NECK_SIP_DEG, fix=fix, **deficits)
+    row = dict(group=group, trial=trial, subject=trial.split("_")[0], model=model, shoulder_held=held,
+               ok=r["ok"], cost=r["cost"], residual=r["residual"])
+    row.update({f"pred_{k}": r["pred"].get(k, np.nan) for k in MEASURES})
+    row.update({f"meas_{k}": meas.get(k, np.nan) for k in MEASURES})
+    return row
+
+
+def run(jobs=None, groups=("stroke",)):
+    args = [(g, t, model, held) for g in groups for t in cohort_trials(g, first_only=True)
+            for model in ("healthy", "stroke") for held in (False, True)]
+    with ProcessPoolExecutor(max_workers=jobs or os.cpu_count(), initializer=_one_thread) as ex:
+        T = pd.DataFrame(list(ex.map(_one, args)))
+    out = os.path.join(get_path("output_dir"), "posture", "diagnostics", "drink_lowered_arm.csv")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    T.round(5).to_csv(out, index=False)
+    return T
+
+
+def summary(T):
+    """Per model: free vs held means, and the cost of holding the measured elevation."""
+    cols = ["cost", "pred_shoulder_elv", "pred_elv_angle", "pred_elbow_flexion", "pred_trunk_forward",
+            "pred_neck_flexion", "pred_wrist_up_mm", "pred_a_deltoid_clavicular", "meas_shoulder_elv",
+            "meas_elbow_flexion", "meas_trunk_forward", "meas_wrist_up_mm"]
+    S = T[T.ok].groupby(["model", "shoulder_held"])[cols].mean()
+    W = T.pivot_table(index=["subject", "model"], columns="shoulder_held", values="cost")
+    W["price"] = W[True] - W[False]
+    W["price_pct"] = 100 * W["price"] / W[False]
+    return S, W
+
+
+def main():
+    T = run()
+    S, W = summary(T)
+    pd.set_option("display.width", 250)
+    print(T.groupby(["model", "shoulder_held"]).ok.agg(["sum", "count"]))
+    print(S.round(2).T.to_string())
+    print(W.round(3).to_string())
+
+
+if __name__ == "__main__":
+    main()
