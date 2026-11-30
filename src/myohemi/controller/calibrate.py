@@ -161,7 +161,7 @@ def calibrate_neck(rim_mm=RIM_NOMINAL_MM):
 
 # ---------------------------------------------------------------- co-contraction (decision.md 14)
 ELBOW_PAIR = ("elbow_flexor", "elbow_extensor")
-EMG_ELBOW_GAIN = {"healthy": 0.25, "stroke": 0.70}      # cocontraction_emg, task 12, subject means
+EMG_ELBOW_GAIN = {"healthy": 0.25, "stroke": 0.70}      # cocontraction_emg, task 12: median over subjects (of trial means)
 
 
 def run_cocontraction_grid(healthy_k=(0.15, 0.25, 0.35), stroke_k=(0.5, 0.7, 0.9), jobs=None):
