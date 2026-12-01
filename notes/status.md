@@ -64,6 +64,10 @@ Miller severity, while the MHH patients have good hands (16–20 of 20, FMA Part
 1. Drink: the shoulder stays 12° too high and the trunk leans sideways (−11.5°). Neck freed
    (option a, 2026-12-01); next candidate: forward head translation (option b, a second neck DOF),
    which needs a literature anchor for its stiffness.
+   **Cause of the lean (2026-12-01): the synergy.** Synergy only −24°, weakness only −6° (as healthy). Leaning
+   left cuts the synergy trigger by 25% (0.40 → 0.30) at the same gravity load: less pectoralis
+   antagonism, so less abductor drive, so less involuntary flexion to fight. Forward head (free,
+   40 mm): shoulder −8° in both models, lean only −18 → −15°.
 2. Healthy Drink: hand 24 mm low (forward and shoulder match); not a rim-height effect (refitted 35 mm, flat).
 3. Synergy linear in effort: fails Ellis et al. 2007's submaximal dual task (§14).
 4. Stroke elbow co-contraction 0.25 in the model vs 0.70 in the EMG.
