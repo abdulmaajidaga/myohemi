@@ -134,6 +134,41 @@ def run_elevation(elevations=(45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 75.0), jobs=No
     return T
 
 
+def _protract(args):
+    group, trial, model, d_mm = args
+    from myohemi.models import seated
+    x, y, z = seated.MOUTH
+    seated.MOUTH = (x, y - d_mm / 1000.0, z)           # anterior = -Y: the lips moved forward on the head
+    try:
+        task = trial_tasks(group, trial)
+        meas = task["phases"]["drink"]["measured"]
+        weakness, deficits = (None, DEFICITS["healthy"]) if model == "healthy" else (WEAKNESS_PROFILE, DEFICITS["stroke"])
+        r = predict(task, "drink", W_FROZEN, 0.25, trunk_factor=TRUNK_FACTOR_FROZEN, weakness=weakness,
+                    rim_height=RIM_HEIGHT_FROZEN, **deficits)
+    finally:
+        seated.MOUTH = (x, y, z)
+    row = dict(group=group, trial=trial, subject=trial.split("_")[0], model=model, mouth_forward_mm=d_mm, ok=r["ok"],
+               cost=r["cost"])
+    row.update({f"pred_{k}": r["pred"].get(k, np.nan) for k in MEASURES})
+    row.update({f"meas_{k}": meas.get(k, np.nan) for k in MEASURES})
+    return row
+
+
+def run_protraction(shifts=(0.0, 20.0, 40.0), jobs=None):
+    """Upper bound for a forward head (protraction): the lips moved forward on the head by d mm
+    (free: no neck-muscle cost, head mass not moved), core neck and rim. Patients' first trials,
+    healthy and stroke models. If even a free forward head does not lower the stroke model's
+    shoulder or remove its sideways lean, modelling protraction cannot."""
+    args = [("stroke", t, model, d) for t in cohort_trials("stroke", first_only=True)
+            for model in ("healthy", "stroke") for d in shifts]
+    with ProcessPoolExecutor(max_workers=jobs or os.cpu_count(), initializer=_one_thread) as ex:
+        T = pd.DataFrame(list(ex.map(_protract, args)))
+    out = os.path.join(get_path("output_dir"), "posture", "diagnostics", "drink_protraction_bound.csv")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    T.round(5).to_csv(out, index=False)
+    return T
+
+
 def summary(T):
     """Per model: free vs held means, and the cost of holding the measured elevation."""
     cols = ["cost", "pred_shoulder_elv", "pred_elv_angle", "pred_elbow_flexion", "pred_trunk_forward",
