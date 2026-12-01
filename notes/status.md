@@ -13,31 +13,34 @@ drinking, reproduce how the MHH patients move, and which deficit matters most?
 | Part | Setting | Anchor |
 |---|---|---|
 | Controller | static posture, effort + force reserve (w 0.3, trunk factor 3), reserve slack | calibrated on 18 healthy subjects (§11c–d) |
-| Task | Pick: the measured wrist target. Drink: task-defined sip, lips on the rim, neck held at 10°, wrist held at neutral | §13, §14 |
+| Task | Pick: the measured wrist target. Drink: task-defined sip, lips on the rim (rim 35 mm above the MCP line), neck free (head flexion predicted), wrist held at neutral | §13, §14 (neck freed 2026-12-01) |
 | Weakness | per-muscle strength fitted to Dewald & Beer 2001's patients | Table 2 |
 | Flexor synergy | stroke only, gain 0.891 on elbow flexors, supinator, wrist + finger flexors, triggered by the moment that lifts the arm | Dewald & Beer 2001 Fig. 4 (0.85); finger part matches Miller & Dewald 2012 |
 | Co-contraction | elbow flexor → extensor 0.250, both groups | MHH healthy EMG gain 0.25 |
 | Glass | 0.25 kg point mass on the hand, fingers pinned | |
 
-`drinking.run_full()` → `output/posture/full_model.csv` (176/176 ok, 32 min).
+`drinking.run_full()` → `output/posture/full_model.csv` (176/176 ok, 50 min). Neck at 10°, rim 50 mm (before 2026-12-01): `full_model_neck10.csv`.
 
 ## Results: stroke − healthy (subject means)
 
 | Phase | Measure | Measured (p) | Model, no deficit | Model, full |
 |---|---|---|---|---|
-| Drink | shoulder elevation | **−18.8° (0.009)** | +0.2° | −3.2° |
-| Drink | wrist height | **−77 mm (0.002)** | +0 mm | −25 mm |
-| Drink | wrist forward | +36 mm (0.029) | +2 mm | −6 mm |
-| Drink | trunk lateral | +0.1° (0.88) | −0.1° | **−14.6°** (spurious) |
+| Drink | shoulder elevation | **−18.8° (0.009)** | +0.4° | −7.4° |
+| Drink | wrist height | **−77 mm (0.002)** | −1 mm | −47 mm (stroke 35 mm, patients 28) |
+| Drink | wrist forward | +36 mm (0.029) | +1 mm | −12 mm |
+| Drink | trunk lateral | +0.1° (0.88) | −0.1° | **−12.3°** (spurious) |
+| Drink | neck flexion | not measured | +1.3° | +16.9° (stroke 37°, healthy 20°) |
 | Pick | elbow flexion | +15.8° (0.012) | +9.5° | +6.0° |
 | Pick | shoulder elevation | −4.6° (0.13) | −4.6° | −3.4° |
 | Pick | trunk forward | +1.3° (0.012) | −0.7° | +0.2° |
 
 Pick follows the measured wrist target, which already carries the patients' strategy, so Pick
-tests little. **Drink is the real test, and the model fails it as run.**
+tests little. **Drink is the real test.** With the neck free the stroke hand reaches the patients' height,
+but by head flexion, elbow flexion and sideways lean, not by the patients' 19° lower shoulder. The
+healthy model's hand is 24 mm below the healthy subjects' at every rim height (refitted: 35 mm).
 
-EMG, stroke / healthy per channel (MHH task 12 vs model): deltoid 1.19 vs 0.66, biceps 1.16 vs
-7.0, triceps 3.6 vs 9.3, forearm channels 1.4–3.0 vs 4–22 (healthy forearm model activity
+EMG, stroke / healthy per channel (MHH task 12 vs model): deltoid 1.19 vs 0.62, biceps 1.16 vs
+6.7, triceps 3.6 vs 7.6, forearm channels 1.4–3.0 vs 6.6–214 (healthy forearm model activity
 near 0). Rank correlation ρ 0.43 (p 0.29). The forearm overshoot is the synergy at Dewald /
 Miller severity, while the MHH patients have good hands (16–20 of 20, FMA Part C + 3 items).
 
@@ -58,10 +61,10 @@ Miller severity, while the MHH patients have good hands (16–20 of 20, FMA Part
 
 ## Open, in order of importance for the paper
 
-1. Drink: the head. Options: (a) free the neck (head flexion a prediction); (b) give the head a
-   forward translation (a second neck DOF: protraction); (c) define Drink by the measured wrist
-   (as Pick) and report the head as what the model needs. User decision.
-2. Drink: the sideways trunk lean the model uses instead of a lower head (follows from 1).
+1. Drink: the shoulder stays 12° too high and the trunk leans sideways (−11.5°). Neck freed
+   (option a, 2026-12-01); next candidate: forward head translation (option b, a second neck DOF),
+   which needs a literature anchor for its stiffness.
+2. Healthy Drink: hand 24 mm low (forward and shoulder match); not a rim-height effect (refitted 35 mm, flat).
 3. Synergy linear in effort: fails Ellis et al. 2007's submaximal dual task (§14).
 4. Stroke elbow co-contraction 0.25 in the model vs 0.70 in the EMG.
 

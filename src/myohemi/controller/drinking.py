@@ -52,8 +52,14 @@ W_FROZEN, TRUNK_FACTOR_FROZEN = 0.3, 3.0
 # (leave-one-subject-out, grip at mid-glass): +10 deg (bowed). Nakatake et al. 2023's healthy
 # change (-31.3 deg, tipped back) fitted the MHH arms worst. The grip (rim height) is the nominal
 # mid-glass, not calibrated (head and grip act alike on the arm; only one can be fitted).
-RIM_HEIGHT_FROZEN = 0.050
+RIM_HEIGHT_FROZEN = 0.035   # refitted with the neck free (2026-12-01; leave-one-out 15/18, decision.md 14);
+                            # 50 mm (nominal mid-glass) was used with the neck held at 10 deg
 NECK_SIP_DEG = 10.0
+# Core model (user decision 2026-12-01, option 1 of the Drink head diagnostic): the neck is free at
+# the sip, so head flexion is a prediction. The fixed 10 deg (healthy calibration) suppressed the
+# stroke model's head-down compensation (decision.md 14, Drink diagnostic). NECK_SIP_DEG stays for
+# the calibrations that were run with it.
+NECK_CORE = None
 # Coupling deficits (decision.md 14), stages chained (synergy, then co-contraction). Normal
 # co-contraction in both groups: 0.250 (healthy EMG gain, median 0.25; calibrated without a
 # synergy). No obligatory synergy in the healthy model: Ellis et al. 2007's controls keep their
@@ -164,7 +170,7 @@ def trial_tasks(group, trial):
 
 
 def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", starts=None, trunk_factor=1.0,
-            weakness=None, rim_height=None, free_wrist=None, wrist_passive=False, neck_deg=NECK_SIP_DEG,
+            weakness=None, rim_height=None, free_wrist=None, wrist_passive=False, neck_deg=NECK_CORE,
             cocontraction=None, synergy=None, hold_wrist=True, grip=None, grip_wrist=None, fix=None):
     """Solve the seated model for one phase from each start; keep the lowest-cost
     solution that meets all constraints. Return predicted measures.
@@ -277,7 +283,7 @@ def muscle_activations(m, P, u, x):
 
 def _job(args):
     group, trial, w, glass, trunk_factor, weakness, rim_height, phases, *rest = args
-    neck_deg = rest[0] if rest else NECK_SIP_DEG
+    neck_deg = rest[0] if rest else NECK_CORE
     extra = rest[1] if len(rest) > 1 else {}             # e.g. cocontraction / synergy gains
     task = trial_tasks(group, trial)
     rows = []
@@ -342,7 +348,7 @@ def run_sip(jobs=None, out_name=None, rim_height=RIM_HEIGHT_FROZEN, neck_deg=NEC
     """Task-defined Drink with the frozen controller and rim height: all healthy trials, and the
     stroke trials without deficits and with McCrea weakness (decision.md 13)."""
     configs = [("healthy", None), ("stroke", None), ("stroke", "mccrea")]
-    out_name = out_name or f"sip_frozen_rim{1000 * rim_height:g}_neck{neck_deg:g}.csv"
+    out_name = out_name or f"sip_frozen_rim{1000 * rim_height:g}_neck{'free' if neck_deg is None else f'{neck_deg:g}'}.csv"
     args = [(g, t, W_FROZEN, 0.25, TRUNK_FACTOR_FROZEN, wk, rim_height, ("drink",), neck_deg)
             for g, wk in configs for t in cohort_trials(g)]
     with ProcessPoolExecutor(max_workers=jobs or os.cpu_count(), initializer=_one_thread) as ex:
@@ -359,7 +365,7 @@ def run_full(jobs=None, out_name="full_model.csv", phases=("pick", "drink"), ext
     added to every configuration."""
     configs = [("healthy", None, deficits("healthy", extensions)), ("stroke", None, deficits("healthy", extensions)),
                ("stroke", WEAKNESS_PROFILE, deficits("stroke", extensions))]
-    args = [(g, t, W_FROZEN, 0.25, TRUNK_FACTOR_FROZEN, wk, RIM_HEIGHT_FROZEN, tuple(phases), NECK_SIP_DEG, extra)
+    args = [(g, t, W_FROZEN, 0.25, TRUNK_FACTOR_FROZEN, wk, RIM_HEIGHT_FROZEN, tuple(phases), NECK_CORE, extra)
             for g, wk, extra in configs for t in cohort_trials(g)]
     with ProcessPoolExecutor(max_workers=jobs or os.cpu_count(), initializer=_one_thread) as ex:
         rows = [r for rs in ex.map(_job, args) for r in rs]

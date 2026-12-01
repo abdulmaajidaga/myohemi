@@ -84,12 +84,16 @@ RIM_MEASURES = ("wrist_medial_mm", "wrist_forward_mm", "wrist_up_mm")
 
 
 def run_rim_grid(grid=RIM_GRID_MM, jobs=None):
-    """Healthy, first trial per subject, Drink only, task-defined (sip) at each rim height;
-    one process pool over all (height, trial) jobs. Writes one csv per height."""
+    """Healthy, first trial per subject, Drink only, task-defined (sip) at each rim height, with
+    the healthy core model (drinking.DEFICITS["healthy"], neck drinking.NECK_CORE: free);
+    one process pool over all (height, trial) jobs. Writes one csv per height. Earlier grids:
+    calib/rim_neck_free/ (2026-11-27, no co-contraction), calib/rim_neck_m31/ (head -31.3 deg)."""
     from concurrent.futures import ProcessPoolExecutor
-    from myohemi.controller.drinking import TRUNK_FACTOR_FROZEN, W_FROZEN, _job, _one_thread, cohort_trials
+    from myohemi.controller.drinking import (DEFICITS, NECK_CORE, TRUNK_FACTOR_FROZEN, W_FROZEN, _job, _one_thread,
+                                             cohort_trials)
     trials = cohort_trials("healthy", first_only=True)
-    args = [("healthy", t, W_FROZEN, 0.25, TRUNK_FACTOR_FROZEN, None, h / 1000.0, ("drink",)) for h in grid for t in trials]
+    args = [("healthy", t, W_FROZEN, 0.25, TRUNK_FACTOR_FROZEN, None, h / 1000.0, ("drink",), NECK_CORE,
+             DEFICITS["healthy"]) for h in grid for t in trials]
     with ProcessPoolExecutor(max_workers=jobs or os.cpu_count(), initializer=_one_thread) as ex:
         rows = [r for rs in ex.map(_job, args) for r in rs]
     T = pd.DataFrame(rows)
