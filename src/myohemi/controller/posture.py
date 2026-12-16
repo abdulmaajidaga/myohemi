@@ -81,6 +81,11 @@ RHO = 1e5            # cost per (Nm)^2 of unbalanced generalised force (reserve 
 # this tiny cost per N^2 only keeps the inner problem's dual smooth (a numerical device, like the
 # reserve slack; results are checked insensitive to it).
 EPS_CONTACT = 1e-4
+# Saturating flexor synergy (bench sensitivity mode, Posture(synergy_mode="saturating")): drive
+# g * min(e / e_s, 1). Free fit to Ellis et al. 2007's dual task with cohort-consistent elbow
+# strength (extension/flexion 0.63; decision.md 14, 'Criterion correction and the saturating-synergy
+# fit'). Not the core model: the linear synergy is.
+SATURATING_G, SATURATING_E_S = 0.60, 0.10
 FRICTION_DIRECTIONS = 4   # friction cone as a pyramid: normal +- mu along two tangents
 
 
@@ -88,8 +93,17 @@ class Posture:
     """Kinematics, statics and the nested optimisation on a seated model."""
 
     def __init__(self, m, w=1.0, free_wrist=False, weights=None, trunk_passive=True, wrist_passive=False,
-                 fixed=None, coupling=None, synergy=None, grasp=None, glass_load=0.0, friction=None, assist=None):
-        """assist: an exoskeleton assistance law (bench.assist), a callable assist(P, x) ->
+                 fixed=None, coupling=None, synergy=None, grasp=None, glass_load=0.0, friction=None, assist=None,
+                 synergy_mode="linear", synergy_params=None):
+        """synergy_mode: form of the flexor synergy (with synergy=gains). "linear" (default, the core
+        model): involuntary drive k * e on the targets, e the abduction effort (PostureSynergy);
+        results bit-identical to the code without this option. "saturating" (bench sensitivity
+        mode, decision.md 14 'Criterion correction and the saturating-synergy fit'): drive
+        K = g * min(e / e_s, 1) on the same targets (the gains dict only selects the groups, those
+        with gain > 0; the amplitude is g), synergy_params = {"g": SATURATING_G, "e_s":
+        SATURATING_E_S} by default. See _saturating_fixed_point.
+
+        assist: an exoskeleton assistance law (bench.assist), a callable assist(P, x) ->
         {joint name: torque (Nm)} evaluated at every posture x the statics see (see assist_force).
         None (default): no assistance, results bit-identical to the code without this option.
 
@@ -151,6 +165,31 @@ class Posture:
         if synergy:
             from myohemi.impairment.synergy import PostureSynergy
             self.synergy = PostureSynergy(m, synergy)
+        if synergy_mode not in ("linear", "saturating"):
+            raise ValueError(f"synergy_mode must be 'linear' or 'saturating', not {synergy_mode!r}")
+        self.synergy_mode = synergy_mode
+        self.sat = None                                    # saturating synergy: last fixed point
+        if synergy_mode == "saturating":
+            if self.synergy is None:
+                raise ValueError("synergy_mode='saturating' needs synergy gains (the target groups)")
+            if grasp:
+                raise NotImplementedError("saturating synergy written for the point-mass glass only")
+            prm = {"g": SATURATING_G, "e_s": SATURATING_E_S, **(synergy_params or {})}
+            if set(prm) != {"g", "e_s"} or prm["g"] < 0 or prm["e_s"] <= 0:
+                raise ValueError(f"synergy_params must be {{'g' >= 0, 'e_s' > 0}}, got {synergy_params}")
+            self.sat_g, self.sat_es = float(prm["g"]), float(prm["e_s"])
+            # unit drive on the targets of each group with gain > 0, as PostureSynergy.matrix adds
+            # its row once per group (a muscle in two groups would get it twice)
+            pos = {int(i): k for k, i in enumerate(self.act)}
+            self.kind = np.zeros(len(self.act))
+            for t, k in self.synergy.gains.items():
+                if k:
+                    for i in self.synergy.targets[t]:
+                        self.kind[pos[int(i)]] += 1.0
+            self.sat_K = self.sat_g                        # drive used by statics (set by the fixed point)
+            self._effort_row = np.zeros(len(self.act))
+        elif synergy_params:
+            raise ValueError("synergy_params is only used with synergy_mode='saturating'")
         # passive tissue: McGill 1994 trunk and Liu 2025 neck stiffness (models.seated)
         self.trunk_passive = trunk_passive
         self.wrist_passive = bool(wrist_passive and free_wrist)    # Formica 2012 (models.seated)
@@ -297,8 +336,10 @@ class Posture:
             tau0[self.passive_dofs] += self.passive_torques(d.qpos[self.passive_qadr])
         grav = d.qfrc_bias.copy()                       # zero velocity: gravity only
         F0 = d.actuator_force.copy()
-        if self.synergy is not None:                   # posture-dependent abduction weights
+        if self.synergy is not None and self.synergy_mode == "linear":   # posture-dependent weights
             self.Mc = self.Mc0 @ (np.eye(len(self.act)) + self.synergy.matrix(d)[np.ix_(self.act, self.act)])
+        elif self.synergy is not None:                 # saturating: effort row at this posture
+            self._effort_row = self.synergy.weights(d)[self.act] / self.synergy.W
         R = np.zeros((m.nu, m.nv))
         mujoco.mju_sparse2dense(R, d.actuator_moment, d.moment_rownnz, d.moment_rowadr, d.moment_colind)
         d.act[:] = 1.0
@@ -311,6 +352,9 @@ class Posture:
         if self.assist is not None:                    # exoskeleton: external force, like tau0
             load = load - self._assist_force(x)
         if not self.contacts:
+            if self.synergy_mode == "saturating":      # constant drive sat_K on the targets: its
+                A = Gx.T @ B                           # torque A kvec moves to the right-hand side
+                return A, Gx.T @ load - A @ (self.sat_K * self.kind)
             return Gx.T @ B, Gx.T @ load
         # grip: contact force on the hand = sum_j beta_j g_j (pyramid generators); the glass is in
         # equilibrium under -sum of them and its weight (moments about its centre)
@@ -421,7 +465,20 @@ class Posture:
         posture x (needed with a posture-dependent synergy; default: the last statics)."""
         if x is not None and self.synergy is not None:
             self.statics(x)
+        if self.synergy_mode == "saturating":          # the drive of the last fixed point
+            return self.Mc @ (u + self.sat_K * self.kind)
         return self.Mc @ u
+
+    def synergy_effort(self, u, x):
+        """Abduction effort e = w(x) . u / W (PostureSynergy, the synergy's trigger) of the voluntary
+        command u at posture x; nan without a synergy. Both modes."""
+        if self.synergy is None:
+            return float("nan")
+        self.set(x)
+        self.d.act[:] = 0.0
+        self.d.ctrl[:] = 0.0
+        mujoco.mj_forward(self.m, self.d)
+        return float(self.synergy.weights(self.d)[self.act] @ u / self.synergy.W)
 
     def cost_of(self, a):
         return float(np.sum(self.c * (a ** 2 + self.w * a / (1.0 - a))))
@@ -436,6 +493,61 @@ class Posture:
         against a primal SLSQP solve: same optimum to 1e-6.
         """
         A0, c0 = self.statics(x) if statics is None else statics
+        if self.synergy_mode == "saturating":
+            return self._saturating_fixed_point(A0, c0)
+        return self._inner(A0, c0)
+
+    SAT_TOL = 1e-6              # |K_new - K| at the saturating synergy's fixed point
+    SAT_PLAIN = 8               # plain iterations before the bracketing fallback
+    SAT_MAXIT = 60              # cap on inner solves per fixed point
+
+    def _saturating_fixed_point(self, A0, c0):
+        """Saturating synergy at one posture. The drive K = g min(e/e_s, 1) depends on the
+        voluntary command through the effort e = row(x) . u, which makes the inner problem
+        non-convex. It is solved as a fixed point on K: for a given K the drive is constant (an
+        affine torque A kvec in the equilibrium, as analysis.synergy_saturation_bound.ConstantDrive)
+        and the inner problem is the usual convex one; then K <- h(K) = g min(e(u*(K))/e_s, 1).
+        Always started at K = g (so J*(x) is a function of x alone): plain iteration (one extra
+        solve when e >= e_s at K = g, the saturated case), then, if not converged after SAT_PLAIN
+        solves, Brent's method on phi(K) = h(K) - K over [0, g] (phi(0) >= 0 >= phi(g): a root
+        exists; it need not be unique). Cap SAT_MAXIT inner solves. (A0, c0): statics at x computed
+        with the current self.sat_K. Sets self.sat_K and self.sat = dict(K, effort, saturated,
+        converged, iterations); non-convergence is reported there (and makes solve()'s ok False).
+
+        Outer gradient: cost_and_grad differentiates the statics with the fixed point's K held
+        constant. Where e > e_s, dK/dx = 0 and the envelope gradient is exact; below e_s
+        (saturated False) it omits dK/dx and is approximate."""
+        kv = self.kind
+        c_base = c0 + A0 @ (self.sat_K * kv)
+        g, es = self.sat_g, self.sat_es
+        n = [0]
+
+        def h(K):
+            n[0] += 1
+            sol = self._inner(A0, c_base - A0 @ (K * kv))
+            e = float(self._effort_row @ sol[0])
+            return g * min(e / es, 1.0), e, sol
+        K = g
+        Kn, e, sol = h(K)
+        while abs(Kn - K) >= self.SAT_TOL and n[0] < self.SAT_PLAIN:
+            K = Kn
+            Kn, e, sol = h(K)
+        if abs(Kn - K) >= self.SAT_TOL:
+            from scipy.optimize import brentq
+            try:
+                K = brentq(lambda k: h(k)[0] - k, 0.0, g, xtol=self.SAT_TOL / 10,
+                           maxiter=max(self.SAT_MAXIT - n[0] - 1, 1))
+            except (RuntimeError, ValueError):
+                K = Kn                                 # not converged: reported, not hidden
+            Kn, e, sol = h(K)
+        self.sat_K = float(K)
+        self._sat_c = c_base - A0 @ (self.sat_K * kv)  # right-hand side at the fixed point's K
+        self.sat = dict(K=self.sat_K, effort=e, saturated=bool(e >= es),
+                        converged=bool(abs(Kn - K) < self.SAT_TOL), iterations=n[0])
+        return sol
+
+    def _inner(self, A0, c0):
+        """The convex activation problem at fixed statics A0 a = c0 (see activations)."""
         # Row scaling: equations range from ~0.3 Nm (wrist) to ~300 Nm (trunk); dividing
         # each by its row norm gives the same solution set and a well-conditioned dual.
         scale = 1.0 / np.maximum(np.linalg.norm(A0, axis=1), 1e-12)
@@ -546,6 +658,8 @@ class Posture:
         dJ*/dx = -lambda^T (dA/dx a* - dc/dx); only the statics are differentiated)."""
         A, c = self.statics(x)
         a, cost, res, lam = self.activations(x, (A, c))
+        if self.synergy_mode == "saturating":          # statics at the fixed point's K (held constant)
+            c = self._sat_c
         z = np.r_[a, self.beta]
         g = np.zeros(len(x))
         for k in range(len(x)):
@@ -609,6 +723,10 @@ class Posture:
         tilt = float(np.degrees(np.arccos(np.clip(self.grip_axis(x)[2], -1, 1))))
         side = float(np.degrees(np.arcsin(np.clip(abs(self.grip_axis(x)[0]), 0, 1))))
         ok = err_mm < tol_mm and res < 1e-3 and (not upright or tilt < tol_deg) and (not sagittal or side < tol_deg)
-        return dict(x=x, a=a, cost=cost, equilibrium_residual=res, wrist_error_mm=err_mm, wrist=wrist, grip_tilt_deg=tilt,
+        extra = {}
+        if self.synergy_mode == "saturating":          # an unconverged fixed point is not a solution
+            ok = ok and self.sat["converged"]
+            extra = {"synergy_" + k: v for k, v in self.sat.items()}
+        return dict(x=x, a=a, cost=cost, **extra, equilibrium_residual=res, wrist_error_mm=err_mm, wrist=wrist, grip_tilt_deg=tilt,
                     grip_side_tilt_deg=side, contact_normal=contact_normal,
                     ok=bool(ok), message=r.message, nit=r.nit, names=self.names)
