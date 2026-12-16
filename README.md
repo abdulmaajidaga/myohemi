@@ -246,6 +246,8 @@ src/myohemi/        installable package
   utils/            config loader
   impairment/       weakness.py, cocontraction.py (MyoSuite excitation stages)
   bench/            assist.py: exoskeleton assistance laws tau(q) for Posture(assist=...); demo.py
+                    runner.py: `python -m myohemi.bench run <controller.py>` -> output/bench/<NAME>/
+                    controllers/: none, gravity50, gravity100, elbow_extension_assist
   envs/             EMPTY — the Gymnasium benchmark env
 config/             settings.yaml, paths relative to repo root
 tests/              unittest regression tests

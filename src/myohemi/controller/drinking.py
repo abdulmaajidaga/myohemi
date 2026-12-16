@@ -199,7 +199,8 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
     effort of the voluntary command at the solution; nan without a synergy), "synergy" (the
     saturating fixed point at the solution: K, effort, saturated, converged, iterations; None in
     linear mode), "per_start" (one dict per distinct start: x, cost, ok), "names" (the coordinates
-    of x) and "posture" (the Posture solved)."""
+    of x), "posture" (the Posture solved) and "u" (the voluntary command at the solution; the
+    received drive is posture.drive(u, x))."""
     glass = glass_drink if phase == "drink" else 0.0
     rim = rim_height if phase == "drink" else None
     m = seated_model(task["s_upper"], task["s_fore"], glass_mass=0.0 if grip else glass, trunk_strength=trunk_strength,
@@ -267,7 +268,7 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
     pred["synergy_effort"] = P.synergy_effort(r["a"], r["x"])
     return dict(pred=pred, ok=r["ok"], cost=r["cost"], wrist_error_mm=r["wrist_error_mm"], x=r["x"], model=m,
                 residual=r["equilibrium_residual"], message=str(r["message"]), n_starts=len(starts),
-                synergy=sat, per_start=per_start, names=P.names, posture=P)
+                synergy=sat, per_start=per_start, names=P.names, posture=P, u=r["a"])
 
 
 # EMG channels (MHH) -> model muscles; the model value is the mean activation of the heads

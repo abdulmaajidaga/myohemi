@@ -85,7 +85,9 @@ class TestRunnerParts(unittest.TestCase):
                              multiple_optima=(i == 1), n_alt_optima=int(i == 1), alt_optimum_arm_deg=30.0,
                              alt_optimum_cost_frac=0.02, base_multiple_optima=False, error="", base_error="",
                              residual=0.0 if ok else 5.0, wrist_error_mm=0.0, message="m",
-                             synergy_converged=True, base_synergy_converged=True))
+                             synergy_converged=True, base_synergy_converged=True,
+                             max_drive=1.2 if i == 0 else 0.9, max_drive_muscle="BIClong", n_drive_gt1=int(i == 0),
+                             base_max_drive=0.8, base_max_drive_muscle="BIClong", base_n_drive_gt1=0))
         S = pd.DataFrame(rows)
         M = pd.DataFrame([dict(group="stroke", subject="S1", trial="S1_12_1", phase="drink", meas_shoulder_elv=50.0),
                           dict(group="healthy", subject="H1", trial="H1_12_1", phase="drink", meas_shoulder_elv=70.0)])
@@ -95,6 +97,18 @@ class TestRunnerParts(unittest.TestCase):
         self.assertIn("FAILED assisted: stroke S3_12_1", md)
         self.assertIn("MULTIPLE OPTIMA, assisted: stroke S2_12_1", md)
         self.assertIn("MODEL_CARD.md", md)
+        self.assertIn("RECEIVED DRIVE > 1 in 1 solve(s)", md)
+        self.assertIn("worst 1.200 (BIClong, assisted: stroke S1_12_1", md)
+        self.assertNotIn(R.SATURATING_NOTE, md)
+        md = R.summary_md(S.assign(mode="saturating"), M, "t", "d",
+                          dict(groups=("stroke",), phases=("drink",), trials="first", modes=("saturating",), out="t"),
+                          "abc")
+        self.assertTrue(md.startswith(f"> **{R.SATURATING_NOTE}**"))
+
+    def test_cli_default_linear(self):
+        import inspect
+        self.assertEqual(R.build_parser().parse_args(["run", "x.py"]).synergy, ["linear"])
+        self.assertEqual(inspect.signature(R.run).parameters["modes"].default, ("linear",))
 
 
 if __name__ == "__main__":

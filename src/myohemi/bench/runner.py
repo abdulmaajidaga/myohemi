@@ -16,7 +16,12 @@ For each (group, trial, phase, synergy mode) the core model is solved twice, wit
 Drink = the sip with rim RIM_HEIGHT_FROZEN and the neck free (NECK_CORE), Pick = the measured
 wrist target. Synergy modes apply to the stroke model only (the healthy model has no synergy; it
 is solved once, mode "none"). "saturating" = Posture(synergy_mode="saturating") with its default
-parameters (bench sensitivity mode, decision.md 14).
+parameters (bench sensitivity mode, decision.md 14; contradicted by Ellis et al. 2017, decision.md
+15: never the default, and summary.md says so at the top when it is selected).
+
+Every solve records the muscles' received drive at the solution (max_drive, max_drive_muscle,
+n_drive_gt1): Posture.statics does not cap the coupled drive at 1, so values above 1 can occur;
+they are listed in the summary's warnings, never clipped.
 
 Baselines are cached on disk under output/bench/_cache/<code version>/, the code version being
 the git HEAD hash (plus a hash of the uncommitted diff of src/, if any); caches of other versions
@@ -61,6 +66,7 @@ SUMMARY_MEASURES = (("shoulder_elv", "shoulder elevation (deg)"), ("elbow_flexio
                     ("a_triceps", "a triceps"), ("synergy_effort", "synergy effort e"),
                     ("assist_peak_Nm", "peak assist torque (N m)"))
 MODEL_CARD = "docs/MODEL_CARD.md"
+SATURATING_NOTE = "saturating synergy mode: contradicted by Ellis et al. 2017 (decision.md §15); sensitivity only"
 
 
 # ------------------------------------------------------------------ controller
@@ -193,6 +199,14 @@ def solve(group, trial, phase, mode, law):
     rec.update(multiple_optima=flag, n_alt_optima=n, alt_optimum_arm_deg=dmax, alt_optimum_cost_frac=gap,
                n_starts_ok=int(sum(s["ok"] for s in r["per_start"])), n_starts=len(r["per_start"]))
     rec.update({"x_" + k: float(np.degrees(v)) for k, v in zip(r["names"], r["x"])})
+    # received drive of every muscle (coupling chain; saturating mode: incl. its constant drive at
+    # the solution's fixed point). Not capped at 1 by the solver: recorded, never clipped.
+    P = r["posture"]
+    drive = P.drive(r["u"], r["x"])[:len(P.muscles)]
+    k = int(np.argmax(drive))
+    rec.update(max_drive=float(drive[k]), max_drive_muscle=mujoco.mj_id2name(P.m, mujoco.mjtObj.mjOBJ_ACTUATOR,
+                                                                              int(P.muscles[k])),
+               n_drive_gt1=int(np.sum(drive > 1.0)))
     if law is not None:
         tau = _assist_at(r["posture"], law, r["x"])
         rec.update({f"assist_{k}_Nm": v for k, v in tau.items()})
@@ -286,6 +300,8 @@ def summary_md(S, M, name, description, args, version):
                            card_rel=out_rel, groups=", ".join(groups), phases=", ".join(phases), trials=args["trials"],
                            modes=", ".join(modes), version=version or "unknown (no git: baselines not cached)",
                            n_solves=len(S), n_fail=len(fail))]
+    if "saturating" in modes:
+        lines.insert(0, f"> **{SATURATING_NOTE}**\n")
     for (group, phase, mode), T in S.groupby(["group", "phase", "mode"], sort=False):
         good = T[T.ok.astype(bool) & T.base_ok.astype(bool)]
         lines.append(f"## {group} · {phase} · synergy {mode}\n")
@@ -333,6 +349,18 @@ def summary_md(S, M, name, description, args, version):
                             f"{r[p + 'alt_optimum_arm_deg']:.0f}°")
             if r.get("mode") == "saturating" and _is_false(r.get(p + "synergy_saturated")):
                 warn.append(f"- below saturation (e < e_s), {which}: {tag}: outer gradient approximate")
+    over = []                                    # received drive above 1 (not capped by the solver)
+    for _, r in S.iterrows():
+        for which, p in solves:
+            v = r.get(p + "max_drive")
+            if v is not None and v == v and v > 1.0:
+                over.append((float(v), f"{which}: {r.group} {r.trial} {r.phase} {r['mode']}",
+                             r.get(p + "max_drive_muscle"), r.get(p + "n_drive_gt1")))
+    if over:
+        worst = max(over)
+        warn.append(f"- RECEIVED DRIVE > 1 in {len(over)} solve(s) (the solver does not cap the coupled drive; "
+                    f"values above 1 are physiologically impossible): worst {worst[0]:.3f} ({worst[2]}, {worst[1]})")
+        warn += [f"  - {t}: max drive {v:.3f} ({mu}; {int(n)} muscle(s) > 1)" for v, t, mu, n in sorted(over, reverse=True)]
     lines += warn or ["None."]
     return "\n".join(lines) + "\n"
 
@@ -416,6 +444,13 @@ def run(controller, groups=("stroke",), phases=("pick", "drink"), trials="first"
 
 
 def main(argv=None):
+    a = build_parser().parse_args(argv)
+    if a.cmd == "run":
+        _, md = run(a.controller, tuple(a.groups), tuple(a.phases), a.trials, tuple(a.synergy), a.jobs, a.out)
+        print(md)
+
+
+def build_parser():
     ap = argparse.ArgumentParser(prog="python -m myohemi.bench", description="Quasi-static exoskeleton test bench")
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="score a controller file on the core patient model")
@@ -423,13 +458,12 @@ def main(argv=None):
     r.add_argument("--groups", nargs="+", choices=GROUPS, default=["stroke"])
     r.add_argument("--phases", nargs="+", choices=tuple(D.PHASES), default=list(D.PHASES))
     r.add_argument("--trials", choices=("first", "all"), default="first", help="first trial per subject, or all")
-    r.add_argument("--synergy", nargs="+", choices=MODES, default=["linear"], help="synergy form(s) (stroke model)")
+    r.add_argument("--synergy", nargs="+", choices=MODES, default=["linear"],
+                   help="synergy form(s) of the stroke model; default linear (the core). saturating: "
+                        "contradicted by Ellis et al. 2017 (decision.md 15), sensitivity only")
     r.add_argument("--jobs", type=int, default=3)
     r.add_argument("--out", help="output name (default: the controller's NAME)")
-    a = ap.parse_args(argv)
-    if a.cmd == "run":
-        _, md = run(a.controller, tuple(a.groups), tuple(a.phases), a.trials, tuple(a.synergy), a.jobs, a.out)
-        print(md)
+    return ap
 
 
 if __name__ == "__main__":

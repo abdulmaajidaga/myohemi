@@ -84,7 +84,8 @@ EPS_CONTACT = 1e-4
 # Saturating flexor synergy (bench sensitivity mode, Posture(synergy_mode="saturating")): drive
 # g * min(e / e_s, 1). Free fit to Ellis et al. 2007's dual task with cohort-consistent elbow
 # strength (extension/flexion 0.63; decision.md 14, 'Criterion correction and the saturating-synergy
-# fit'). Not the core model: the linear synergy is.
+# fit'). Not the core model: the linear synergy is. Contradicted by Ellis et al. 2017 (decision.md
+# §15): kept for sensitivity runs only, never a default.
 SATURATING_G, SATURATING_E_S = 0.60, 0.10
 FRICTION_DIRECTIONS = 4   # friction cone as a pyramid: normal +- mu along two tangents
 
