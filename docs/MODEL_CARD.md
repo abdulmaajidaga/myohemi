@@ -26,7 +26,7 @@ the file and method are given. If a number here disagrees with `decision.md`,
 - **Neck (§13):** one flexion/extension hinge, used at Drink only. Its strength is
   from Cagnie et al. 2007 and its passive stiffness from Liu et al. 2025. In the
   core model it is free at the sip, so head flexion is a prediction (§14,
-  2026-12-01). At Pick the neck is held neutral.
+  2026-12-01). At Pick the model has no neck joint (the head is fixed neutral on the torso; an assistance law naming `neck_flexion` raises at Pick).
 - **Per-subject scaling:** the upper arm and forearm are scaled separately to each
   subject as a similarity (sites, wrap surfaces and meshes; muscle length ranges are
   rescaled with them). The torso and head are not scaled. Peak forces, masses and

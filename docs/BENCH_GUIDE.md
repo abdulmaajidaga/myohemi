@@ -1,0 +1,434 @@
+# Test-bench guide: scoring an exoskeleton controller on the simulated stroke arm
+
+This guide is for people who have an assistance law for an arm exoskeleton and want to know
+how it might change a stroke-like arm in a seated drinking task. It assumes Python and basic
+biomechanics, and no knowledge of this codebase.
+
+**Read [`MODEL_CARD.md`](MODEL_CARD.md) as well.** It is the authoritative statement of what the
+patient model reproduces, where it fails and how far the bench is validated. If this guide and
+the model card disagree, the model card is right, and [`notes/decision.md`](../notes/decision.md)
+outranks both.
+
+---
+
+## 1. What the bench does
+
+The bench is **quasi-static**: it computes static postures, not motion. You supply an assistance
+law, which gives joint torques as a function of posture. For each trial and task posture, the
+simulated patient (a seated MyoSuite MyoArm with a posture solver as its "brain") then chooses
+its posture and muscle drive again with your assistance applied. It minimises the same
+effort + force-reserve cost under static equilibrium. Every assisted solve is compared with the
+**same model on the same trial without assistance** (the baseline). Two models are available:
+**stroke** (Dewald & Beer 2001 weakness profile, linear flexor synergy, normal elbow
+co-contraction) and **healthy** (co-contraction only). There are two task postures:
+
+- **Pick**: the hand reaches the subject's **measured** wrist position at the labelled Pick frame,
+  with the glass upright (no glass mass on the hand yet, no neck joint). The target already holds
+  the patients' own strategy, so Pick tests little (model card §3).
+- **Drink**: a **task-defined sip**. The lowest rim point of a tilted 0.25 kg glass must touch
+  the lips, the neck is free and the wrist is held at neutral. The model chooses between lifting
+  the glass, bowing the head and leaning. This is the real test.
+
+The validation data are the MHH drinking trials (U-Limb dataset): 7 stroke patients and
+18 healthy subjects, right arms. The bench prints their measured values next to the model's as a
+reference. The model was never fitted to the patients.
+
+## 2. Install and runtime
+
+```bash
+conda create -n myohemi python=3.11 && conda activate myohemi
+pip install -e .
+```
+
+The bench reads the IK results in `output/ik4/` and the source motion capture under
+`data/kinematic/` (see README "Data"). Before a long run, set `OMP_NUM_THREADS=1` (the workers
+also limit BLAS to one thread each).
+
+**Runtime.** One solve is a multi-start optimisation: 6 starts at Pick, 12 at Drink. In the
+committed `gravity50` run, one Drink solve took **1–4 minutes on one core** (63–240 s). Each
+configuration (group × trial × phase × synergy mode) needs a baseline solve and an assisted solve:
+
+| Run | Configurations | Solves (cold cache) |
+|---|---|---|
+| stroke, Drink, first trial per subject (default `--trials first`) | 7 | 14 |
+| stroke, Pick + Drink, first trials (the default run) | 14 | 28 |
+| stroke + healthy, Pick + Drink, first trials | 50 | 100 |
+| stroke + healthy, Pick + Drink, `--trials all` (18 + 52 trials) | 140 | 280 |
+
+Divide by `--jobs` (default 3) for the rough wall time. Start with first trials. Use
+`--trials all` only once a law is worth the hours.
+
+**Baseline cache.** Baselines are stored in `output/bench/_cache/<code version>/` and reused by
+every later controller run. The code version is the git HEAD hash, plus a hash of any
+uncommitted change or untracked file under `src/`. **Caches of other versions are deleted at
+the start of each run.** So:
+
+- Keep your controller files **outside `src/`** (for example in `my_controllers/` at the repo
+  root, or anywhere else). A new or edited file under `src/` changes the code version, and the
+  next run then re-solves, and deletes, every baseline.
+- Changing branch or committing also invalidates the cache.
+- Without git, nothing is cached (the summary then says "unknown (no git: baselines not cached)").
+
+## 3. Writing a controller
+
+### File format
+
+A controller is a plain Python file that defines:
+
+| Name | Required | Meaning |
+|---|---|---|
+| `assist` | one of the two | A callable `assist(P, x) -> {joint name: torque}`, or `None` for no assistance. |
+| `make_assist()` | one of the two | A factory that returns such a callable (or `None`). It takes precedence over `assist`. |
+| `NAME` | optional | A string, used as the default output folder `output/bench/<NAME>/`. Defaults to the file name. |
+| `DESCRIPTION` | optional | A string, printed at the top of `summary.md`. |
+
+The runner loads the file with `bench.runner.load_controller(path)`, once per worker process.
+The file's directory is not put on `sys.path`, so import only installed packages (`numpy`,
+`myohemi`, ...), not sibling files. Module-level code runs once in every worker.
+
+### The law: `assist(P, x) -> {joint: N m}`
+
+- **`x`**: the posture's independent coordinates in **radians**, in the order of `P.names`.
+  Use `x[P.names.index("shoulder_elv")]`.
+- **`P`**: the `controller.posture.Posture` being solved. Useful attributes:
+
+| Attribute | What it gives |
+|---|---|
+| `P.names` | Tuple of the independent coordinates. Pick: `trunk_forward_lean, trunk_lateral_lean, trunk_axial_rotation, elv_angle, shoulder_elv, shoulder_rot, elbow_flexion, pro_sup, flexion, deviation`. Drink: the same plus `neck_flexion` (after `pro_sup`). |
+| `P.m`, `P.d` | MuJoCo `MjModel` and `MjData`. When your law is called, `P.d` holds posture `x` after `mj_forward` with zero muscle activation, so `P.d.qpos`, `P.d.xpos`, `P.d.qfrc_bias` and so on are valid. |
+| `P.d.qfrc_bias` | At zero velocity, the gravity generalised force on every DOF: the load the actuators must hold. |
+| `P.G(x)` | `(nv, len(P.names))` map from the independent coordinates to all DOF velocities (it includes the shoulder-rhythm couplings). `P.G(x).T @ P.d.qfrc_bias` is the gravity moment about each independent coordinate. |
+| `P.qadr`, `P.dadr` | qpos and dof addresses of the coordinates in `P.names`. |
+| `P.lo`, `P.hi` | Coordinate bounds (rad). Held coordinates have `lo == hi`. |
+| `P.contacts` | Empty in the core model (the glass is a point mass). Non-empty only with the grip extension. |
+
+There is no phase argument. `"neck_flexion" in P.names` is True at Drink and False at Pick.
+
+**Allowed joints** (checked by `Posture.assist_dof`):
+
+- The independent coordinates in `P.names`, including held ones (the wrist at Drink: its
+  equilibrium is kept, so a torque there changes the wrist muscles' load).
+- The dependent shoulder-rhythm joints whose driver is independent: `sternoclavicular_r2`,
+  `sternoclavicular_r3`, `unrotscap_r2`, `unrotscap_r3`, `acromioclavicular_r1/_r2/_r3` and
+  `unrothum_r1/_r2/_r3` (driven by `shoulder_elv`), and `shoulder1_r2` (driven by `elv_angle`).
+  Their torque `t` reaches the equilibrium as `t · dq_dep/dq_ind` on the driving coordinate.
+  It is not an extra degree of freedom. (The `_r1`/`_r2`/`_r3` suffixes are MyoArm's rotation
+  axes, not a side marker.)
+- **Not allowed:** pinned joints (the fingers) raise `ValueError`, because the lock would absorb
+  the torque. An unknown joint raises `KeyError`, and so does `neck_flexion` at Pick, where the
+  model has no neck. An exception inside the law becomes a **failed solve** in the scorecard
+  ("assistance on a joint not present / not driven" in the warnings). It is not silently skipped.
+  If you assist the neck, guard it with `if "neck_flexion" in P.names`.
+
+**Sign and units.** Torques are in **N m**, in MuJoCo's generalised-force convention
+(`qfrc_applied`): **positive acts to increase the joint angle**.
+
+| Joint | Angle increases when | So a positive torque |
+|---|---|---|
+| `shoulder_elv` | the arm is raised (0 = arm hanging) | lifts the arm (anti-gravity support is positive) |
+| `elbow_flexion` | the elbow flexes (0 = extended) | flexes; **negative assists extension** |
+| `elv_angle` | the plane of elevation moves (MyoArm convention) | moves the plane the same way |
+| `trunk_forward_lean`, `trunk_lateral_lean`, `trunk_axial_rotation` | MyoArm/seated-model joint axes | follows the joint axis |
+
+The torque enters the equilibrium beside the muscles: `G^T (B a + tau0 + tau_assist − g) = 0`.
+An assistance in the direction of the moment the muscles need therefore lowers their drive.
+Check the sign of any joint you are unsure of on a fixed posture (see the quick check below)
+before a long run.
+
+**Rules.**
+
+1. **Do not call `P.statics`, and do not change `P.d`** (no `mj_forward` at another posture, no
+   writes to `qpos`). The law runs inside `Posture.statics`.
+2. **Make it a smooth, deterministic function of posture.** The solver evaluates it at every
+   posture it visits, including the finite differences of its gradient. Steps, dead-bands,
+   random noise or hidden state (history, time, counters) break the optimiser or give results
+   that depend on the order of evaluation. One law object serves all the solves in a worker.
+3. **Keep it cheap.** It is called thousands of times per solve.
+4. **It is an ideal torque source.** No device mass, misalignment, interaction forces, saturation
+   or dynamics are modelled. If your device saturates, put the saturation in the law (smoothly).
+
+### Example 1: constant torque
+
+```python
+# my_controllers/elbow_ext_1nm.py
+NAME = "elbow_ext_1nm"
+DESCRIPTION = "-1 N m on elbow_flexion (assisting extension) at every posture."
+
+def assist(P, x):
+    return {"elbow_flexion": -1.0}
+```
+
+The shipped class `bench.assist.ConstantTorque` does the same:
+`make_assist = lambda: ConstantTorque({"elbow_flexion": -1.0})`
+(see `src/myohemi/bench/controllers/elbow_extension_assist.py`).
+
+### Example 2: a fraction of the gravity moment
+
+```python
+# my_controllers/gravity30.py
+NAME = "gravity30"
+DESCRIPTION = "30% of the gravity moment about shoulder elevation."
+
+def assist(P, x):
+    g = P.G(x).T @ P.d.qfrc_bias          # gravity moment on each coordinate (N m), P.d is at x
+    return {"shoulder_elv": 0.3 * float(g[P.names.index("shoulder_elv")])}
+```
+
+This is what `bench.assist.GravitySupport(0.3, ("shoulder_elv",))` computes. Prefer the class:
+it also refuses the grip extension (where the glass weight is not in `qfrc_bias`) and checks that
+it is evaluated at the right state. The moment includes the arm, the hand, the glass (at Drink),
+and the shoulder girdle moved by the rhythm. Passive muscle and tissue forces are not
+compensated.
+
+### Example 3: a posture-dependent law (illustrative)
+
+A spring balancer with zero free length gives a torque proportional to the sine of the elevation
+angle, which is the shape of the arm's gravity moment. The stiffness value below is made up and
+is not a recommendation:
+
+```python
+# my_controllers/spring_elv.py
+import numpy as np
+
+NAME = "spring_elv"
+DESCRIPTION = "Spring-balancer-like support: 4 N m * sin(shoulder elevation), illustrative."
+K_NM = 4.0
+
+def assist(P, x):
+    q = x[P.names.index("shoulder_elv")]            # rad, 0 = arm hanging
+    return {"shoulder_elv": K_NM * np.sin(q)}
+```
+
+Any smooth function of `x` (or of quantities read from `P.d`, such as a body position
+`P.d.xpos[...]`) works the same way.
+
+### Quick check on a fixed posture (seconds, no posture search)
+
+```python
+import numpy as np
+from myohemi.models.seated import seated_model
+from myohemi.controller.posture import Posture
+from myohemi.bench.runner import load_controller
+
+law = load_controller("my_controllers/spring_elv.py")[0]
+m = seated_model(glass_mass=0.25)                    # reference arm, no neck (Pick-like)
+x = np.radians([5, 2, 3, 60, 50, 10, 90, 20])        # P.names order, wrist pinned (free_wrist=False)
+a0 = Posture(m).activations(x)[0]                    # muscle + trunk drive, no assistance
+a1 = Posture(m, assist=law).activations(x)[0]
+tau, tau_ind = Posture(m, assist=law).assist_force(x)   # (nv,) torque and its projection on P.names
+```
+
+This is how `tests/test_bench.py` checks the sign of the elbow-extension controller. It solves
+the convex muscle problem at one fixed posture, with no deficits and no posture choice.
+
+## 4. Running
+
+```bash
+# default: stroke model, Pick + Drink, first trial per subject, linear synergy, 3 workers
+python -m myohemi.bench run my_controllers/gravity30.py
+
+# Drink only (the informative phase), both groups, 6 workers
+python -m myohemi.bench run my_controllers/gravity30.py --phases drink --groups stroke healthy --jobs 6
+
+# every cohort trial, into a named output folder
+python -m myohemi.bench run my_controllers/gravity30.py --trials all --out gravity30_all
+
+# sensitivity only (see section 6): the saturating synergy form as well
+python -m myohemi.bench run my_controllers/gravity30.py --synergy linear saturating
+```
+
+| Option | Values | Default |
+|---|---|---|
+| `controller` | path to the controller file | — |
+| `--groups` | `stroke`, `healthy` (one or both) | `stroke` |
+| `--phases` | `pick`, `drink` | both |
+| `--trials` | `first` (one trial per subject), `all` | `first` |
+| `--synergy` | `linear`, `saturating` (stroke model only; healthy runs once with mode `none`) | `linear` |
+| `--jobs` | worker processes | 3 |
+| `--out` | output folder name under `output/bench/` | the controller's `NAME` |
+
+**Python API.** `myohemi.bench.runner.run(controller, groups=("stroke",), phases=("pick", "drink"),
+trials="first", modes=("linear",), jobs=3, out=None)` takes the controller **file path** and
+returns `(S, md)`: the scorecard DataFrame and the summary text. It writes the same files. It
+uses a process pool, so call it under `if __name__ == "__main__":` in a script. To try a callable
+without a file, solve one configuration directly:
+
+```python
+from myohemi.bench import runner as R
+from myohemi.bench.assist import GravitySupport
+rec = R.solve("stroke", "S16_12_1", "drink", "linear", GravitySupport(0.3))   # one solve, a flat dict
+```
+
+`R.solve` never raises; errors come back in `rec["error"]`. The underlying call is
+`controller.drinking.predict(task, phase, D.W_FROZEN, 0.25, assist=law, **R.model_kwargs(group, mode))`
+with `task = D.trial_tasks(group, trial)`. Trial names come from `D.cohort_trials(group, first_only=True)`.
+
+## 5. Reading the outputs
+
+Everything goes to `output/bench/<NAME>/`.
+
+### `summary.md`
+
+1. **Saturating banner** (only when `--synergy saturating` was run): the mode is contradicted
+   by the data and is for sensitivity only.
+2. **Title and your `DESCRIPTION`.**
+3. **"Read this first"**: the model's validated scope and known artefacts, and a link to the model
+   card.
+4. **Run line**: groups, phases, trials, synergy modes, code version, number of assisted solves
+   and of failed solves (baseline or assisted).
+5. **One table per group · phase · synergy mode.** It gives the number of subjects with both
+   solves ok, the solves ok, and the multiple-optima counts (baseline and assisted). Columns:
+   - **no assistance / assisted**: the mean ± SD over **subject means** (trials averaged within a
+     subject first). Failed solves are excluded.
+   - **change**: assisted − no assistance, computed per trial and then averaged the same way.
+     **This is the bench's result.**
+   - **measured, patients / measured, healthy**: the MHH subjects' IK at the same phase for the
+     same trial selection (`first` or `all`). These are always shown for both groups, whatever
+     `--groups` says, and "–" means not measured (neck, activations, cost). With `--trials first`
+     they differ slightly from the model card's all-trial values (for example patient shoulder
+     elevation at Drink is 51.8° here and 52.5° there).
+   - Rows: shoulder elevation, elbow flexion, trunk lateral (+ right) and forward lean (relative to
+     the model's upright posture; measured values relative to rest), neck flexion (Drink only),
+     wrist up and forward (mm, relative to the shoulder centre), cost, received drive of the
+     clavicular deltoid, biceps and triceps (0–1), the synergy trigger `e` (abduction effort), and
+     the peak assistance torque at the solution.
+6. **Warnings**: failed solves (with the error or the residual / target error), unconverged
+   synergy fixed points (saturating mode), **multiple optima**, solves below saturation
+   (saturating mode), and **received drive > 1** (the worst value, then every affected solve).
+   "None." means none were found.
+
+The committed example, `output/bench/gravity50/summary.md` (stroke, Drink, first trials,
+linear synergy, 7/7 ok, no warnings):
+
+| measure | no assistance | assisted | change | measured, patients | measured, healthy |
+|---|---|---|---|---|---|
+| shoulder elevation (deg) | 65.5 ± 1.5 | 76.6 ± 1.3 | 11.1 ± 1.7 | 51.8 ± 13.6 | 69.5 ± 12.7 |
+| elbow flexion (deg) | 133.3 ± 2.5 | 130.4 ± 3.2 | -2.9 ± 0.8 | 123.1 ± 5.0 | 125.5 ± 5.3 |
+| trunk lateral (deg, + right) | -18.3 ± 5.9 | -8.6 ± 2.8 | 9.8 ± 4.5 | -0.7 ± 2.5 | -1.3 ± 1.9 |
+| trunk forward (deg) | -6.2 ± 0.6 | -5.4 ± 0.3 | 0.8 ± 0.4 | -2.5 ± 6.1 | -1.8 ± 3.4 |
+| neck flexion (deg) | 36.5 ± 2.9 | 26.7 ± 2.2 | -9.8 ± 1.0 | – | – |
+| wrist up (mm) | 34.5 ± 14.3 | 74.6 ± 8.8 | 40.2 ± 8.9 | 23.3 ± 50.9 | 97.0 ± 40.4 |
+| wrist forward (mm) | 195.3 ± 8.7 | 200.7 ± 6.1 | 5.3 ± 3.9 | 246.7 ± 31.4 | 211.2 ± 35.9 |
+| cost | 8.208 ± 0.928 | 5.005 ± 0.614 | -3.203 ± 0.355 | – | – |
+| a deltoid clavicular | 0.134 ± 0.017 | 0.148 ± 0.010 | 0.014 ± 0.012 | – | – |
+| a biceps | 0.291 ± 0.027 | 0.251 ± 0.021 | -0.040 ± 0.010 | – | – |
+| a triceps | 0.054 ± 0.012 | 0.043 ± 0.006 | -0.011 ± 0.014 | – | – |
+| synergy effort e | 0.326 ± 0.030 | 0.278 ± 0.018 | -0.049 ± 0.021 | – | – |
+| peak assist torque (N m) | 0.0 ± 0.0 | 3.4 ± 0.1 | 3.4 ± 0.1 | – | – |
+
+How to read it. With half its gravity moment supported, the model raises the arm by 11°, lifts
+the glass 40 mm instead of bowing the head (neck −10°), and its sideways lean falls from −18° to
+−9°. Cost falls by 39%. The biceps and synergy drive fall, but the **deltoid drive rises**: the
+model spent part of the support on moving (raising the arm) rather than on relaxing (model card
+§6.5). Much of the lean change is the removal of the linear synergy's lean artefact, not a
+validated benefit (section 6). The patients' measured columns show that the *baseline* is already
+off (shoulder about 13° high, lean −18° vs ≈ 0°). That is why you compare the change, not the absolute
+values.
+
+### `scorecard.csv`
+
+One row per (group, trial, phase, mode). The column groups are:
+
+| Columns | Meaning |
+|---|---|
+| `group, subject, trial, phase, mode` | Configuration. `mode` is `linear` / `saturating` for stroke and `none` for healthy. |
+| `ok`, `base_ok` | The assisted / baseline solve met every constraint: target error < 0.5 mm, equilibrium residual < 10⁻³ N m, grip upright at Pick / sagittal at Drink within 1°, and the fixed point converged in saturating mode. **Rows where either is False are not results.** |
+| `cost`, `base_cost`, `delta_cost` | Optimal cost (effort + force reserve, passive load charged). Unitless. Compare within a configuration only. |
+| `residual`, `wrist_error_mm`, `message`, `error`, `seconds` | Equilibrium residual (N m), target error (wrist at Pick, rim at Drink), optimiser message, the exception text if the solve raised, and wall time. |
+| `pred_*` | Predicted measures: joint angles (`pred_elv_angle`, `pred_shoulder_elv`, `pred_shoulder_rot`, `pred_elbow_flexion`, `pred_pro_sup`, `pred_wrist_flexion`, `pred_wrist_deviation`, deg), chest orientation (`pred_trunk_forward/lateral/axial`, deg) and displacement (`pred_trunk_displacement_mm`), wrist relative to the shoulder centre (`pred_wrist_medial/forward/up_mm`), `pred_neck_flexion`, received drive of the 10 EMG-recorded muscles (`pred_a_*`, mean over heads), and `pred_synergy_effort`. |
+| `synergy_K, synergy_saturated, synergy_converged, synergy_iterations` | Saturating mode only (the constant synergy drive and its fixed point). NaN / True in linear mode. |
+| `multiple_optima, n_alt_optima, alt_optimum_arm_deg, alt_optimum_cost_frac, n_starts_ok, n_starts` | Another converged start within 5% of the best cost at a posture more than 10° away in an arm coordinate (`elv_angle, shoulder_elv, shoulder_rot, elbow_flexion, pro_sup`). The best solution is kept, but a different branch was nearly as good. |
+| `x_*` | The solution's coordinates in degrees (the solver's joint angles, `P.names`). |
+| `max_drive, max_drive_muscle, n_drive_gt1` | The largest received muscle drive (the voluntary command passed through synergy and co-contraction), its muscle, and how many muscles exceed 1. The solver does not cap it. **Above 1 is not physical.** |
+| `assist_<joint>_Nm`, `assist_peak_Nm` | Your law's torques evaluated at the assisted solution, and the largest absolute value. |
+| `meas_*` | The measured IK values of that trial at that phase (arm angles, trunk relative to rest, wrist relative to the shoulder). There is no neck and no activation. |
+| `base_*` | The same fields for the baseline solve. |
+| `delta_*` | Assisted − baseline for every numeric field. Bookkeeping fields (`delta_seconds`, `delta_n_starts`, ...) carry no meaning. |
+
+## 6. Interpreting results responsibly
+
+A summary of model card §4 and §6. Read those sections before you report anything.
+
+1. **Compare with the baseline, never with patient data.** The baseline itself is wrong in known
+   ways. At Drink the stroke model's shoulder is about 13° too high, it leans about −18° sideways
+   where the patients sit upright, and the healthy hand is 24 mm low. The bench tells you how a law
+   changes *this model*. It does not tell you whether the assisted model looks like a patient.
+2. **Posture effects are plausible but only partly validated.** They follow the model's effort
+   trade-off. Arm support at Drink has no measured comparison at all (it is a prediction,
+   model card §4).
+3. **Muscle-activity changes are direction-only.** Static optimisation switches unneeded muscles
+   fully off. Under gravity support the model drops by 90–100% where Prange et al. 2009 measured
+   25–50%, and it gets the triceps wrong. Read the sign, not the size.
+4. **Warnings invalidate rows.** A failed solve (`ok` False), a multiple-optima flag, or
+   `max_drive` > 1 means the row is not a result. A big jump between neighbouring assistance
+   levels (elevation above 100°, the neck at its 48.9° limit) usually means the solution changed
+   branch, not that the law changed the behaviour.
+5. **The linear synergy's lean escape at Drink.** Leaning away from the arm cuts the synergy
+   trigger, so the stroke baseline leans sideways by about −18°. Anything that lowers the
+   abduction effort removes part of that lean. Report lean and shoulder changes together, and do
+   not sell a lean reduction as a validated benefit.
+6. **Use the linear synergy (the default).** The saturating mode is contradicted by Ellis et al.
+   2017, and with its defaults it is infeasible at the sip for all 7 patients. Use it only as a
+   sensitivity check. A benefit that differs between the two modes depends on an unresolved
+   modelling choice.
+7. **Group level only.** Model subjects differ only in arm length, so subject-level differences
+   mean nothing.
+8. **Avoid scaled arms above about 90° elevation**: the biceps path can jump (decision.md §8).
+
+**What the bench cannot tell you:**
+
+- dynamics, timing, movement speed, smoothness, endurance or transitions between phases
+  (quasi-static);
+- comfort, acceptance or effort as perceived by the user;
+- interaction forces at the cuffs, device mass, inertia, misalignment with the joint axes,
+  actuator saturation or bandwidth (an ideal torque source is assumed);
+- behaviour of an individual patient (all model subjects share one torso, body mass and cost);
+- severities outside the anchor cohort (Dewald & Beer 2001, FMA-UE 17–56/66), left arms, hand
+  function or grip, spasticity, or tasks other than this drinking task.
+
+## 7. Shipped controllers
+
+In `src/myohemi/bench/controllers/`:
+
+| File | Law |
+|---|---|
+| `none.py` | `assist = None`. The assisted solve is the baseline, so every change is zero (a runner check, and a way to fill the baseline cache). |
+| `gravity50.py` | `GravitySupport(0.5, ("shoulder_elv",))` |
+| `gravity100.py` | `GravitySupport(1.0, ("shoulder_elv",))` |
+| `elbow_extension_assist.py` | `ConstantTorque({"elbow_flexion": -2.0})`: 2 N m assisting extension |
+
+Reference scores are written to `output/bench/<NAME>/` (`scorecard.csv`, `summary.md`). At the
+time of writing only `output/bench/gravity50/` (stroke, Drink, first trials, linear) is committed.
+Run the others with the same options as your controller so that you compare like with like. The
+related arm-support validation outputs (Ellis 2017, Prange 2009, Drink support prediction) are in
+`output/bench/validation/`, and `python -m myohemi.bench.demo` writes
+`output/bench/demo_gravity_support.csv` (one stroke trial at the sip, 0 / 50 / 100% support).
+
+## 8. Extending the bench
+
+Pointers only. Every such change alters the core model, so the cached baselines and every
+committed reference score become stale.
+
+- **Patient model.** The arm is `models/myoarm.py` (upstream MyoArm, loaded in code, per-subject
+  scaling). The seated body, trunk and neck actuators and the glass are in `models/seated.py`
+  (`seated_model`). The posture solver, statics and assistance hook are in
+  `controller/posture.py` (`Posture`). The task set-up and core configuration are in
+  `controller/drinking.py` (`DEFICITS`, `WEAKNESS_PROFILE`, `W_FROZEN`, `TRUNK_FACTOR_FROZEN`,
+  `RIM_HEIGHT_FROZEN`, `NECK_CORE`, `predict`). The bench uses exactly the configuration of
+  `bench/runner.model_kwargs`.
+- **Adding a task posture.** Phases are keys of `drinking.PHASES`, which index the hand-labelled
+  frames in `data/phase_indices/` (Pick, Drink, Place). `drinking.trial_tasks` builds each phase's
+  target and measured reference, and `drinking.predict` decides per phase which constraints apply
+  (glass mass, upright grip, sip). The runner's `--phases` choices come from `PHASES`.
+- **Adding or changing a deficit.** Weakness is in `impairment/strength.py` (`fit_strength`,
+  `apply_strength`), the synergy in `impairment/synergy.py`, co-contraction in
+  `impairment/cocontraction.py`, and spasticity (not used by the static model) in
+  `impairment/spasticity.py`. They are wired in through `drinking.DEFICITS`, or
+  `drinking.EXTENSIONS` for switchable extensions that stay outside the core model.
+- **New assistance laws** belong in your own controller files. Generic, reusable laws can go in
+  `bench/assist.py` with a test in `tests/test_assist.py`.
+- **Decision log rule.** Any change to the model, a task or the bench's defaults must be recorded
+  in [`notes/decision.md`](../notes/decision.md) with its evidence (the bench is §15, the deficits
+  §14). Parameters come from the literature, never from fitting to the MHH patients, who are the
+  validation data. After a change, run `OMP_NUM_THREADS=1 python -m unittest discover tests`,
+  and update the model card if its numbers change.

@@ -223,6 +223,23 @@ python -m myohemi.viz.replay S16_12_1 --live     # MuJoCo viewer on the desktop
 `--no-trunk-from-plate --no-free-girdle` reproduces the single global fit with
 MyoSuite's full shoulder rhythm, for comparison.
 
+## Using the test bench
+
+The bench scores an exoskeleton assistance law on the simulated stroke (and healthy) arm. It is
+quasi-static: at Pick and at the Drink sip, the patient model chooses its posture and muscle drive
+again under your torques, and the result is compared with the same model without assistance.
+
+```bash
+python -m myohemi.bench run src/myohemi/bench/controllers/gravity50.py --phases drink   # -> output/bench/gravity50/
+python -m myohemi.bench run my_controllers/my_law.py --groups stroke healthy --jobs 6
+```
+
+A controller is a Python file that defines `assist(P, x) -> {joint: N m}` (or `make_assist()`),
+plus optional `NAME` and `DESCRIPTION`. A solve takes minutes, and baselines are cached per code
+version. How to write a controller, run it and read `scorecard.csv` / `summary.md`:
+[`docs/BENCH_GUIDE.md`](docs/BENCH_GUIDE.md). What the model does and does not reproduce, and how
+to interpret results: [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md).
+
 ## Tests
 
 ```bash
