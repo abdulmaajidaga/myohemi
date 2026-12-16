@@ -173,26 +173,24 @@ trunk lateral lean −1.1° vs −18.3°.
 | **Multiple optima at the sip** | 2 of 7 patients (S13, S16) sit on a second optimum (elevation 112–115°) in the weakness-only bound run. At a constant synergy drive of 0.45, 4/7 jump to an overhead branch. | Non-convex outer problem. Only the cheapest of the starts is returned. | §14 (2026-12-16), §11c |
 | Wrist deviation range looks reversed | 10° ulnar / 25° radial allowed | Upstream MyoArm; unchanged. | §13 |
 
-### Arm-support validation
+### Arm-support validation (2026-12-16, decision.md §15)
 
-> **TODO: in progress, see `output/bench/validation/` (not yet created).**
-> Planned comparisons (`notes/literature_arm_support.md`, "What a gravity-support
-> test on the model can be compared against"):
-> - **Ellis, Schut & Dewald 2017** (n 26, FMA 27.2 ± 6.0/66): biceps EMG at lift
->   rises 0.07 → 0.19 from full support to 50% of maximum abduction torque.
->   Compare the direction and relative change.
-> - **Prange et al. 2009** (n 8, FM median 43.5/66): with gravity compensation,
->   EMG falls 25–50% in 5 of 6 muscles (triceps unchanged in reach). Elevation at
->   the start of reach is 53 → 59° and elbow at the target 132 → 137°. The support
->   fraction is not reported.
->
-> Only the single-trial demo exists so far (`output/bench/demo_gravity_support.csv`,
-> S11_12_1 Drink, `GravitySupport` on shoulder_elv at 0 / 0.5 / 1.0). With support
-> the model **raises** the arm (elevation 65 → 78 → 88°), its lean falls
-> (−20.8 → −7.8 → −5.4°) and the cost drops (8.06 → 4.78 → 2.68). Its clavicular
-> deltoid activation, however, **rises** (0.126 → 0.149 → 0.159), the opposite
-> direction to the EMG decreases reported with support. This is one trial, not a
-> validation.
+Outputs in `output/bench/validation/`. No parameter was fitted to these data.
+
+| Test | Measured | Model (core, linear synergy) | Verdict |
+|---|---|---|---|
+| **Ellis, Schut & Dewald 2017**: biceps at 90° abduction vs abduction load (0–50% of max), normalised to 50% | 0.37 / 0.47 / 0.79 / 0.84 / 1 | 0.44 / 0.68 / 0.82 / 0.91 / 1 (elbow 110°); 0.22 / 0.41 / 0.77 / 0.92 / 1 (elbow 70°) | **Shape agrees** (graded with load). But the model **cannot hold the posture** from 25–37.5% load (flexors overpower weak extensors). |
+| Same, saturating synergy mode | — | flat, infeasible at every load | **Contradicted**; mode not used by default |
+| **Prange et al. 2009**: EMG with vs without gravity compensation, reach, trunk strapped | −25 to −50% in 5 of 6 muscles; triceps unchanged | −90 to −100% (deltoid, biceps, forearm); triceps −93%; brachioradialis +43% | **Direction agrees, magnitude does not**; triceps disagrees |
+| Prange 2009: elbow at target | +5° extension | +0.4° (the wrist target allows only 1–5° of elbow change) | Not testable here |
+| **Drink sip under gravity support** | no data | arm rises 65.5 → 87.6°, lean −18.3 → −5.3°, hand 35 → 107 mm, cost −65% | **Prediction only** |
+
+**What this means for users.** Effects of assistance on *posture* follow the model's
+effort trade-off and are plausible but only partly validated. Effects on *muscle
+activity* are overstated: static optimisation switches muscles fully off when they
+are not needed, and has no movement-related activity. Treat activation changes as
+direction-only. Received drive is not capped at 1 in the solver; the bench warns
+when it exceeds 1.
 
 ---
 
