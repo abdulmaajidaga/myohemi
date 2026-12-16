@@ -77,7 +77,7 @@ patient's controller optimises the same cost, not a result.
 |---|---|---|
 | Weakness | Per-muscle factors on the active peak force, fitted so the model reproduces **Dewald & Beer 2001's** paretic/non-paretic strength ratios (EF 0.47, EE 0.33, SF 0.75, SE 0.47, ABD 0.63, ADD 0.44, ER 0.39, IR 0.59) at their test posture. Factors range 0.27–1.00 (mean 0.51). | §14 (single-cohort profile). Caveat: Dewald's reference is the non-paretic arm, about 15% weaker than healthy, and this is not corrected. |
 | Flexor synergy, **core: linear** | The shoulder-abduction effort (moment about the arm's elevation axis, normalised by a fixed maximum at Dewald's posture) adds **0.891 × effort** of drive to the elbow flexors (both biceps heads), the supinator and the wrist + finger flexors. Stages are chained: synergy first, then co-contraction. | Dewald & Beer 2001 Fig. 4 (paretic secondary elbow flexion 0.85). The finger part matches Miller & Dewald 2012 (§14). |
-| Flexor synergy, **sensitivity mode: saturating** | f(e) = min(e/e_s, 1) with **g 0.60, e_s 0.10**: in the drinking range (efforts 0.3–0.6) this is a constant involuntary drive. **TODO: decided in §14 (2026-12-16) but not yet a switch in `controller/drinking.py` or `bench/`.** It exists only in `analysis/synergy_saturation_*.py` and `synergy_ellis_cohort.py`. | Fit to Ellis et al. 2007's dual task with the elbow extensors scaled to Ellis's extension/flexion ratio 0.63 (§14). This fit is weak: 2 parameters on 4 points, one of them unfittable. |
+| Flexor synergy, **sensitivity mode: saturating** | f(e) = min(e/e_s, 1) with **g 0.60, e_s 0.10**: in the drinking range (efforts 0.3–0.6) this is a constant involuntary drive. Available as `predict(synergy_mode="saturating")` and `--synergy saturating` in the bench, **never the default: contradicted by Ellis et al. 2017 (flat, infeasible at a fixed posture) and infeasible at the sip for all 7 patients with these defaults** (§15). | Fit to Ellis et al. 2007's dual task with the elbow extensors scaled to Ellis's extension/flexion ratio 0.63 (§14). This fit is weak: 2 parameters on 4 points, one of them unfittable. |
 | Co-contraction | Elbow flexor→extensor **0.250**, the same as healthy. **No stroke excess.** | §14: with synergy + weakness, an excess is not needed for the stroke model's triceps rise to match the EMG ratio. |
 | Glass | 0.25 kg point mass on the hand; fingers pinned. | §11 (assumption; sensitivity 0.1–0.4 kg) |
 
@@ -231,7 +231,7 @@ when it exceeds 1.
     (§11, §14).
 14. **Controller adaptation is assumed optimal:** the patient optimises the same
     cost with its coupled output (§14, coupling in the statics).
-15. **Bench validation not done** (section 4, TODO).
+15. **Bench validation is partial** (section 4): posture effects plausible but only partly validated; muscle-activity effects overstated.
 
 ---
 
@@ -241,20 +241,25 @@ when it exceeds 1.
    group and settings. Do not compare absolute model values with patient data: the
    baseline itself is wrong in the ways listed in section 4 (shoulder 13° high,
    spurious lean).
-2. **Run both synergy modes**, linear (core) and saturating (g 0.60, e_s 0.10).
-   Part of any predicted benefit can come from removing the linear synergy's
-   sideways-lean escape. The demo's large lean reduction is an example.
-   *The saturating mode is not yet switchable in the bench (section 2 TODO).*
-3. **Treat effects that change sign between the two modes as unresolved.** Report
-   them as dependent on the synergy form, not as a prediction.
+2. **Use the linear synergy (default).** The saturating mode is contradicted by
+   Ellis et al. 2017 and infeasible at the sip with its defaults (§15); it is kept
+   only for sensitivity studies with other parameters. Part of any predicted benefit
+   at Drink comes from removing the linear synergy's sideways-lean escape (the
+   baseline's −18° lean falls to −9° at 50% gravity support): report lean and
+   shoulder changes together.
+3. **Treat muscle-activity changes as direction-only.** Static optimisation turns
+   unneeded muscles fully off, so support effects on activation are overstated
+   (Prange 2009: −25 to −50%; model −90 to −100%).
 4. **Check the solves:**
    - `ok` must be True and `residual` < 10⁻³ N m for every row. Failed solves are
      not results.
-   - **Multiple optima:** `drinking.predict` returns only the cheapest start and
-     does not flag near-ties. Large jumps between neighbouring assistance levels
-     (for example elevation jumping above 100°, or the neck at its 48.9° limit) mean
-     the solution changed branch, not that the law changed the behaviour.
-     **TODO: the bench should report all start costs or a near-tie warning.**
+   - **Multiple optima:** the bench flags a solve when another start converged
+     within 5% of the best cost at a posture differing by more than 10° in an arm
+     coordinate (summary.md WARNINGS). Large jumps between neighbouring assistance
+     levels (elevation above 100°, the neck at its 48.9° limit) mean the solution
+     changed branch, not that the law changed the behaviour.
+   - **Received drive above 1:** not capped by the solver; the bench records
+     `max_drive` and warns when it exceeds 1. Such solves are not physical.
 5. **Read posture and drive together.** The model may answer support by moving
    (raising the arm) rather than by relaxing. In the demo, deltoid drive rose while
    the cost fell.
