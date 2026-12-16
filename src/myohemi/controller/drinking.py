@@ -172,7 +172,7 @@ def trial_tasks(group, trial):
 def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", starts=None, trunk_factor=1.0,
             weakness=None, rim_height=None, free_wrist=None, wrist_passive=False, neck_deg=NECK_CORE,
             cocontraction=None, synergy=None, hold_wrist=True, grip=None, grip_wrist=None, fix=None,
-            assist=None):
+            assist=None, synergy_mode="linear", synergy_params=None):
     """Solve the seated model for one phase from each start; keep the lowest-cost
     solution that meets all constraints. Return predicted measures.
 
@@ -191,7 +191,16 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
     impairment.cocontraction.grip_wrist_matrix (finger flexors -> wrist extensors -> wrist flexors),
     chained after the elbow co-contraction. fix: {coordinate: degrees} held at these values
     (diagnostics, e.g. the measured shoulder elevation). assist: exoskeleton assistance law
-    (bench.assist; Posture(assist=...)), None = none."""
+    (bench.assist; Posture(assist=...)), None = none. synergy_mode / synergy_params: form of the
+    synergy, Posture(synergy_mode=...): "linear" (default, the core model) or "saturating" (bench
+    sensitivity mode).
+
+    Returned besides the best solution: pred["synergy_effort"] (the synergy trigger, abduction
+    effort of the voluntary command at the solution; nan without a synergy), "synergy" (the
+    saturating fixed point at the solution: K, effort, saturated, converged, iterations; None in
+    linear mode), "per_start" (one dict per distinct start: x, cost, ok), "names" (the coordinates
+    of x), "posture" (the Posture solved) and "u" (the voluntary command at the solution; the
+    received drive is posture.drive(u, x))."""
     glass = glass_drink if phase == "drink" else 0.0
     rim = rim_height if phase == "drink" else None
     m = seated_model(task["s_upper"], task["s_fore"], glass_mass=0.0 if grip else glass, trunk_strength=trunk_strength,
@@ -221,19 +230,26 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
         from myohemi.controller.grasp import load_grasp
         grasp_kw = dict(grasp=load_grasp(), glass_load=glass, friction=grip["friction"])
     P = Posture(m, w=w, free_wrist=free_wrist, weights=effort_weights(m, effort, trunk_factor),
-                wrist_passive=wrist_passive, fixed=fixed, coupling=C, synergy=synergy, assist=assist, **grasp_kw)
+                wrist_passive=wrist_passive, fixed=fixed, coupling=C, synergy=synergy, assist=assist,
+                synergy_mode=synergy_mode, synergy_params=synergy_params, **grasp_kw)
     ph = task["phases"][phase]
     best = None
     seen = set()
+    per_start = []
     for start in starts:
         x0 = np.clip(np.array([np.radians(start.get(n, 0.0)) for n in P.names]), P.lo, P.hi)
         if tuple(np.round(x0, 9)) in seen:              # starts that differ only in a held coordinate
             continue
         seen.add(tuple(np.round(x0, 9)))
         r = P.solve(ph["target"], x0, upright=(phase == "pick"), sagittal=(phase == "drink"), rim_height=rim)
+        per_start.append(dict(x=r["x"], cost=r["cost"], ok=r["ok"]))
         if best is None or (r["ok"], -r["cost"]) > (best["ok"], -best["cost"]):
             best = r
     r = best
+    sat = None
+    if synergy_mode == "saturating":               # the fixed point (drive K) at the best solution,
+        P.activations(r["x"])                      # used by muscle_activations below
+        sat = dict(P.sat)
     P.set(r["x"])
     mujoco.mj_forward(m, P.d)
     ang, pos = trunk_measures(m, P.d)
@@ -249,8 +265,10 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
             **_wrist_measures(1000 * (r["wrist"] - shoulder)), "neck_flexion": q.get("neck_flexion", 0.0),
             **muscle_activations(m, P, r["a"], r["x"]),
             **({"grip_force_N": float(r["contact_normal"].sum())} if grip else {})}
+    pred["synergy_effort"] = P.synergy_effort(r["a"], r["x"])
     return dict(pred=pred, ok=r["ok"], cost=r["cost"], wrist_error_mm=r["wrist_error_mm"], x=r["x"], model=m,
-                residual=r["equilibrium_residual"], message=str(r["message"]), n_starts=len(starts))
+                residual=r["equilibrium_residual"], message=str(r["message"]), n_starts=len(starts),
+                synergy=sat, per_start=per_start, names=P.names, posture=P, u=r["a"])
 
 
 # EMG channels (MHH) -> model muscles; the model value is the mean activation of the heads

@@ -1,0 +1,470 @@
+"""
+Test-bench runner: scores an assistance controller on the core patient model.
+
+    python -m myohemi.bench run src/myohemi/bench/controllers/gravity50.py \\
+        [--groups stroke healthy] [--phases pick drink] [--trials first|all] \\
+        [--synergy linear saturating] [--jobs N] [--out NAME]
+
+A controller is a Python file defining ``assist`` -- a law ``assist(P, x) -> {joint: N m}``
+(bench.assist conventions) or None for no assistance -- or a factory ``make_assist()`` returning
+one; optionally NAME and DESCRIPTION (strings).
+
+For each (group, trial, phase, synergy mode) the core model is solved twice, without assistance
+(baseline) and with it, exactly as drinking.run_full configures it: healthy = DEFICITS["healthy"]
+(co-contraction 0.25), no weakness; stroke = WEAKNESS_PROFILE + DEFICITS["stroke"] (synergy
+0.891, co-contraction 0.25); frozen controller (W_FROZEN, TRUNK_FACTOR_FROZEN), glass 0.25 kg;
+Drink = the sip with rim RIM_HEIGHT_FROZEN and the neck free (NECK_CORE), Pick = the measured
+wrist target. Synergy modes apply to the stroke model only (the healthy model has no synergy; it
+is solved once, mode "none"). "saturating" = Posture(synergy_mode="saturating") with its default
+parameters (bench sensitivity mode, decision.md 14; contradicted by Ellis et al. 2017, decision.md
+15: never the default, and summary.md says so at the top when it is selected).
+
+Every solve records the muscles' received drive at the solution (max_drive, max_drive_muscle,
+n_drive_gt1): Posture.statics does not cap the coupled drive at 1, so values above 1 can occur;
+they are listed in the summary's warnings, never clipped.
+
+Baselines are cached on disk under output/bench/_cache/<code version>/, the code version being
+the git HEAD hash (plus a hash of the uncommitted diff of src/, if any); caches of other versions
+are deleted. With None as the law the assisted solve is the baseline (not re-solved).
+
+Outputs, output/bench/<NAME>/: scorecard.csv (one row per (group, trial, phase, mode): the
+assisted solve's measures, the baseline's (base_*), their differences (delta_*), the measured
+values (meas_*) and the assistance torques at the assisted solution (assist_<joint>_Nm));
+summary.md (subject-mean changes, measured references, warnings).
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import importlib.util
+import os
+import pickle
+import shutil
+import subprocess
+import time
+import traceback
+from concurrent.futures import ProcessPoolExecutor
+
+import mujoco
+import numpy as np
+import pandas as pd
+
+from myohemi.controller import drinking as D
+from myohemi.utils.config import get_path, get_project_root
+
+GROUPS = ("stroke", "healthy")
+MODES = ("linear", "saturating")
+ARM = D.ARM
+# Multiple optima: another start converged (ok) within this fraction of the best cost at a
+# posture differing by more than this in some arm coordinate.
+OPTIMA_COST_FRAC, OPTIMA_ARM_DEG = 0.05, 10.0
+SUMMARY_MEASURES = (("shoulder_elv", "shoulder elevation (deg)"), ("elbow_flexion", "elbow flexion (deg)"),
+                    ("trunk_lateral", "trunk lateral (deg, + right)"), ("trunk_forward", "trunk forward (deg)"),
+                    ("neck_flexion", "neck flexion (deg)"), ("wrist_up_mm", "wrist up (mm)"),
+                    ("wrist_forward_mm", "wrist forward (mm)"), ("cost", "cost"),
+                    ("a_deltoid_clavicular", "a deltoid clavicular"), ("a_biceps", "a biceps"),
+                    ("a_triceps", "a triceps"), ("synergy_effort", "synergy effort e"),
+                    ("assist_peak_Nm", "peak assist torque (N m)"))
+MODEL_CARD = "docs/MODEL_CARD.md"
+SATURATING_NOTE = "saturating synergy mode: contradicted by Ellis et al. 2017 (decision.md §15); sensitivity only"
+
+
+# ------------------------------------------------------------------ controller
+def load_controller(path):
+    """(law or None, NAME, DESCRIPTION) from a controller file."""
+    path = os.path.abspath(path)
+    spec = importlib.util.spec_from_file_location("bench_controller_" + hashlib.sha1(path.encode()).hexdigest()[:8],
+                                                  path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    if hasattr(mod, "make_assist"):
+        law = mod.make_assist()
+    elif hasattr(mod, "assist"):
+        law = mod.assist
+    else:
+        raise AttributeError(f"{path}: defines neither assist nor make_assist()")
+    if law is not None and not callable(law):
+        raise TypeError(f"{path}: assist must be callable assist(P, x) -> {{joint: Nm}} or None")
+    name = getattr(mod, "NAME", os.path.splitext(os.path.basename(path))[0])
+    return law, str(name), str(getattr(mod, "DESCRIPTION", ""))
+
+
+_LAW = {}
+
+
+def _law(path):
+    if path not in _LAW:                    # loaded once per worker process
+        _LAW[path] = load_controller(path)[0]
+    return _LAW[path]
+
+
+# ------------------------------------------------------------------ versioning
+def code_version():
+    """git HEAD hash, plus '+' and a hash of the uncommitted diff of src/ if any; None without git."""
+    root = get_project_root()
+    try:
+        head = subprocess.run(["git", "-C", root, "rev-parse", "HEAD"], capture_output=True, text=True,
+                              check=True).stdout.strip()
+        diff = subprocess.run(["git", "-C", root, "diff", "HEAD", "--", "src"], capture_output=True, check=True).stdout
+        untracked = subprocess.run(["git", "-C", root, "ls-files", "--others", "--exclude-standard", "src"],
+                                   capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    if diff or untracked.strip():
+        h = hashlib.sha1(diff)
+        for f in sorted(untracked.split()):
+            h.update(f.encode())
+            with open(os.path.join(root, f), "rb") as fh:
+                h.update(fh.read())
+        head += "+" + h.hexdigest()[:12]
+    return head
+
+
+def cache_dir(version):
+    return os.path.join(get_path("output_dir"), "bench", "_cache", version)
+
+
+def prune_cache(version):
+    """Delete the caches of other code versions."""
+    base = os.path.join(get_path("output_dir"), "bench", "_cache")
+    if os.path.isdir(base):
+        for d in os.listdir(base):
+            if d != version:
+                shutil.rmtree(os.path.join(base, d), ignore_errors=True)
+
+
+def _cache_file(version, group, trial, phase, mode):
+    return None if version is None else os.path.join(cache_dir(version), f"{group}_{trial}_{phase}_{mode}.pkl")
+
+
+# ------------------------------------------------------------------ one solve
+def model_kwargs(group, mode):
+    """drinking.predict keyword arguments of the core model (as run_full) for a group and mode."""
+    kw = dict(trunk_factor=D.TRUNK_FACTOR_FROZEN, rim_height=D.RIM_HEIGHT_FROZEN, neck_deg=D.NECK_CORE)
+    if group == "healthy":
+        kw.update(weakness=None, **D.deficits("healthy"))
+    elif group == "stroke":
+        kw.update(weakness=D.WEAKNESS_PROFILE, **D.deficits("stroke"))
+        kw["synergy_mode"] = mode
+    else:
+        raise ValueError(f"unknown group {group!r}")
+    return kw
+
+
+def multiple_optima(per_start, best_x, best_cost, names):
+    """(flag, n alternatives, max arm-angle difference deg, their cost gap fraction) among the
+    converged starts: within OPTIMA_COST_FRAC of the best cost, > OPTIMA_ARM_DEG apart in an arm
+    coordinate."""
+    idx = [names.index(a) for a in ARM if a in names]
+    n, dmax, gap = 0, 0.0, np.nan
+    for s in per_start:
+        if not s["ok"]:
+            continue
+        frac = abs(s["cost"] - best_cost) / max(abs(best_cost), 1e-12)
+        diff = float(np.max(np.abs(np.degrees(s["x"][idx] - best_x[idx]))))
+        if frac <= OPTIMA_COST_FRAC and diff > OPTIMA_ARM_DEG:
+            n += 1
+            if diff > dmax:
+                dmax, gap = diff, frac
+    return n > 0, n, dmax, gap
+
+
+def _assist_at(P, law, x):
+    """The law's torques {joint: N m} at posture x, evaluated as inside Posture.statics."""
+    P.set(x)
+    P.d.act[:] = 0.0
+    P.d.ctrl[:] = 0.0
+    mujoco.mj_forward(P.m, P.d)
+    return {k: float(v) for k, v in law(P, x).items()}
+
+
+def solve(group, trial, phase, mode, law):
+    """One solve of the core model; a flat record (never raises: errors are recorded)."""
+    rec = dict(group=group, subject=trial.split("_")[0], trial=trial, phase=phase, mode=mode)
+    t0 = time.time()
+    try:
+        task = D.trial_tasks(group, trial)
+        r = D.predict(task, phase, D.W_FROZEN, 0.25, assist=law, **model_kwargs(group, mode))
+    except Exception as e:                       # recorded as a failed solve, with the reason
+        rec.update(ok=False, error=f"{type(e).__name__}: {e}", traceback=traceback.format_exc(limit=3),
+                   seconds=time.time() - t0)
+        return rec
+    rec.update(ok=bool(r["ok"]), cost=r["cost"], residual=r["residual"], wrist_error_mm=r["wrist_error_mm"],
+               message=r["message"], error="", seconds=time.time() - t0)
+    rec.update({"pred_" + k: v for k, v in r["pred"].items()})
+    sat = r["synergy"] or {}
+    rec.update(synergy_K=sat.get("K", np.nan), synergy_saturated=sat.get("saturated", np.nan),
+               synergy_converged=sat.get("converged", True), synergy_iterations=sat.get("iterations", np.nan))
+    flag, n, dmax, gap = multiple_optima(r["per_start"], r["x"], r["cost"], list(r["names"]))
+    rec.update(multiple_optima=flag, n_alt_optima=n, alt_optimum_arm_deg=dmax, alt_optimum_cost_frac=gap,
+               n_starts_ok=int(sum(s["ok"] for s in r["per_start"])), n_starts=len(r["per_start"]))
+    rec.update({"x_" + k: float(np.degrees(v)) for k, v in zip(r["names"], r["x"])})
+    # received drive of every muscle (coupling chain; saturating mode: incl. its constant drive at
+    # the solution's fixed point). Not capped at 1 by the solver: recorded, never clipped.
+    P = r["posture"]
+    drive = P.drive(r["u"], r["x"])[:len(P.muscles)]
+    k = int(np.argmax(drive))
+    rec.update(max_drive=float(drive[k]), max_drive_muscle=mujoco.mj_id2name(P.m, mujoco.mjtObj.mjOBJ_ACTUATOR,
+                                                                              int(P.muscles[k])),
+               n_drive_gt1=int(np.sum(drive > 1.0)))
+    if law is not None:
+        tau = _assist_at(r["posture"], law, r["x"])
+        rec.update({f"assist_{k}_Nm": v for k, v in tau.items()})
+        rec["assist_peak_Nm"] = max((abs(v) for v in tau.values()), default=0.0)
+    else:
+        rec["assist_peak_Nm"] = 0.0
+    rec.update({"meas_" + k: v for k, v in task["phases"][phase]["measured"].items()})
+    return rec
+
+
+def _job(args):
+    kind, controller, group, trial, phase, mode, cache = args
+    if kind == "measured":
+        task = D.trial_tasks(group, trial)
+        return dict(group=group, subject=trial.split("_")[0], trial=trial, phase=phase,
+                    **{"meas_" + k: v for k, v in task["phases"][phase]["measured"].items()})
+    law = None if kind == "baseline" else _law(controller)
+    rec = solve(group, trial, phase, mode, law)
+    if kind == "baseline" and cache and not rec.get("error"):
+        os.makedirs(os.path.dirname(cache), exist_ok=True)
+        tmp = f"{cache}.{os.getpid()}.tmp"
+        with open(tmp, "wb") as f:
+            pickle.dump(rec, f)
+        os.replace(tmp, cache)
+    return rec
+
+
+# ------------------------------------------------------------------ summary
+def _is_false(v):
+    """True for a boolean-like False (bool, numpy bool, 0); False for None / NaN / True."""
+    if v is None or (isinstance(v, float) and np.isnan(v)):
+        return False
+    return not bool(v)
+
+
+def _count(T, col):
+    return int(sum(bool(v) and v == v for v in T[col])) if col in T else 0
+
+
+def subject_means(T, col):
+    return T.groupby("subject")[col].mean()
+
+
+def _fmt(s, digits=1):
+    s = s.dropna()
+    if len(s) == 0:
+        return "–"
+    if len(s) == 1:
+        return f"{s.iloc[0]:.{digits}f}"
+    return f"{s.mean():.{digits}f} ± {s.std(ddof=1):.{digits}f}"
+
+
+def _digits(key):
+    return 3 if key.startswith("a_") or key in ("synergy_effort", "cost") else 1
+
+
+HEADER = """# Test-bench scorecard: {name}
+
+{description}
+
+**Read this first.** The patient model is a quasi-static posture solver (MyoSuite MyoArm, effort +
+force-reserve cost) calibrated on 18 healthy subjects and compared with 7 stroke patients (MHH
+drinking task, right arms; FMA-UE subscore 16–20 of 20, i.e. mild hand impairment, not the 66-point
+scale). Model card: [{card}]({card_rel}).
+
+Validated scope and known limitations (status of the core model, notes/status.md):
+- Static postures at two phases only (Pick: hand at the glass, following the measured wrist target, so
+  Pick tests little; Drink: task-defined sip). No dynamics, no timing, no movement between phases.
+- Drink, stroke model vs patients: the shoulder stays ~12° too high and the trunk leans sideways
+  (about −12°; patients ≈ 0°), an escape from the linear synergy (known artefact). Healthy model: hand
+  ~24 mm low at the sip. Muscle pattern vs EMG: rank ρ 0.43; forearm activity overshoots.
+- The synergy's form is unresolved (linear = core, saturating = sensitivity mode); an assistance
+  benefit that differs between the two modes depends on that unresolved choice.
+- The sip has multiple optima (flagged below); a change of branch is not a smooth effect of the device.
+- The assistance is an ideal joint torque source: no device mass, misalignment, interaction forces,
+  saturation or dynamics.
+
+Run: groups {groups}; phases {phases}; trials {trials}; synergy modes {modes}; code version `{version}`;
+{n_solves} assisted solves, {n_fail} failed (baseline or assisted). Changes = assisted − no assistance,
+mean ± SD over subject means (failed solves excluded); measured = the MHH subjects' IK at the same
+phase (subject means), "–" where not measured.
+"""
+
+
+def summary_md(S, M, name, description, args, version):
+    groups, phases, modes = args["groups"], args["phases"], args["modes"]
+    fail = S[~(S.ok.astype(bool) & S.base_ok.astype(bool))]
+    out_rel = os.path.relpath(os.path.join(get_project_root(), MODEL_CARD),
+                              os.path.join(get_path("output_dir"), "bench", args["out"]))
+    lines = [HEADER.format(name=name, description=description or "(no description)", card=MODEL_CARD,
+                           card_rel=out_rel, groups=", ".join(groups), phases=", ".join(phases), trials=args["trials"],
+                           modes=", ".join(modes), version=version or "unknown (no git: baselines not cached)",
+                           n_solves=len(S), n_fail=len(fail))]
+    if "saturating" in modes:
+        lines.insert(0, f"> **{SATURATING_NOTE}**\n")
+    for (group, phase, mode), T in S.groupby(["group", "phase", "mode"], sort=False):
+        good = T[T.ok.astype(bool) & T.base_ok.astype(bool)]
+        lines.append(f"## {group} · {phase} · synergy {mode}\n")
+        lines.append(f"n subjects {good.subject.nunique()} (of {T.subject.nunique()}); solves ok {len(good)}/{len(T)}; "
+                     f"multiple optima: baseline {_count(T, 'base_multiple_optima')}, "
+                     f"assisted {_count(T, 'multiple_optima')}\n")
+        lines.append("| measure | no assistance | assisted | change | measured, patients | measured, healthy |")
+        lines.append("|---|---|---|---|---|---|")
+        for key, label in SUMMARY_MEASURES:
+            if key == "neck_flexion" and phase != "drink":
+                continue
+            col = key if key in ("cost", "assist_peak_Nm") else "pred_" + key
+            dg = _digits(key)
+            if col not in good:
+                continue
+            cell = lambda c: _fmt(subject_means(good, c), dg) if c in good else "–"
+            ref = {}
+            for g in ("stroke", "healthy"):
+                Mg = M[(M.group == g) & (M.phase == phase)] if len(M) else M
+                ref[g] = _fmt(subject_means(Mg, "meas_" + key), dg) if "meas_" + key in Mg else "–"
+            lines.append(f"| {label} | {cell('base_' + col)} | {cell(col)} | {cell('delta_' + col)} "
+                         f"| {ref['stroke']} | {ref['healthy']} |")
+        lines.append("")
+    lines.append("## Warnings\n")
+    warn = []
+    solves = (("baseline", "base_"), ("assisted", "")) if args.get("has_law", True) else (("baseline", "base_"),)
+    for _, r in S.iterrows():
+        tag = f"{r.group} {r.trial} {r.phase} {r['mode']}"
+        for which, p in solves:
+            ok, err = r.get(p + "ok"), r.get(p + "error")
+            if isinstance(err, str) and err:
+                kind = ("assistance on a joint not present / not driven"
+                        if ("assistance on" in err or "not independent coordinates" in err) else "error")
+                warn.append(f"- FAILED ({kind}) {which}: {tag}: {err}")
+            elif not bool(ok):
+                warn.append(f"- FAILED {which}: {tag}: residual {r.get(p + 'residual', np.nan):.2g} N m, "
+                            f"wrist/rim error {r.get(p + 'wrist_error_mm', np.nan):.2g} mm, {r.get(p + 'message', '')}")
+            if _is_false(r.get(p + "synergy_converged")):
+                warn.append(f"- UNCONVERGED synergy fixed point, {which}: {tag} (K {r.get(p + 'synergy_K'):.4f}, "
+                            f"{r.get(p + 'synergy_iterations')} inner solves)")
+            v = r.get(p + "multiple_optima")
+            if v is not None and v == v and bool(v):
+                warn.append(f"- MULTIPLE OPTIMA, {which}: {tag}: {int(r[p + 'n_alt_optima'])} other start(s) within "
+                            f"{100 * r[p + 'alt_optimum_cost_frac']:.1f}% of the best cost, arm differing by up to "
+                            f"{r[p + 'alt_optimum_arm_deg']:.0f}°")
+            if r.get("mode") == "saturating" and _is_false(r.get(p + "synergy_saturated")):
+                warn.append(f"- below saturation (e < e_s), {which}: {tag}: outer gradient approximate")
+    over = []                                    # received drive above 1 (not capped by the solver)
+    for _, r in S.iterrows():
+        for which, p in solves:
+            v = r.get(p + "max_drive")
+            if v is not None and v == v and v > 1.0:
+                over.append((float(v), f"{which}: {r.group} {r.trial} {r.phase} {r['mode']}",
+                             r.get(p + "max_drive_muscle"), r.get(p + "n_drive_gt1")))
+    if over:
+        worst = max(over)
+        warn.append(f"- RECEIVED DRIVE > 1 in {len(over)} solve(s) (the solver does not cap the coupled drive; "
+                    f"values above 1 are physiologically impossible): worst {worst[0]:.3f} ({worst[2]}, {worst[1]})")
+        warn += [f"  - {t}: max drive {v:.3f} ({mu}; {int(n)} muscle(s) > 1)" for v, t, mu, n in sorted(over, reverse=True)]
+    lines += warn or ["None."]
+    return "\n".join(lines) + "\n"
+
+
+# ------------------------------------------------------------------ run
+def run(controller, groups=("stroke",), phases=("pick", "drink"), trials="first", modes=("linear",), jobs=3, out=None):
+    law, name, description = load_controller(controller)
+    controller = os.path.abspath(controller)
+    out = out or name
+    version = code_version()
+    if version is not None:
+        prune_cache(version)
+    combos = []
+    for g in groups:
+        for t in D.cohort_trials(g, first_only=(trials == "first")):
+            for ph in phases:
+                for md in (modes if g == "stroke" else ("none",)):
+                    combos.append((g, t, ph, md))
+    base, todo = {}, []
+    for c in combos:
+        f = _cache_file(version, *c)
+        if f and os.path.exists(f):
+            with open(f, "rb") as fh:
+                base[c] = pickle.load(fh)
+        else:
+            todo.append(("baseline", None, *c, f))
+    if law is not None:
+        todo += [("assisted", controller, *c, None) for c in combos]
+    meas = [("measured", None, g, t, ph, None, None) for g in GROUPS
+            for t in D.cohort_trials(g, first_only=(trials == "first")) for ph in phases]
+    print(f"{len(combos)} configurations: {len(combos) - sum(k == 'baseline' for k, *_ in todo)} baselines cached, "
+          f"{len(todo)} solves to run ({jobs} workers)", flush=True)
+    t0 = time.time()
+    with ProcessPoolExecutor(max_workers=jobs, initializer=D._one_thread) as ex:
+        futs = [(a, ex.submit(_job, a)) for a in todo + meas]
+        assisted, M = {}, []
+        for a, f in futs:
+            rec = f.result()
+            if a[0] == "measured":
+                M.append(rec)
+                continue
+            key = tuple(a[2:6])
+            (base if a[0] == "baseline" else assisted)[key] = rec
+            print(f"  {a[0]:9s} {' '.join(key)}: ok {rec['ok']} {rec.get('error', '')} "
+                  f"({rec.get('seconds', 0):.0f} s, {time.time() - t0:.0f} s elapsed)", flush=True)
+    rows = []
+    for c in combos:
+        b = base[c]
+        a = b if law is None else assisted[c]
+        row = {k: a.get(k) for k in ("group", "subject", "trial", "phase", "mode")}
+        num = {}
+        for k, v in a.items():
+            if k in row or k == "traceback":
+                continue
+            row[k] = v
+        for k, v in b.items():
+            if k in ("group", "subject", "trial", "phase", "mode", "traceback") or k.startswith("meas_"):
+                continue
+            row["base_" + k] = v
+            if k in a and k != "ok" and isinstance(v, (int, float, np.floating, np.integer)) and not isinstance(v, bool):
+                av = a[k]
+                if isinstance(av, (int, float, np.floating, np.integer)) and not isinstance(av, bool):
+                    num["delta_" + k] = float(av) - float(v)
+        row.update(num)
+        rows.append(row)
+    S = pd.DataFrame(rows)
+    for c in ("ok", "base_ok"):
+        S[c] = S[c].astype(bool)
+    M = pd.DataFrame(M)
+    d = os.path.join(get_path("output_dir"), "bench", out)
+    os.makedirs(d, exist_ok=True)
+    first = ["group", "subject", "trial", "phase", "mode", "ok", "base_ok", "cost", "base_cost", "delta_cost"]
+    S = S[first + [c for c in S.columns if c not in first]]
+    S.to_csv(os.path.join(d, "scorecard.csv"), index=False, float_format="%.6g")
+    args = dict(groups=groups, phases=phases, trials=trials, modes=modes, out=out, has_law=law is not None)
+    md = summary_md(S, M, name, description, args, version)
+    with open(os.path.join(d, "summary.md"), "w") as f:
+        f.write(md)
+    print(f"{len(S)} configurations, {time.time() - t0:.0f} s -> {d}")
+    return S, md
+
+
+def main(argv=None):
+    a = build_parser().parse_args(argv)
+    if a.cmd == "run":
+        _, md = run(a.controller, tuple(a.groups), tuple(a.phases), a.trials, tuple(a.synergy), a.jobs, a.out)
+        print(md)
+
+
+def build_parser():
+    ap = argparse.ArgumentParser(prog="python -m myohemi.bench", description="Quasi-static exoskeleton test bench")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run", help="score a controller file on the core patient model")
+    r.add_argument("controller", help="Python file defining assist (or make_assist()), optional NAME, DESCRIPTION")
+    r.add_argument("--groups", nargs="+", choices=GROUPS, default=["stroke"])
+    r.add_argument("--phases", nargs="+", choices=tuple(D.PHASES), default=list(D.PHASES))
+    r.add_argument("--trials", choices=("first", "all"), default="first", help="first trial per subject, or all")
+    r.add_argument("--synergy", nargs="+", choices=MODES, default=["linear"],
+                   help="synergy form(s) of the stroke model; default linear (the core). saturating: "
+                        "contradicted by Ellis et al. 2017 (decision.md 15), sensitivity only")
+    r.add_argument("--jobs", type=int, default=3)
+    r.add_argument("--out", help="output name (default: the controller's NAME)")
+    return ap
+
+
+if __name__ == "__main__":
+    main()
