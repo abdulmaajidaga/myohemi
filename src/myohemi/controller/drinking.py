@@ -171,7 +171,8 @@ def trial_tasks(group, trial):
 
 def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", starts=None, trunk_factor=1.0,
             weakness=None, rim_height=None, free_wrist=None, wrist_passive=False, neck_deg=NECK_CORE,
-            cocontraction=None, synergy=None, hold_wrist=True, grip=None, grip_wrist=None, fix=None):
+            cocontraction=None, synergy=None, hold_wrist=True, grip=None, grip_wrist=None, fix=None,
+            assist=None):
     """Solve the seated model for one phase from each start; keep the lowest-cost
     solution that meets all constraints. Return predicted measures.
 
@@ -189,7 +190,8 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
     mass on the hand and the fingers are pinned (decision.md 14). grip_wrist: gains for
     impairment.cocontraction.grip_wrist_matrix (finger flexors -> wrist extensors -> wrist flexors),
     chained after the elbow co-contraction. fix: {coordinate: degrees} held at these values
-    (diagnostics, e.g. the measured shoulder elevation)."""
+    (diagnostics, e.g. the measured shoulder elevation). assist: exoskeleton assistance law
+    (bench.assist; Posture(assist=...)), None = none."""
     glass = glass_drink if phase == "drink" else 0.0
     rim = rim_height if phase == "drink" else None
     m = seated_model(task["s_upper"], task["s_fore"], glass_mass=0.0 if grip else glass, trunk_strength=trunk_strength,
@@ -219,7 +221,7 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
         from myohemi.controller.grasp import load_grasp
         grasp_kw = dict(grasp=load_grasp(), glass_load=glass, friction=grip["friction"])
     P = Posture(m, w=w, free_wrist=free_wrist, weights=effort_weights(m, effort, trunk_factor),
-                wrist_passive=wrist_passive, fixed=fixed, coupling=C, synergy=synergy, **grasp_kw)
+                wrist_passive=wrist_passive, fixed=fixed, coupling=C, synergy=synergy, assist=assist, **grasp_kw)
     ph = task["phases"][phase]
     best = None
     seen = set()

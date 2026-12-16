@@ -245,6 +245,7 @@ src/myohemi/        installable package
   viz/              replay.py (render IK motion on MyoArm)
   utils/            config loader
   impairment/       weakness.py, cocontraction.py (MyoSuite excitation stages)
+  bench/            assist.py: exoskeleton assistance laws tau(q) for Posture(assist=...); demo.py
   envs/             EMPTY — the Gymnasium benchmark env
 config/             settings.yaml, paths relative to repo root
 tests/              unittest regression tests

@@ -28,6 +28,10 @@ muscle and trunk activations a seated MyoArm uses to hold the wrist at a target.
   B a + tau0 is the actuator generalised force, tau0 the muscles' passive part;
   g = gravity (qfrc_bias at zero velocity). Wrist/finger DOFs are locked, so their
   equilibrium is carried by the lock.
+* Exoskeleton assistance (Posture(assist=...), bench.assist): joint torques tau_a(q) enter as an
+  external generalised force beside the actuators, G^T [ B a + tau0 + tau_a - g ] = 0, evaluated
+  at every posture (so also in the outer gradient's finite differences); the patient re-chooses
+  posture and drive given it.
 
 Nested solution: for a fixed posture the activation problem is convex (separable
 convex cost, linear equalities) and is solved exactly through its dual (one
@@ -84,13 +88,19 @@ class Posture:
     """Kinematics, statics and the nested optimisation on a seated model."""
 
     def __init__(self, m, w=1.0, free_wrist=False, weights=None, trunk_passive=True, wrist_passive=False,
-                 fixed=None, coupling=None, synergy=None, grasp=None, glass_load=0.0, friction=None):
-        """grasp: controller.grasp.load_grasp() -- the hand held at the grasp around the glass
+                 fixed=None, coupling=None, synergy=None, grasp=None, glass_load=0.0, friction=None, assist=None):
+        """assist: an exoskeleton assistance law (bench.assist), a callable assist(P, x) ->
+        {joint name: torque (Nm)} evaluated at every posture x the statics see (see assist_force).
+        None (default): no assistance, results bit-identical to the code without this option.
+
+        grasp: controller.grasp.load_grasp() -- the hand held at the grasp around the glass
         (finger and thumb joints fixed, their equilibrium kept) and the glass held through the
         grasp's contacts, with friction coefficient `friction` (effective: safety margin included);
         glass_load (kg) is then the glass's mass, carried by the contacts only (build the model
         without a glass point mass). decision.md 14."""
         self.m, self.d, self.w = m, mujoco.MjData(m), float(w)
+        self.assist = assist
+        self._assist_dofs = {}                             # joint name -> dof address (validated)
         jid = lambda n: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, n)
         self.has_neck = jid(NECK_JOINT) >= 0               # seated_model(neck=True)
         from myohemi.controller.grasp import GRASP_LOCKED, HAND_JOINTS
@@ -297,8 +307,11 @@ class Posture:
         dF = d.actuator_force - F0                     # force per unit activation
         B = (R[self.act].T * dF[self.act]) @ self.Mc   # (nv, n_act), per unit of command
         Gx = self.G(x)
+        load = grav - tau0
+        if self.assist is not None:                    # exoskeleton: external force, like tau0
+            load = load - self._assist_force(x)
         if not self.contacts:
-            return Gx.T @ B, Gx.T @ (grav - tau0)
+            return Gx.T @ B, Gx.T @ load
         # grip: contact force on the hand = sum_j beta_j g_j (pyramid generators); the glass is in
         # equilibrium under -sum of them and its weight (moments about its centre)
         mujoco.mj_kinematics(m, d)
@@ -316,7 +329,57 @@ class Posture:
         top = np.hstack([Gx.T @ B, Gx.T @ Jc])
         bottom = np.hstack([np.zeros((6, B.shape[1])), np.vstack([Wf, Wm])])
         weight = self.glass_load * m.opt.gravity
-        return np.vstack([top, bottom]), np.r_[Gx.T @ (grav - tau0), -weight, np.zeros(3)]
+        return np.vstack([top, bottom]), np.r_[Gx.T @ load, -weight, np.zeros(3)]
+
+    # ------------------------------------------------------------- assistance
+    def assist_dof(self, name):
+        """Dof address of the joint `name` for an assistance torque. Allowed: the independent
+        coordinates (self.names, held ones included: their equilibrium is kept) and the dependent
+        joints of MyoArm's shoulder rhythm whose driver is independent. A dependent joint's torque
+        t reaches the equilibrium as G^T: t * dq_dep/dq_ind on its driving coordinate (virtual
+        work), it is not an extra degree of freedom. Pinned/locked joints (wrist unless freed,
+        fingers) raise ValueError: their equilibrium is carried by the lock, so a torque there
+        would have no effect."""
+        if name in self._assist_dofs:
+            return self._assist_dofs[name]
+        m = self.m
+        j = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, name)
+        if j < 0:
+            raise KeyError(f"assistance on unknown joint {name!r}")
+        if int(m.jnt_type[j]) not in (int(mujoco.mjtJoint.mjJNT_HINGE), int(mujoco.mjtJoint.mjJNT_SLIDE)):
+            raise ValueError(f"assistance on {name!r}: only hinge/slide joints (one dof)")
+        driven = j in self.ind or any(j1 == j and j2 in self.ind for j1, j2, _ in self.coupled)
+        if not driven:
+            raise ValueError(f"assistance on {name!r}: joint is pinned/locked in this Posture "
+                             "(its equilibrium is carried by the lock; the torque would do nothing)")
+        self._assist_dofs[name] = int(m.jnt_dofadr[j])
+        return self._assist_dofs[name]
+
+    def _assist_force(self, x):
+        """(nv,) assistance generalised force at posture x; self.d must hold posture x (called
+        inside statics after mj_forward with zero activation)."""
+        tau = np.zeros(self.m.nv)
+        for name, t in self.assist(self, x).items():
+            tau[self.assist_dof(name)] += float(t)
+        return tau
+
+    def assist_force(self, x):
+        """Assistance at posture x: the (nv,) generalised force (Nm per dof, MuJoCo's qfrc
+        convention: positive = acting to increase the joint angle, as qfrc_actuator / qfrc_applied)
+        and its projection G(x)^T tau on the independent coordinates. Zeros without assist.
+
+        In the equilibrium it adds to the actuators' force: G^T (B a + tau0 + tau_assist - g) = 0,
+        so an assistance acting in the direction of the needed moment lowers what the muscles
+        supply. The callable is evaluated inside statics after mj_forward at x (zero activation):
+        it may read self.d (e.g. qfrc_bias) and call self.G, but must not call statics."""
+        if self.assist is None:
+            return np.zeros(self.m.nv), np.zeros(len(self.ind))
+        self.set(x)
+        self.d.act[:] = 0.0
+        self.d.ctrl[:] = 0.0
+        mujoco.mj_forward(self.m, self.d)
+        tau = self._assist_force(x)
+        return tau, self.G(x).T @ tau
 
     def contact_generators(self):
         """World contact points and, per contact, the (FRICTION_DIRECTIONS, 3) pyramid generators

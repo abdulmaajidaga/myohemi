@@ -1,0 +1,4 @@
+trial,fraction,ok,cost,residual,assist_shoulder_elv_Nm,shoulder_elv,elbow_flexion,elv_angle,trunk_lateral,trunk_forward,neck_flexion,wrist_up_mm,a_deltoid_clavicular
+S11_12_1,0.0,True,8.06318,1e-05,0.0,65.0635,134.59183,61.08833,-20.81446,-6.32722,37.63065,30.89351,0.12553
+S11_12_1,0.5,True,4.78323,1e-05,3.48795,77.7017,131.41992,58.91056,-7.77395,-5.33672,27.20996,77.70978,0.14906
+S11_12_1,1.0,True,2.68408,1e-05,6.93006,88.25675,129.63171,55.45493,-5.44905,-4.96157,15.02323,109.14139,0.15884
