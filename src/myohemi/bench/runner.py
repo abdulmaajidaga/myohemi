@@ -24,7 +24,7 @@ n_drive_gt1): Posture.statics does not cap the coupled drive at 1, so values abo
 they are listed in the summary's warnings, never clipped.
 
 Baselines are cached on disk under output/bench/_cache/<code version>/, the code version being
-the git HEAD hash (plus a hash of the uncommitted diff of src/, if any); caches of other versions
+a content hash of the patient-model code (code_version); caches of other versions
 are deleted. With None as the law the assisted solve is the baseline (not re-solved).
 
 Outputs, output/bench/<NAME>/: scorecard.csv (one row per (group, trial, phase, mode): the
@@ -40,7 +40,6 @@ import importlib.util
 import os
 import pickle
 import shutil
-import subprocess
 import time
 import traceback
 from concurrent.futures import ProcessPoolExecutor
@@ -99,25 +98,35 @@ def _law(path):
 
 
 # ------------------------------------------------------------------ versioning
+# Files that cannot change a solve: the bench's own controllers (user laws are loaded per run, not
+# part of the patient model), analysis scripts, plotting. Everything else under src/myohemi and the
+# path config can, so it is hashed.
+_NOT_MODEL = ("bench/controllers/", "analysis/", "viz/")
+
+
 def code_version():
-    """git HEAD hash, plus '+' and a hash of the uncommitted diff of src/ if any; None without git."""
+    """Content hash of the code and config that determine a solve: every .py file under src/myohemi
+    except _NOT_MODEL, plus config/settings.yaml. Independent of git: commits that touch only docs,
+    notes, outputs, analysis scripts or controller files keep the cache (decision.md §15)."""
     root = get_project_root()
-    try:
-        head = subprocess.run(["git", "-C", root, "rev-parse", "HEAD"], capture_output=True, text=True,
-                              check=True).stdout.strip()
-        diff = subprocess.run(["git", "-C", root, "diff", "HEAD", "--", "src"], capture_output=True, check=True).stdout
-        untracked = subprocess.run(["git", "-C", root, "ls-files", "--others", "--exclude-standard", "src"],
-                                   capture_output=True, text=True, check=True).stdout
-    except (OSError, subprocess.CalledProcessError):
-        return None
-    if diff or untracked.strip():
-        h = hashlib.sha1(diff)
-        for f in sorted(untracked.split()):
-            h.update(f.encode())
-            with open(os.path.join(root, f), "rb") as fh:
-                h.update(fh.read())
-        head += "+" + h.hexdigest()[:12]
-    return head
+    pkg = os.path.join(root, "src", "myohemi")
+    h = hashlib.sha1()
+    files = []
+    for d, _, fs in os.walk(pkg):
+        for f in fs:
+            if f.endswith(".py"):
+                rel = os.path.relpath(os.path.join(d, f), pkg).replace(os.sep, "/")
+                if not rel.startswith(_NOT_MODEL):
+                    files.append(rel)
+    for rel in sorted(files):
+        h.update(rel.encode())
+        with open(os.path.join(pkg, rel), "rb") as fh:
+            h.update(fh.read())
+    cfg = os.path.join(root, "config", "settings.yaml")
+    if os.path.exists(cfg):
+        with open(cfg, "rb") as fh:
+            h.update(fh.read())
+    return "src-" + h.hexdigest()[:16]
 
 
 def cache_dir(version):
@@ -263,6 +272,11 @@ def _digits(key):
     return 3 if key.startswith("a_") or key in ("synergy_effort", "cost") else 1
 
 
+# bookkeeping fields: a baseline-to-assisted difference means nothing
+NO_DELTA = {"seconds", "n_starts", "n_starts_ok", "synergy_saturated", "synergy_iterations", "synergy_K",
+            "n_alt_optima", "alt_optimum_arm_deg", "alt_optimum_cost_frac", "n_drive_gt1", "residual",
+            "wrist_error_mm"}
+
 HEADER = """# Test-bench scorecard: {name}
 
 {description}
@@ -275,11 +289,13 @@ scale). Model card: [{card}]({card_rel}).
 Validated scope and known limitations (status of the core model, notes/status.md):
 - Static postures at two phases only (Pick: hand at the glass, following the measured wrist target, so
   Pick tests little; Drink: task-defined sip). No dynamics, no timing, no movement between phases.
-- Drink, stroke model vs patients: the shoulder stays ~12° too high and the trunk leans sideways
-  (about −12°; patients ≈ 0°), an escape from the linear synergy (known artefact). Healthy model: hand
-  ~24 mm low at the sip. Muscle pattern vs EMG: rank ρ 0.43; forearm activity overshoots.
-- The synergy's form is unresolved (linear = core, saturating = sensitivity mode); an assistance
-  benefit that differs between the two modes depends on that unresolved choice.
+- Drink, stroke model vs patients: the shoulder stays ~13° too high (65.5° vs 52.5°) and the stroke
+  model's trunk leans about −18° sideways (patients ≈ 0°), an escape from the linear synergy (known
+  artefact). Healthy model: hand ~24 mm low at the sip. Muscle pattern vs EMG: rank ρ 0.43; forearm activity overshoots.
+- Synergy: linear (core), its graded response to arm support agrees with Ellis et al. 2017; the
+  saturating mode is contradicted by Ellis 2017 and infeasible at the sip with its defaults (§15).
+- Muscle-activity changes are direction-only: static optimisation turns unneeded muscles fully off,
+  so support effects on activation are overstated (Prange 2009: −25 to −50%; model −90 to −100%).
 - The sip has multiple optima (flagged below); a change of branch is not a smooth effect of the device.
 - The assistance is an ideal joint torque source: no device mass, misalignment, interaction forces,
   saturation or dynamics.
@@ -298,7 +314,7 @@ def summary_md(S, M, name, description, args, version):
                               os.path.join(get_path("output_dir"), "bench", args["out"]))
     lines = [HEADER.format(name=name, description=description or "(no description)", card=MODEL_CARD,
                            card_rel=out_rel, groups=", ".join(groups), phases=", ".join(phases), trials=args["trials"],
-                           modes=", ".join(modes), version=version or "unknown (no git: baselines not cached)",
+                           modes=", ".join(modes), version=version,
                            n_solves=len(S), n_fail=len(fail))]
     if "saturating" in modes:
         lines.insert(0, f"> **{SATURATING_NOTE}**\n")
@@ -422,7 +438,8 @@ def run(controller, groups=("stroke",), phases=("pick", "drink"), trials="first"
             row["base_" + k] = v
             if k in a and k != "ok" and isinstance(v, (int, float, np.floating, np.integer)) and not isinstance(v, bool):
                 av = a[k]
-                if isinstance(av, (int, float, np.floating, np.integer)) and not isinstance(av, bool):
+                if (isinstance(av, (int, float, np.floating, np.integer)) and not isinstance(av, bool)
+                        and k not in NO_DELTA):
                     num["delta_" + k] = float(av) - float(v)
         row.update(num)
         rows.append(row)

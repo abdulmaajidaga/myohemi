@@ -59,15 +59,14 @@ Divide by `--jobs` (default 3) for the rough wall time. Start with first trials.
 `--trials all` only once a law is worth the hours.
 
 **Baseline cache.** Baselines are stored in `output/bench/_cache/<code version>/` and reused by
-every later controller run. The code version is the git HEAD hash, plus a hash of any
-uncommitted change or untracked file under `src/`. **Caches of other versions are deleted at
-the start of each run.** So:
+every later controller run. The code version is a content hash of the patient-model code: every
+`.py` file under `src/myohemi` except `bench/controllers/`, `analysis/` and `viz/`, plus
+`config/settings.yaml`. **Caches of other versions are deleted at the start of each run.** So:
 
-- Keep your controller files **outside `src/`** (for example in `my_controllers/` at the repo
-  root, or anywhere else). A new or edited file under `src/` changes the code version, and the
-  next run then re-solves, and deletes, every baseline.
-- Changing branch or committing also invalidates the cache.
-- Without git, nothing is cached (the summary then says "unknown (no git: baselines not cached)").
+- Writing or editing a controller (anywhere, including `src/myohemi/bench/controllers/`) keeps the
+  cache. Commits that touch only docs, notes, outputs or analysis scripts keep it too.
+- Changing the patient model (solver, deficits, model code) or the path config invalidates it,
+  as it must: those baselines would no longer be the same patient.
 
 ## 3. Writing a controller
 
