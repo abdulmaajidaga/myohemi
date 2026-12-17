@@ -4,6 +4,26 @@ One page: where the project stands, what is open, what is parked. Evidence and e
 [`decision.md`](decision.md). Plan of the current autonomous run: [`plan_autonomous_2026-12-17.md`](plan_autonomous_2026-12-17.md).
 Update this page when a result changes.
 
+## Autonomous run 2026-12-17: report
+
+**Done**
+- Drive cap (received drive ≤ 1): implemented, tested; does not bind in the drinking task (full model unchanged to 0.005 mm); binds in the Ellis posture.
+- Ellis 2017: overclaim corrected; full text read later the same day: the protocol is elbow 110°, where the model holds only 12.5% load (biceps ×1.55 vs ×1.29) and fails from 25%. Prange 2009 rerun: unchanged.
+- Passive triceps: full-cohort ×0.5 sensitivity (removes most of the lean, worsens shoulder/hand/neck); checked against independent data (Kodek & Munih 2003): plausible at the sip's shoulder elevation, ≈1.8× too high above horizontal. Core kept.
+- Bench A hardened (controller checks, input pre-flight, `--quick`, arm-shift report). Design B built, checked (B1–B5) and merged.
+- Paper v2 drafted end to end, reviewed by a hostile reviewer agent, review applied, citations verified.
+
+**Failed / found wrong (reported, not hidden)**
+- The model's lateral lean (−12.3° vs patients +0.1°) remains; its causes (linear synergy, passive triceps, static cost) are documented, none fixed by tuning.
+- Two stroke models cannot follow healthy timing in design B.
+- My first decision-log entry on the triceps/Ellis link had the sign wrong; corrected the same day.
+
+**Not reached**
+- Healthy hand 24 mm low at the sip: unexplained.
+- Strength ratio (model elbow ext/flex 0.29 vs Ellis 2007's 0.63): not investigated.
+- Left-arm trials (30, need mirroring); a dynamic patient that predicts timing (design C).
+- Paper: BCa / permutation intervals, propagated synergy-gain uncertainty; sketch2017 citation check; authors and declarations.
+
 ## End goal (2026-12-16)
 
 An open platform where anyone can test an exoskeleton controller on a stroke-impaired arm validated on
@@ -12,8 +32,8 @@ the MHH drinking data, with everything documented. Paper drafted afterwards (`pa
 | Part | State |
 |---|---|
 | **A: quasi-static bench** (`python -m myohemi.bench run <controller.py>`) | Working, documented (`docs/BENCH_GUIDE.md`, `docs/MODEL_CARD.md`). Controller checks with one-line errors, `--quick` smoke test (~4.5 min), input checks for a fresh clone, arm-shift report. Reference runs of three controllers committed. |
-| **B: dynamic environment** (`myohemi.envs`) | Built: `DrinkExoEnv` (user's exoskeleton torques, computed-muscle-control patient using A's cost and deficits) and `DrinkMuscleEnv` (user drives muscles through the impairment stages). Static consistency passes (activations within 0.3% of A, drift < 0.6° over 2 s). Release checks (A↔B consistency, data comparison) and the `run-dynamic` CLI in progress. |
-| **Paper** (`paper/v2/`) | Outline, introduction (34 verified references), methods, discussion, figures 1–8 and tables 1–2 drafted; results, abstract and conclusion pending. |
+| **B: dynamic environment** (`myohemi.envs`, `python -m myohemi.bench run-dynamic <controller.py>`) | Done. `DrinkExoEnv` / `DrinkMuscleEnv`; computed muscle control on A's inner problem. Replanned, B reproduces A's change (ratio 0.996–1.08, posture within 0.011°); with the plan fixed, gravity support gives about half of A's change. **2 of 7 stroke models (S1, S3) cannot follow the healthy-timed movement** (decision.md §16). Reference dynamic runs of three controllers committed. |
+| **Paper** (`paper/v2/`) | Full draft, compiles (latexmk, ~25 pp): all sections, Supplement S1 (development history) and S2 (all measures), figures 1–8, tables 1–2. Hostile review applied (`notes/review_paper_v2.md`, response appended); citations audited (`notes/citation_check.md`). Author/declaration placeholders remain. |
 
 ## The question
 
