@@ -95,7 +95,8 @@ assistance law. It inherits the limits of static optimisation~\citep{faity2024} 
 scaled only in segment length.
 
 \subsection{Limitations}
-The model is static and covers two instants of one task. The validation cohort is small (7 patients,
+The patient model is static and covers two instants of one task; the dynamic environment only moves it
+along a prescribed path with healthy timing. The validation cohort is small (7 patients,
 scored 16--20 of 20 on the partial FMA), while the deficits come from a cohort scored on a different scale
 (17--56 of 66 on the FMA-UE). Model development was not blind to the patient comparison
 (Supplement~S1), and only the primary measure is confirmatory. Strength, mass and inertia are not individualised.
@@ -106,5 +107,7 @@ mass, misalignment or interface dynamics.
 \subsection{Future work}
 Testing the three open explanations of the lean against data that measure them (synergy form at
 submaximal effort, passive elbow moment at the sip posture, trunk control) would decide which belongs in
-the model. A dynamic patient controller that predicts timing, and validation on further tasks and on
+the model. The dynamic environment reproduces the static bench when the patient replans, and shows that half of the
+static benefit of gravity support depends on the patient changing posture; but it imposes healthy timing,
+which two of the seven stroke models cannot follow. A dynamic patient controller that predicts timing, and validation on further tasks and on
 the 30 left-arm trials of the dataset, would widen what the bench can claim.

@@ -195,3 +195,13 @@ reference. Every scorecard prints the model's tested scope and known failures, a
 alternative optima within the start grid, and the received drive. Baselines are cached under a hash of the
 model's source code. Bench runs use each subject's first trial; the validation above uses all trials. Three reference laws are provided: 50\% and 100\% gravity support of shoulder
 elevation and a constant 2~N\,m elbow-extension torque.
+
+\paragraph{Dynamic environment.} A second, dynamic version of the bench (MuJoCo, physics step 2~ms,
+control step 10~ms) moves the same model from the Pick to the Drink posture predicted by the static
+problem along a minimum-jerk path of 1.576~s (the healthy subjects' mean Pick$\to$Drink time) and holds
+the sip for 1~s. The simulated patient is computed muscle control~\citep{thelen2003cmc}: at every control step
+a PD law ($K_p=1600$, $K_d=80$) on the planned path gives the desired accelerations, and the muscle
+command solves the same inner problem~(\ref{eq:inner}) on the dynamic equation, so the deficits enter
+exactly as in the static bench. A law can be tested with the plan fixed (the patient keeps its unassisted
+path) or replanned (the static problem is re-solved with the law, and the path ends at the assisted
+posture). The command is \texttt{python -m myohemi.bench run-dynamic <law.py>}; checks are in D§16.
