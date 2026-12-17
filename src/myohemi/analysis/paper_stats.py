@@ -5,7 +5,8 @@ columns) and writes, per phase and measure:
   * measured stroke − healthy difference of subject means, Mann–Whitney U (two-sided, exact where scipy
     allows), 95% bootstrap CI (subjects resampled within group, 10 000 resamples, fixed seed);
   * the same for the no-deficit model (healthy model run on the stroke trials) and the full stroke model;
-  * model − measured gap of the differences with its bootstrap CI (both resampled together per subject).
+  * model − measured gap of the differences with its bootstrap CI (both resampled together per subject);
+  * model-only measures (MODEL_ONLY, e.g. neck flexion at the sip): model differences only, measured empty.
 Configurations in the table: group healthy (healthy model, healthy trials), group stroke with weakness
 "none" (no-deficit model), group stroke with weakness != "none" (full stroke model).
 
@@ -28,6 +29,9 @@ from myohemi.utils.config import get_path
 MEASURES = ("shoulder_elv", "elv_angle", "shoulder_rot", "elbow_flexion", "pro_sup", "trunk_forward",
             "trunk_lateral", "trunk_axial", "trunk_displacement_mm", "wrist_medial_mm", "wrist_forward_mm",
             "wrist_up_mm")
+# Model-only measures (not measured in MHH): only model differences, no p, no gap. The neck exists only at
+# the sip (drinking.predict builds it for the task-defined Drink), so neck_flexion is Drink only.
+MODEL_ONLY = {"neck_flexion": ("drink",)}
 N_BOOT = 10_000
 SEED = 20261217
 
@@ -83,6 +87,22 @@ def table(T):
                 diff_nodeficit_ci_lo=lo0, diff_nodeficit_ci_hi=hi0,
                 gap_model_minus_meas=(p1.mean() - ph_.mean()) - (ms.mean() - mh.mean()),
                 gap_ci_lo=glo, gap_ci_hi=ghi))
+    # model-only rows after the measured ones, with their own generator, so the rows above do not change
+    rng2 = np.random.default_rng(SEED + 1)
+    for k, phases in MODEL_ONLY.items():
+        pc = "pred_" + k
+        if pc not in T:
+            continue
+        for ph in phases:
+            h, s0, s1 = (X[X.phase == ph] for X in (H, S0, S1))
+            ph_, p1, p0 = (subject_means(X, (pc,))[pc].to_numpy() for X in (h, s1, s0))
+            lo1, hi1 = _boot_diff(p1, ph_, rng2)
+            lo0, hi0 = _boot_diff(p0, ph_, rng2)
+            rows.append(dict(phase=ph, measure=k, n_healthy=len(ph_), n_stroke=len(p1),
+                             healthy_model=ph_.mean(), stroke_model=p1.mean(), diff_model=p1.mean() - ph_.mean(),
+                             diff_model_ci_lo=lo1, diff_model_ci_hi=hi1,
+                             stroke_nodeficit_model=p0.mean(), diff_nodeficit=p0.mean() - ph_.mean(),
+                             diff_nodeficit_ci_lo=lo0, diff_nodeficit_ci_hi=hi0))
     return pd.DataFrame(rows)
 
 
