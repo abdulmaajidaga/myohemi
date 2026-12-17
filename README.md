@@ -230,6 +230,8 @@ quasi-static: at Pick and at the Drink sip, the patient model chooses its postur
 again under your torques, and the result is compared with the same model without assistance.
 
 ```bash
+python -m myohemi.kinematics.ik            # once after cloning: per-trial IK results (not in git), ~4 min
+python -m myohemi.bench run my_controllers/my_law.py --quick     # smoke test, 2 solves -> output/bench/<NAME>_quick/
 python -m myohemi.bench run src/myohemi/bench/controllers/gravity50.py --phases drink   # -> output/bench/gravity50/
 python -m myohemi.bench run my_controllers/my_law.py --groups stroke healthy --jobs 6
 ```

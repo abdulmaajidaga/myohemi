@@ -4,10 +4,14 @@ Test-bench runner: scores an assistance controller on the core patient model.
     python -m myohemi.bench run src/myohemi/bench/controllers/gravity50.py \\
         [--groups stroke healthy] [--phases pick drink] [--trials first|all] \\
         [--synergy linear saturating] [--jobs N] [--out NAME]
+    python -m myohemi.bench run <controller.py> --quick     # 2 solves, a smoke test, not a result
 
 A controller is a Python file defining ``assist`` -- a law ``assist(P, x) -> {joint: N m}``
 (bench.assist conventions) or None for no assistance -- or a factory ``make_assist()`` returning
-one; optionally NAME and DESCRIPTION (strings).
+one; optionally NAME and DESCRIPTION (strings). The law is checked once on a probe posture per
+phase before any solve (check_controller) and wrapped in CheckedLaw for every call, so a broken
+controller gives a one-line ControllerError naming the file, and a law that fails at some posture
+fails that solve only (recorded, with the message), not the run.
 
 For each (group, trial, phase, synergy mode) the core model is solved twice, without assistance
 (baseline) and with it, exactly as drinking.run_full configures it: healthy = DEFICITS["healthy"]
@@ -40,8 +44,10 @@ import importlib.util
 import os
 import pickle
 import shutil
+import sys
 import time
 import traceback
+from collections.abc import Mapping
 from concurrent.futures import ProcessPoolExecutor
 
 import mujoco
@@ -66,26 +72,146 @@ SUMMARY_MEASURES = (("shoulder_elv", "shoulder elevation (deg)"), ("elbow_flexio
                     ("assist_peak_Nm", "peak assist torque (N m)"))
 MODEL_CARD = "docs/MODEL_CARD.md"
 SATURATING_NOTE = "saturating synergy mode: contradicted by Ellis et al. 2017 (decision.md §15); sensitivity only"
+QUICK_NOTE = "QUICK CHECK — not a result; run without --quick for the scorecard"
 
 
 # ------------------------------------------------------------------ controller
+class BenchError(Exception):
+    """A bench run cannot start (one-line message): missing inputs, or a broken controller."""
+
+
+class ControllerError(BenchError):
+    """A user controller is broken: missing entry point, bad return value, unknown joint, non-finite
+    torque, or an exception inside the law. The message is one line and names the controller file.
+    Not a ValueError/RuntimeError subclass, so no solver-internal handler can swallow it."""
+
+
 def load_controller(path):
-    """(law or None, NAME, DESCRIPTION) from a controller file."""
+    """(law or None, NAME, DESCRIPTION) from a controller file. Raises ControllerError."""
     path = os.path.abspath(path)
+    if not os.path.isfile(path):
+        raise ControllerError(f"{path}: no such controller file")
     spec = importlib.util.spec_from_file_location("bench_controller_" + hashlib.sha1(path.encode()).hexdigest()[:8],
                                                   path)
     mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    try:
+        spec.loader.exec_module(mod)
+    except Exception as e:
+        raise ControllerError(f"{path}: loading the file raised {_one_line(e)}") from e
     if hasattr(mod, "make_assist"):
-        law = mod.make_assist()
+        try:
+            law = mod.make_assist()
+        except Exception as e:
+            raise ControllerError(f"{path}: make_assist() raised {_one_line(e)}") from e
     elif hasattr(mod, "assist"):
         law = mod.assist
     else:
-        raise AttributeError(f"{path}: defines neither assist nor make_assist()")
+        raise ControllerError(f"{path}: defines neither assist nor make_assist() (see docs/BENCH_GUIDE.md §3)")
     if law is not None and not callable(law):
-        raise TypeError(f"{path}: assist must be callable assist(P, x) -> {{joint: Nm}} or None")
+        raise ControllerError(f"{path}: assist must be a callable assist(P, x) -> {{joint: N m}} or None, "
+                              f"got {type(law).__name__}")
     name = getattr(mod, "NAME", os.path.splitext(os.path.basename(path))[0])
     return law, str(name), str(getattr(mod, "DESCRIPTION", ""))
+
+
+def _one_line(e):
+    msg = " ".join(str(e.args[0] if isinstance(e, KeyError) and e.args else e).split())
+    return f"{type(e).__name__}: {msg}" if msg else type(e).__name__
+
+
+class CheckedLaw:
+    """Wraps a user law: every call is checked (a Mapping of joint name -> one finite real number,
+    every joint accepted by Posture.assist_dof), and any failure, including an exception raised by
+    the law itself, becomes a one-line ControllerError naming `source`. The returned torques are
+    the law's own, unchanged."""
+
+    def __init__(self, law, source):
+        self.law, self.source = law, str(source)
+
+    def _fail(self, P, problem):
+        phase = "Drink (neck present)" if "neck_flexion" in P.names else "Pick (no neck)"
+        return ControllerError(f"{self.source}: {problem} [{phase}]")
+
+    def __call__(self, P, x):
+        try:
+            out = self.law(P, x)
+        except ControllerError:
+            raise
+        except Exception as e:
+            raise self._fail(P, f"assist(P, x) raised {_one_line(e)}") from e
+        if not isinstance(out, Mapping):
+            raise self._fail(P, f"assist(P, x) must return a dict {{joint name: N m}}, got {type(out).__name__}")
+        for k, v in out.items():
+            if not isinstance(k, str):
+                raise self._fail(P, f"joint names must be strings, got {k!r}")
+            try:
+                P.assist_dof(k)
+            except (KeyError, ValueError) as e:
+                hint = (" (guard it with `if \"neck_flexion\" in P.names`)" if k == "neck_flexion"
+                        else f"; allowed: {', '.join(P.names)} and the shoulder-rhythm joints (BENCH_GUIDE §3)")
+                raise self._fail(P, _one_line(e).split(": ", 1)[1] + hint) from e
+            a = np.asarray(v)
+            if a.ndim != 0 or a.dtype.kind not in "iuf":
+                raise self._fail(P, f"torque on {k!r} must be one real number (N m), got {type(v).__name__} "
+                                    f"{repr(v)[:40]}")
+            if not np.isfinite(a):
+                raise self._fail(P, f"torque on {k!r} is not finite ({float(a)})")
+        return out
+
+    def __repr__(self):
+        return f"CheckedLaw({self.law!r})"
+
+
+def probe_posture(phase):
+    """(Posture, x) with the coordinates and allowed assistance joints of the bench's `phase`
+    posture (as drinking.predict sets it up: Drink = neck model, glass 0.25 kg on the hand, wrist
+    held at neutral; Pick = no neck, no glass, wrist free) on the reference arm without deficits,
+    at the first start of the phase's start grid (a posture every solve visits). Deficits and
+    subject scaling do not change P.names or the allowed joints."""
+    from myohemi.controller.posture import Posture
+    from myohemi.models.seated import seated_model
+    drink = phase == "drink"
+    m = seated_model(glass_mass=0.25 if drink else 0.0, neck=drink)
+    fixed = {}
+    if drink:
+        fixed.update({j: 0.0 for j in D.WRIST_JOINTS})
+        if D.NECK_CORE is not None:
+            fixed["neck_flexion"] = np.radians(D.NECK_CORE)
+    P = Posture(m, free_wrist=True, fixed=fixed or None)
+    start = (D.SIP_START_GRID if drink else D.START_GRID)[0]
+    x = np.clip(np.array([np.radians(start.get(n, 0.0)) for n in P.names]), P.lo, P.hi)
+    return P, x
+
+
+def check_inputs(pairs):
+    """Raise BenchError (one line) unless every (group, trial) has its motion-capture CSV and its
+    per-trial IK result (output/ik4/<group>/<trial>.csv, not versioned: written by
+    `python -m myohemi.kinematics.ik`), and the selection is not empty."""
+    if not pairs:
+        raise BenchError(f"no cohort trials found (motion capture expected under {get_path('data_stroke')} and "
+                         f"{get_path('data_healthy')}; see README \"Data\")")
+    missing = []
+    for g, t in sorted(set(pairs)):
+        for f in (os.path.join(get_path(f"data_{g}"), t + ".csv"),
+                  os.path.join(get_path("output_dir"), "ik4", g, t + ".csv")):
+            if not os.path.exists(f):
+                missing.append(f)
+    if missing:
+        ik = [f for f in missing if os.sep + "ik4" + os.sep in f]
+        hint = ("run `python -m myohemi.kinematics.ik` first (~4 min; per-trial IK results are not versioned)"
+                if ik else "the motion capture is local only, see README \"Data\"")
+        raise BenchError(f"{len(missing)} input file(s) missing, e.g. {missing[0]}: {hint}")
+
+
+def check_controller(law, source, phases):
+    """Call the (Checked) law once on the probe posture of every phase, as inside Posture.statics.
+    Raises ControllerError before any solve if the controller is broken there."""
+    if law is None:
+        return
+    law = law if isinstance(law, CheckedLaw) else CheckedLaw(law, source)
+    for ph in phases:
+        P, x = probe_posture(ph)
+        _assist_at(P, law, x)
 
 
 _LAW = {}
@@ -93,7 +219,8 @@ _LAW = {}
 
 def _law(path):
     if path not in _LAW:                    # loaded once per worker process
-        _LAW[path] = load_controller(path)[0]
+        law = load_controller(path)[0]
+        _LAW[path] = None if law is None else CheckedLaw(law, path)
     return _LAW[path]
 
 
@@ -188,14 +315,17 @@ def _assist_at(P, law, x):
 
 
 def solve(group, trial, phase, mode, law):
-    """One solve of the core model; a flat record (never raises: errors are recorded)."""
+    """One solve of the core model; a flat record (never raises: errors are recorded). A law that is
+    not a CheckedLaw is wrapped in one, so a failure inside it is a one-line ControllerError."""
     rec = dict(group=group, subject=trial.split("_")[0], trial=trial, phase=phase, mode=mode)
+    if law is not None and not isinstance(law, CheckedLaw):
+        law = CheckedLaw(law, repr(law))
     t0 = time.time()
     try:
         task = D.trial_tasks(group, trial)
         r = D.predict(task, phase, D.W_FROZEN, 0.25, assist=law, **model_kwargs(group, mode))
     except Exception as e:                       # recorded as a failed solve, with the reason
-        rec.update(ok=False, error=f"{type(e).__name__}: {e}", traceback=traceback.format_exc(limit=3),
+        rec.update(ok=False, error=_one_line(e), traceback=traceback.format_exc(limit=3),
                    seconds=time.time() - t0)
         return rec
     rec.update(ok=bool(r["ok"]), cost=r["cost"], residual=r["residual"], wrist_error_mm=r["wrist_error_mm"],
@@ -217,7 +347,11 @@ def solve(group, trial, phase, mode, law):
                                                                               int(P.muscles[k])),
                n_drive_gt1=int(np.sum(drive > 1.0)))
     if law is not None:
-        tau = _assist_at(r["posture"], law, r["x"])
+        try:
+            tau = _assist_at(r["posture"], law, r["x"])
+        except ControllerError as e:             # the law fails at the solution: a failed solve
+            rec.update(ok=False, error=_one_line(e))
+            tau = {}
         rec.update({f"assist_{k}_Nm": v for k, v in tau.items()})
         rec["assist_peak_Nm"] = max((abs(v) for v in tau.values()), default=0.0)
     else:
@@ -241,6 +375,18 @@ def _job(args):
             pickle.dump(rec, f)
         os.replace(tmp, cache)
     return rec
+
+
+def arm_shift(row):
+    """{arm_shift_deg, arm_shift_coord}: the largest |assisted − baseline| over the arm coordinates
+    (ARM, the coordinates of the multiple-optima test) and which one; NaN when a solve has no
+    posture. Raw: no threshold is applied here (see summary_md)."""
+    d = {a: row.get("delta_x_" + a) for a in ARM}
+    d = {a: abs(v) for a, v in d.items() if v is not None and v == v}
+    if not d:
+        return dict(arm_shift_deg=np.nan, arm_shift_coord="")
+    a = max(d, key=d.get)
+    return dict(arm_shift_deg=float(d[a]), arm_shift_coord=a)
 
 
 # ------------------------------------------------------------------ summary
@@ -318,12 +464,26 @@ def summary_md(S, M, name, description, args, version):
                            n_solves=len(S), n_fail=len(fail))]
     if "saturating" in modes:
         lines.insert(0, f"> **{SATURATING_NOTE}**\n")
+    if args.get("quick"):
+        lines.insert(0, f"> **{QUICK_NOTE}** (one stroke trial, Drink, linear synergy: it shows that the "
+                        f"controller loads, runs and changes the solution; n = 1 is no evidence of an effect)\n")
     for (group, phase, mode), T in S.groupby(["group", "phase", "mode"], sort=False):
         good = T[T.ok.astype(bool) & T.base_ok.astype(bool)]
         lines.append(f"## {group} · {phase} · synergy {mode}\n")
         lines.append(f"n subjects {good.subject.nunique()} (of {T.subject.nunique()}); solves ok {len(good)}/{len(T)}; "
                      f"multiple optima: baseline {_count(T, 'base_multiple_optima')}, "
                      f"assisted {_count(T, 'multiple_optima')}\n")
+        if args.get("has_law", True) and len(good) and "arm_shift_deg" in good:
+            sh = good.dropna(subset=["arm_shift_deg"])
+            if len(sh):
+                w = sh.loc[sh.arm_shift_deg.idxmax()]
+                n_far = int((sh.arm_shift_deg > OPTIMA_ARM_DEG).sum())
+                lines.append(f"posture shift, assisted vs no assistance (largest |change| over the arm coordinates): "
+                             f"median {sh.arm_shift_deg.median():.1f}°, max {w.arm_shift_deg:.1f}° "
+                             f"({w.arm_shift_coord}, {w.trial}); {n_far}/{len(sh)} solves moved more than "
+                             f"{OPTIMA_ARM_DEG:g}° (the multiple-optima distance). Not a branch test: a smooth "
+                             f"effect can exceed it; check large shifts against the multiple-optima flags and "
+                             f"the scorecard (arm_shift_deg).\n")
         lines.append("| measure | no assistance | assisted | change | measured, patients | measured, healthy |")
         lines.append("|---|---|---|---|---|---|")
         for key, label in SUMMARY_MEASURES:
@@ -350,7 +510,8 @@ def summary_md(S, M, name, description, args, version):
             ok, err = r.get(p + "ok"), r.get(p + "error")
             if isinstance(err, str) and err:
                 kind = ("assistance on a joint not present / not driven"
-                        if ("assistance on" in err or "not independent coordinates" in err) else "error")
+                        if ("assistance on" in err or "not independent coordinates" in err)
+                        else "controller error" if err.startswith("ControllerError") else "error")
                 warn.append(f"- FAILED ({kind}) {which}: {tag}: {err}")
             elif not bool(ok):
                 warn.append(f"- FAILED {which}: {tag}: residual {r.get(p + 'residual', np.nan):.2g} N m, "
@@ -382,16 +543,37 @@ def summary_md(S, M, name, description, args, version):
 
 
 # ------------------------------------------------------------------ run
-def run(controller, groups=("stroke",), phases=("pick", "drink"), trials="first", modes=("linear",), jobs=3, out=None):
+def quick_selection():
+    """The --quick configuration: the first stroke patient of the cohort (cohort order), first
+    trial, Drink, linear synergy."""
+    return dict(groups=("stroke",), phases=("drink",), trials="first", modes=("linear",),
+                trial_list={"stroke": D.cohort_trials("stroke", first_only=True)[:1]})
+
+
+def run(controller, groups=("stroke",), phases=("pick", "drink"), trials="first", modes=("linear",), jobs=3, out=None,
+        quick=False):
+    """Score a controller file. quick=True: the quick_selection() configuration (2 solves), output
+    <NAME>_quick, a smoke test (summary.md says so), not a result; groups/phases/trials/modes are
+    then ignored. Raises ControllerError (one line, naming the file) before any solve if the
+    controller cannot be loaded or fails on the probe posture of a requested phase, and BenchError
+    if an input file (motion capture, per-trial IK) is missing."""
     law, name, description = load_controller(controller)
     controller = os.path.abspath(controller)
+    trial_list = {}
+    if quick:
+        q = quick_selection()
+        groups, phases, trials, modes, trial_list = q["groups"], q["phases"], q["trials"], q["modes"], q["trial_list"]
+        out = (out or name) + "_quick"
+    check_controller(law, controller, phases)
     out = out or name
+    cohort = lambda g: trial_list.get(g) if g in trial_list else D.cohort_trials(g, first_only=(trials == "first"))
+    check_inputs([(g, t) for g in (groups if quick else GROUPS) for t in cohort(g)])
     version = code_version()
     if version is not None:
         prune_cache(version)
     combos = []
     for g in groups:
-        for t in D.cohort_trials(g, first_only=(trials == "first")):
+        for t in cohort(g):
             for ph in phases:
                 for md in (modes if g == "stroke" else ("none",)):
                     combos.append((g, t, ph, md))
@@ -405,8 +587,8 @@ def run(controller, groups=("stroke",), phases=("pick", "drink"), trials="first"
             todo.append(("baseline", None, *c, f))
     if law is not None:
         todo += [("assisted", controller, *c, None) for c in combos]
-    meas = [("measured", None, g, t, ph, None, None) for g in GROUPS
-            for t in D.cohort_trials(g, first_only=(trials == "first")) for ph in phases]
+    meas = [("measured", None, g, t, ph, None, None) for g in (groups if quick else GROUPS)
+            for t in cohort(g) for ph in phases]
     print(f"{len(combos)} configurations: {len(combos) - sum(k == 'baseline' for k, *_ in todo)} baselines cached, "
           f"{len(todo)} solves to run ({jobs} workers)", flush=True)
     t0 = time.time()
@@ -442,6 +624,7 @@ def run(controller, groups=("stroke",), phases=("pick", "drink"), trials="first"
                         and k not in NO_DELTA):
                     num["delta_" + k] = float(av) - float(v)
         row.update(num)
+        row.update(arm_shift(row))
         rows.append(row)
     S = pd.DataFrame(rows)
     for c in ("ok", "base_ok"):
@@ -452,7 +635,8 @@ def run(controller, groups=("stroke",), phases=("pick", "drink"), trials="first"
     first = ["group", "subject", "trial", "phase", "mode", "ok", "base_ok", "cost", "base_cost", "delta_cost"]
     S = S[first + [c for c in S.columns if c not in first]]
     S.to_csv(os.path.join(d, "scorecard.csv"), index=False, float_format="%.6g")
-    args = dict(groups=groups, phases=phases, trials=trials, modes=modes, out=out, has_law=law is not None)
+    args = dict(groups=groups, phases=phases, trials=trials, modes=modes, out=out, has_law=law is not None,
+                quick=quick)
     md = summary_md(S, M, name, description, args, version)
     with open(os.path.join(d, "summary.md"), "w") as f:
         f.write(md)
@@ -460,10 +644,28 @@ def run(controller, groups=("stroke",), phases=("pick", "drink"), trials="first"
     return S, md
 
 
+def resolve_selection(a):
+    """The run selection from parsed CLI arguments, with the defaults filled in (stroke, all
+    phases, first trials, linear synergy)."""
+    return dict(groups=a.groups or ["stroke"], phases=a.phases or list(D.PHASES), trials=a.trials or "first",
+                synergy=a.synergy or ["linear"])
+
+
 def main(argv=None):
-    a = build_parser().parse_args(argv)
+    ap = build_parser()
+    a = ap.parse_args(argv)
     if a.cmd == "run":
-        _, md = run(a.controller, tuple(a.groups), tuple(a.phases), a.trials, tuple(a.synergy), a.jobs, a.out)
+        fixed = [f"--{k}" for k in ("groups", "phases", "trials", "synergy") if getattr(a, k) is not None]
+        if a.quick and fixed:
+            ap.error(f"--quick fixes the selection; drop {' '.join(fixed)}")
+        sel = resolve_selection(a)
+        try:
+            _, md = run(a.controller, tuple(sel["groups"]), tuple(sel["phases"]), sel["trials"], tuple(sel["synergy"]),
+                        a.jobs, a.out, quick=a.quick)
+        except ControllerError as e:
+            sys.exit(f"bench: controller error: {e}")
+        except BenchError as e:
+            sys.exit(f"bench: {e}")
         print(md)
 
 
@@ -472,14 +674,18 @@ def build_parser():
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="score a controller file on the core patient model")
     r.add_argument("controller", help="Python file defining assist (or make_assist()), optional NAME, DESCRIPTION")
-    r.add_argument("--groups", nargs="+", choices=GROUPS, default=["stroke"])
-    r.add_argument("--phases", nargs="+", choices=tuple(D.PHASES), default=list(D.PHASES))
-    r.add_argument("--trials", choices=("first", "all"), default="first", help="first trial per subject, or all")
-    r.add_argument("--synergy", nargs="+", choices=MODES, default=["linear"],
+    # defaults None so that --quick can refuse an explicit selection; main fills the real defaults
+    r.add_argument("--groups", nargs="+", choices=GROUPS, help="default: stroke")
+    r.add_argument("--phases", nargs="+", choices=tuple(D.PHASES), help="default: all")
+    r.add_argument("--trials", choices=("first", "all"), help="first trial per subject (default), or all")
+    r.add_argument("--synergy", nargs="+", choices=MODES,
                    help="synergy form(s) of the stroke model; default linear (the core). saturating: "
                         "contradicted by Ellis et al. 2017 (decision.md 15), sensitivity only")
     r.add_argument("--jobs", type=int, default=3)
-    r.add_argument("--out", help="output name (default: the controller's NAME)")
+    r.add_argument("--out", help="output name (default: the controller's NAME; with --quick, <NAME>_quick)")
+    r.add_argument("--quick", action="store_true",
+                   help="smoke test, not a result: first stroke patient, first trial, Drink, linear synergy "
+                        "(2 solves, a few minutes); output <NAME>_quick")
     return ap
 
 

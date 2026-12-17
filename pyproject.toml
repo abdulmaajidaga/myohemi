@@ -16,6 +16,7 @@ dependencies = [
     "pandas",
     "pyyaml",
     "matplotlib",
+    "threadpoolctl",    # one BLAS thread per worker (controller.drinking._one_thread; bench, posture runs)
 ]
 
 [project.optional-dependencies]
