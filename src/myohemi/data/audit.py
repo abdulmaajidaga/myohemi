@@ -61,6 +61,10 @@ def read_raw(path):
 COHORT_EXCLUDED = {
     "S5": "stroke at age 4.7 (childhood stroke): a developing brain reorganises unlike an adult's",
     "S14": "perinatal stroke (time since stroke = age, 56 y): a developing brain reorganises unlike an adult's",
+    # Left-arm (set-aside) patients, same rule (decision.md §17); listed so the
+    # mirrored replication cohort applies it. Not top-level, so in_cohort() is unchanged.
+    "S6": "perinatal stroke (time since stroke 41.8 y = age 41.8 y): a developing brain reorganises unlike an adult's",
+    "S18": "perinatal stroke (time since stroke 25.9 y = age 25.9 y): a developing brain reorganises unlike an adult's",
 }
 
 
