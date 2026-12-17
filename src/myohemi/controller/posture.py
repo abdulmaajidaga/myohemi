@@ -95,8 +95,15 @@ class Posture:
 
     def __init__(self, m, w=1.0, free_wrist=False, weights=None, trunk_passive=True, wrist_passive=False,
                  fixed=None, coupling=None, synergy=None, grasp=None, glass_load=0.0, friction=None, assist=None,
-                 synergy_mode="linear", synergy_params=None):
-        """synergy_mode: form of the flexor synergy (with synergy=gains). "linear" (default, the core
+                 synergy_mode="linear", synergy_params=None, drive_cap=False):
+        """drive_cap: constrain the drive each muscle receives through the coupling chain to at most
+        1 (Mc u <= 1, muscle rows with off-diagonal coupling), as a constraint of the inner problem
+        (decision.md 16 'Received drive <= 1'). The uncapped optimum is computed first; only if it
+        violates the cap is the problem re-solved with the constraint, so where the cap is inactive
+        the results are bit-identical to drive_cap=False (the uncapped optimum is then also the
+        capped one). Linear synergy / plain coupling and the point-mass glass only.
+
+        synergy_mode: form of the flexor synergy (with synergy=gains). "linear" (default, the core
         model): involuntary drive k * e on the targets, e the abduction effort (PostureSynergy);
         results bit-identical to the code without this option. "saturating" (bench sensitivity
         mode, decision.md 14 'Criterion correction and the saturating-synergy fit'): drive
@@ -169,6 +176,10 @@ class Posture:
         if synergy_mode not in ("linear", "saturating"):
             raise ValueError(f"synergy_mode must be 'linear' or 'saturating', not {synergy_mode!r}")
         self.synergy_mode = synergy_mode
+        self.drive_cap = bool(drive_cap)
+        if self.drive_cap and (synergy_mode != "linear" or grasp):
+            raise NotImplementedError("drive_cap written for the linear synergy and the point-mass glass")
+        self._mu, self._cap_rows, self.cap_info = None, None, dict(active=0, max_drive_uncapped=None)
         self.sat = None                                    # saturating synergy: last fixed point
         if synergy_mode == "saturating":
             if self.synergy is None:
@@ -595,7 +606,51 @@ class Posture:
         lam = r.x * scale                              # multipliers of the unscaled equations
         if self.contacts:
             self._lam = lam
+        self._mu = None
+        if self.drive_cap:
+            nm = len(self.muscles)
+            drv = self.Mc[:nm] @ a
+            self.cap_info = dict(active=0, max_drive_uncapped=float(drv.max()))
+            if drv.max() > 1.0:                        # uncapped optimum infeasible for the cap
+                return self._inner_capped(A, c, A0, c0, scale, rho, r.x)
         return a, self.cost_of(a) + EPS_CONTACT * float(self.beta @ self.beta) + float(rho @ sl ** 2), res, lam
+
+    CAP_TOL = 1e-6              # received drive may exceed 1 by at most this at the capped optimum
+
+    def _inner_capped(self, A, c, A0, c0, scale, rho, lam_start):
+        """Inner problem with the received-drive constraints Mr u <= 1 (Mr: muscle rows of Mc with
+        off-diagonal coupling). Dual in (lambda, mu), mu >= 0 (L-BFGS-B bounds): the Lagrangian's
+        minimiser is u = a_of_s(A^T lambda - Mr^T mu); d(-D)/dmu = 1 - Mr u. Point-mass glass only."""
+        na, nm = len(self.act), len(self.muscles)
+        off = self.Mc[:nm] - np.eye(nm, len(self.act))
+        rows = np.where(np.any(np.abs(off) > 0, axis=1))[0]
+        Mr = self.Mc[rows]
+        ne = len(c)
+
+        def primal(y):
+            return self._a_of_s(A.T @ y[:ne] - Mr.T @ y[ne:])
+
+        def neg_dual(y):
+            lam, mu = y[:ne], y[ne:]
+            u = primal(y)
+            sl = lam / (2 * rho)
+            D = self.cost_of(u) + rho @ sl ** 2 - lam @ (A @ u + sl - c) + mu @ (Mr @ u - 1.0)
+            return -D, -np.r_[c - A @ u - sl, Mr @ u - 1.0]
+        y0 = np.r_[lam_start, np.zeros(len(rows))]
+        r = minimize(neg_dual, y0, jac=True, method="L-BFGS-B",
+                     bounds=[(None, None)] * ne + [(0.0, None)] * len(rows),
+                     options={"maxiter": 20000, "maxcor": 30, "gtol": 1e-10, "ftol": 1e-15})
+        u = primal(r.x)
+        self.beta = np.zeros(0)
+        lam, mu = r.x[:ne], r.x[ne:]
+        sl = lam / (2 * rho)
+        res = float(np.linalg.norm(c0 - A0 @ u))
+        drv = Mr @ u
+        self._mu, self._cap_rows = mu.copy(), rows
+        self.cap_info = dict(self.cap_info, active=int(np.sum(mu > 0)), max_drive=float(drv.max()),
+                             cap_violation=float(max(drv.max() - 1.0, 0.0)),
+                             cap_ok=bool(drv.max() <= 1.0 + self.CAP_TOL))
+        return u, self.cost_of(u) + float(rho @ sl ** 2), res, lam * scale
 
     NEWTON_TOL = 1e-9           # max |dual gradient| (scaled equilibrium violation) at convergence
 
@@ -662,6 +717,10 @@ class Posture:
         if self.synergy_mode == "saturating":          # statics at the fixed point's K (held constant)
             c = self._sat_c
         z = np.r_[a, self.beta]
+        mu = self._mu                                  # received-drive cap multipliers (or None)
+        if mu is not None:
+            rows = self._cap_rows
+            Mr = self.Mc[rows].copy()
         g = np.zeros(len(x))
         for k in range(len(x)):
             if self.lo[k] == self.hi[k]:               # held coordinate: never moves
@@ -670,6 +729,8 @@ class Posture:
             xp[k] += h
             Ap, cp = self.statics(xp)
             g[k] = -lam @ ((Ap - A) @ z - (cp - c)) / h
+            if mu is not None:                         # + mu^T dMr/dx u (Lagrangian of the cap)
+                g[k] += mu @ ((self.Mc[rows] - Mr) @ a) / h
         Jp = self.passive_load_cost(x)
         for i in self.passive_ind:
             xp = x.copy()
@@ -728,6 +789,9 @@ class Posture:
         if self.synergy_mode == "saturating":          # an unconverged fixed point is not a solution
             ok = ok and self.sat["converged"]
             extra = {"synergy_" + k: v for k, v in self.sat.items()}
+        if self.drive_cap:                             # capped optimum must meet the cap
+            ok = ok and self.cap_info.get("cap_ok", True)
+            extra.update({"cap_" + k: v for k, v in self.cap_info.items()})
         return dict(x=x, a=a, cost=cost, **extra, equilibrium_residual=res, wrist_error_mm=err_mm, wrist=wrist, grip_tilt_deg=tilt,
                     grip_side_tilt_deg=side, contact_normal=contact_normal,
                     ok=bool(ok), message=r.message, nit=r.nit, names=self.names)

@@ -172,7 +172,7 @@ def trial_tasks(group, trial):
 def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", starts=None, trunk_factor=1.0,
             weakness=None, rim_height=None, free_wrist=None, wrist_passive=False, neck_deg=NECK_CORE,
             cocontraction=None, synergy=None, hold_wrist=True, grip=None, grip_wrist=None, fix=None,
-            assist=None, synergy_mode="linear", synergy_params=None):
+            assist=None, synergy_mode="linear", synergy_params=None, drive_cap=None):
     """Solve the seated model for one phase from each start; keep the lowest-cost
     solution that meets all constraints. Return predicted measures.
 
@@ -193,7 +193,9 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
     (diagnostics, e.g. the measured shoulder elevation). assist: exoskeleton assistance law
     (bench.assist; Posture(assist=...)), None = none. synergy_mode / synergy_params: form of the
     synergy, Posture(synergy_mode=...): "linear" (default, the core model) or "saturating" (bench
-    sensitivity mode).
+    sensitivity mode). drive_cap: received drive <= 1 as a constraint of the inner problem
+    (Posture(drive_cap=...), decision.md 16); None (default) = on wherever it is implemented
+    (linear synergy, point-mass glass), off otherwise (saturating mode, grip: drive reported, not capped).
 
     Returned besides the best solution: pred["synergy_effort"] (the synergy trigger, abduction
     effort of the voluntary command at the solution; nan without a synergy), "synergy" (the
@@ -231,7 +233,8 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
         grasp_kw = dict(grasp=load_grasp(), glass_load=glass, friction=grip["friction"])
     P = Posture(m, w=w, free_wrist=free_wrist, weights=effort_weights(m, effort, trunk_factor),
                 wrist_passive=wrist_passive, fixed=fixed, coupling=C, synergy=synergy, assist=assist,
-                synergy_mode=synergy_mode, synergy_params=synergy_params, **grasp_kw)
+                synergy_mode=synergy_mode, synergy_params=synergy_params,
+                drive_cap=(synergy_mode == "linear" and not grip) if drive_cap is None else drive_cap, **grasp_kw)
     ph = task["phases"][phase]
     best = None
     seen = set()
