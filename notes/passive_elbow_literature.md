@@ -179,3 +179,103 @@ Model extension moment at elbow 90–110°, shoulder flexion 21/50/74/100/126°:
 4.3–5.3 / 6.9–7.4 / 9.9–10.2 Nm. Versus Kodek's ≈3.5–4.1 Nm (one subject, shoulder at or above
 horizontal): ≈1.2–1.3× at 74°, ≈1.8× at 100°, ≈2.5× at 126°. Decision: core unchanged for the sip
 (≈70° elevation); excess documented for postures above the horizontal (decision.md §15).
+
+## Addendum (2026-12-18): passive curve comparison, Kodek counterfactual, humeral-rotation torque
+`python -m myohemi.analysis.check_passive_curve` (and `export` + `check_passive_curve_opensim.py` with an
+OpenSim 4.6 python for MoBL-ARMS itself) → `output/diagnostics/passive_curve_*.csv`. No model change.
+
+### Curves (my computation)
+- **MoBL-ARMS 4.1** (`MOBL_ARMS_41.osim`, Saul et al. 2015, DOI 10.1080/10255842.2014.916698; copy from
+  a GitHub mirror of the SimTK upexdyn release, provenance CHECK): all 50 muscles are
+  `Millard2012EquilibriumMuscle` with one passive curve (strain at zero force 0, strain at F0 0.6405,
+  low-force stiffness 0.0751, stiffness at F0 6.3163, curviness 0.6658) and a compliant tendon (strain
+  0.033 at F0). The Saul 2015 paper (**FT**) describes the SIMM/OpenSim 3 version: Schutte muscle,
+  passive force from 1.15 Lopt (Gonzalez 1997). The 4.1 file starts at 1.0 with a very soft toe.
+- **Thelen 2003** (DOI 10.1115/1.1531112): ε0 = 0.6, kPE = 4 (OpenSim default) or 5.
+- F_pas/F0 at L = 1.1 / 1.2 / 1.3 (same normalised length): Thelen k4 0.018 / 0.052 / 0.119; k5
+  0.009 / 0.029 / 0.076; MoBL-ARMS 4.1 0.008 / 0.026 / 0.079. MuJoCo, per muscle (fpmax): TRIlong
+  (1.871) 0.058 / 0.234 / 0.526; BICshort (1.809) 0.057 / 0.226 / 0.509; DELT2 (1.734) 0.054 / 0.217 /
+  0.488; TMIN (1.254) 0.039 / 0.157 / 0.353; TRIlat/TRImed (1.17–1.18) 0.037 / 0.147 / 0.33; BIClong
+  (1.14) 0.036 / 0.143 / 0.321; wrist/hand muscles (MuJoCo default 1.3) 0.072 / 0.289 / 0.650; the other
+  shoulder muscles (fpmax 0.16–0.95) 0.005–0.030 / 0.020–0.119 / 0.046–0.267. All muscles:
+  `passive_curve_table.csv`.
+- **But equal normalised length is not equal stretch.** MuJoCo's L0 (lengthrange span / operating range)
+  is not MoBL-ARMS' optimal fibre length: TRIlong 179 vs 134 mm, BICshort 177 vs 132, TRIlat 64 vs 114,
+  TRImed 51 vs 114, DELT2 49 vs 108 mm. Compared at the same posture in OpenSim (MoBL-ARMS' own paths,
+  fibres and compliant tendon), **MyoArm's TRIlong passive force equals MoBL-ARMS'**: 446 vs 448 N at
+  Ellis 2017's posture; 0.69–0.86× on Kodek's grid at shoulder ≥74°, elbow 90–110° (elbow 110: 454 vs
+  660 N at shoulder 100°). MyoConverter's fit of fpmax reproduces the MoBL-ARMS force. The "4.5× Thelen" in §8
+  above is a normalisation artefact. (The Millard code here reproduces OpenSim's tendon forces to 0.12 N.)
+- Where they differ: MyoArm gives passive force in muscles that are slack in MoBL-ARMS at the task
+  postures (reference subject, medians): TRImed 0.24–0.27 F0 and TRIlat 0.14–0.15 F0 at the sip (MoBL ≈0;
+  together −2.2 Nm on the elbow), DELT2 0.19–0.48 F0 at Pick and Drink (MoBL 0; MyoArm's DELT2 path is
+  10–25 mm longer; +2.2 to +3.6 Nm on elevation, −1.1 to −1.9 Nm on rotation), BRD 0.29 F0 at the
+  predicted Pick (MoBL 0.007; +1.7 Nm flexion). `passive_curve_opensim_muscles.csv`.
+- Muscles with significant passive force (MyoArm, `passive_curve_task_muscles.csv`, medians over 176
+  postures each): **Drink** TRIlong 0.51 F0 (elbow −2.8, rotation −7.5, elevation −5.0 Nm), TRImed 0.24
+  (elbow −1.2), DELT2 0.22 (elevation +2.5, rotation −1.2), TRIlat 0.13 (elbow −0.7), DELT3 0.11 (small
+  moments); **Pick** DELT2 0.43 (elevation +3.5, rotation −1.7), TRIlong 0.07 (elbow −1.1, rotation −1.2),
+  BRD 0.06 (elbow +0.9), DELT3 0.07; **Ellis 2017** TRIlong 0.665 F0 (rotation −10.3, elbow −5.4 Nm),
+  TRImed 0.15 / TRIlat 0.08 (elbow −1.2 / −0.7), DELT2 0.09, DELT3 0.06; every other muscle < 0.05 F0.
+
+### Kodek counterfactual (static moments, reference subject; extension moment, Nm, elbow 90 / 110°)
+| shoulder flexion | MuJoCo (core) | Thelen k4, same L | Thelen k5 | MoBL curve, same L | MoBL-ARMS (OpenSim) | Kodek 2003 |
+|---|---|---|---|---|---|---|
+| 21° | 1.4 / 2.8 | 0.6 / 0.9 | 0.3 / 0.5 | 0.2 / 0.4 | 1.4 / 2.2 | −1 to +2.6 (6 subj.) |
+| 50° | 2.6 / 3.9 | 0.8 / 1.1 | 0.4 / 0.6 | 0.4 / 0.6 | 2.8 / 3.9 | −1 to +2 (1 subj.) |
+| 74° | 4.3 / 5.3 | 1.1 / 1.5 | 0.6 / 0.8 | 0.6 / 0.8 | 5.2 / 6.9 | 3.5–4.1 (1 subj.) |
+| 100° | 6.9 / 7.4 | 1.8 / 2.0 | 1.1 / 1.3 | 1.1 / 1.3 | 9.3 / 12.8 | 3.5–4.1 |
+| 126° | 10.0 / 9.9 | 2.7 / 2.9 | 1.9 / 2.0 | 2.0 / 2.0 | 14.3 / 18.4 | 3.5–4.1 |
+
+With the Thelen curve at MyoArm's normalisation the moment falls *below* Kodek's subject above the
+horizontal (k4 ≈0.3–0.8×, k5 ≈0.2–0.6×) and stays inside his low-arm range. No curve reproduces the flat shoulder
+dependence of his one subject (≈3.5–4.1 Nm from 74° to 126°): MuJoCo rises ×1.9–2.3, Thelen ×2.0–2.4,
+MoBL-ARMS ×2.7–2.8. The rise is TRIlong's fibre stretch with elevation (1.53 → 1.68 Lopt in MoBL-ARMS at
+elbow 110, shoulder 74 → 126°), i.e. MoBL-ARMS' TRIlong optimal fibre / tendon slack lengths, not the curve shape.
+MoBL-ARMS itself exceeds Kodek more than MyoArm (1.3–5.2× at shoulder 74–126°, elbow 90–110°), partly because its
+TRIlong elbow moment arm (19.4 mm) is larger than MyoArm's (12.1 mm at 110°).
+
+### Humeral rotation: measured passive torque at ≈90° abduction
+1. **Yoshida K, Kosaki K, Mori S, Takemura M (2023)**, Jpn J Phys Fitness Sports Med 72:243–251,
+   DOI 10.7600/jspfsm.72.243 (**FT**, Japanese, J-STAGE PDF). 11 healthy male college baseball
+   pitchers, both arms. Supine, shoulder 90° abduction, elbow 90°, scapula held at the coracoid; Biodex
+   passive mode 2°/s from 0° internal rotation (forearm perpendicular to the table) to the last angle
+   before discomfort with posterior stretch. The attachment's gravity torque was subtracted; the forearm's
+   own weight is not mentioned (CHECK; supine, it assists internal rotation, ≤ ≈2.5 Nm at 64° with the
+   model's forearm-hand 1.78 kg at 0.16 m). Pre values: max IR 47.2 ± 10.2° (throwing) / 64.4 ± 9.1°
+   (non-throwing); **peak passive torque at that end range 4.31 ± 1.66 / 3.79 ± 1.68 Nm**; stiffness
+   (slope over the second half of the range) **0.109 ± 0.030 / 0.077 ± 0.033 Nm/°**. Athletes; the
+   non-throwing arm is the closer to a general population.
+2. **Beardsley CL et al. (2010)**, Clin Biomech 25:759–764, DOI 10.1016/j.clinbiomech.2010.06.006
+   (**FT**, PMC2919603). 12 asymptomatic adults (24 shoulders), 60° scaption, elbow 90°, examiner-applied
+   rotation with a 6-DOF load cell. Mean neutral-zone width (torque difference between the internal and
+   external loading-curve midpoints) **1.40 Nm (range 0.3–3.4)**: mid-range rotation needs only about a
+   newton-metre. Their mid-range "flexibility" (0.5–3.8 °/Nm) is a logistic-fit parameter, not compared.
+3. **Wight JT et al. (2018)**, Phys Ther Sport 33:82–88, DOI 10.1016/j.ptsp.2018.07.008, and **Wight JT
+   et al. (2022)**, Sports Biomech 21:877–889, DOI 10.1080/14763141.2019.1705885 (**ABS**): 90°
+   abduction, elbow 90°, passive torque-angle curves with a "resistance onset angle" before which there
+   is no measurable passive resistance; torque at end ROM, onset angle and stiffness are reliable (ICC
+   0.74–0.84). Absolute values only in the full texts and the data set (DOI 10.17632/kznkk6ykx4.1, could
+   not be downloaded): CHECK.
+- Stroke: no study with passive humeral-rotation torque values at 90° abduction found (searched
+  isokinetic passive-mode and robot studies); not available.
+- Not obtained: Engin AE (1979) Aviat Space Environ Med 50:1052–1057 (passive resistive torques about
+  the long-bone axes, including the humerus).
+
+### Model vs measured (shoulder_rot moment, − = resists internal rotation; `passive_curve_rotation.csv`)
+| posture | IR from forearm-horizontal | MyoArm | Thelen k4 (same L) | MoBL-ARMS (OpenSim) | measured |
+|---|---|---|---|---|---|
+| 90/90 coronal, elbow 90 (Yoshida) | 0° | −5.4 | −1.4 | −1.1 | ≈0 at the start (curve onset; Wight: onset angle) |
+| | 47° | −18.3 | −5.6 | −2.6 | ≤ 4.3 ± 1.7 at end range (throwing arm) |
+| | 64° | −21.8 | −7.9 | −3.1 | ≤ 3.8 ± 1.7 at end range (non-throwing) |
+| | slope 32–64° | 0.24 Nm/° | 0.12 | 0.03 | 0.08–0.11 Nm/° |
+| Ellis 2017 (plane 40°, elbow 110) | 0° | **−10.3** | −2.5 | −2.7 | — |
+
+**MyoArm's passive rotation moment at Ellis's posture (10.3 Nm with the forearm horizontal, i.e. 0°)
+exceeds the healthy end-range peak (3.8–4.3 Nm) by 2.4–2.7× (≥1.6× if the forearm weight were added to
+the measured values), and its stiffness is 2–3× the measured.** MoBL-ARMS itself is within the measured
+range. The difference is not the passive curve (same TRIlong force) but TRIlong's path: its moment arm
+about humeral rotation is 21–35 mm in MyoArm against 5–8 mm in MoBL-ARMS (same posture, OpenSim), so
+MyoArm's TRIlong length changes 4–5× more with rotation (MyoArm's wrapping after conversion; CHECK which
+wrap). TRIlong supplies all of it (−10.31 of −10.29 Nm). Verdict for Ellis 2017: the 10.3 Nm rotation
+load that helps sink the model there is a MyoArm path artefact, ≈2.7 Nm in its parent model.
