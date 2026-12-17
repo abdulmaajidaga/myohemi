@@ -142,3 +142,53 @@ is within the spread of individual patients. Whether "trunk strapped" belongs in
 project's choice, not the paper's.
 
 Sources: https://pmc.ncbi.nlm.nih.gov/articles/PMC5507628/ ; Crossref and Europe PMC REST records per DOI.
+
+## sketch2017
+
+**Publication status:** peer-reviewed as a conference paper; no later journal version found (Europe PMC
+author+title search returns only the ICORR paper and the bioRxiv preprint; one web search found nothing else).
+Replace the `@misc` with:
+
+```
+@inproceedings{sketch2017,
+  author    = {Sketch, Sean M. and Simpson, Cole S. and Crevecoeur, Fr{\'e}d{\'e}ric and Okamura, Allison M.},
+  title     = {Simulating the impact of sensorimotor deficits on reaching performance},
+  booktitle = {2017 International Conference on Rehabilitation Robotics (ICORR)},
+  address   = {London, UK},
+  year      = {2017},
+  pages     = {31--37},
+  doi       = {10.1109/ICORR.2017.8009217}
+}
+```
+PMID 28813789. Same title and four authors as the preprint (bioRxiv 10.1101/139857, posted 18 May 2017);
+the two abstracts are word-for-word the same.
+
+**What the paper did (read from the preprint full text):** a planar two-DOF arm driven by joint torques
+(an "RR torque-controlled robot"; muscle dynamics are only a first-order low-pass filter on the torques),
+controlled by near-optimal feedback: MPC with a 30 ms horizon plus an unscented Kalman filter. Three
+deficits were each applied on their own, never in combination: (1) abnormal joint coupling, where the
+off-diagonal terms of the coupling matrix come from Dewald et al. maximum-effort data and the coupling is
+unknown to the internal model; (2) internal-model noise; (3) weakness, the torque limit cut to 80/40/10%.
+Coupling caused curved trajectories, longer reaches and overshoot. Weakness had no effect, and noise had
+almost none unless raised by about 100x. The comparison with patients is qualitative only ("qualitatively
+similar to reaches seen in experiments with hemiparetic patients"). The authors limit the weakness finding
+themselves: "no motor impairment due to muscle weakness in a planar, gravity-supported reaching task ...
+muscular strength is likely to play a much larger role ... in the presence of gravity or external loads".
+
+**Verdicts**
+- intro.tex:48 ("planar two-joint arm under optimal feedback control ... coupling disturbed reaching more
+  than weakness or noise ... not musculoskeletal ... compared with patients only qualitatively"):
+  **SUPPORTED.** All points match the full text. To be exact, the coupling was coupling *unknown to the
+  internal model*, and the controller was near-optimal (MPC + UKF).
+- discussion.tex:23 ("compatible with the view that coupling, not weakness alone, shapes paretic arm
+  use"): **PARTLY.** The paper does find coupling > weakness, but only in a gravity-supported planar
+  reach, and its authors expect weakness to matter more against gravity, which is the condition of our
+  drinking task. It never combined deficits, so it says nothing about our weakness x coupling interaction.
+  Suggested wording: "...compatible with simulations in which unmodelled joint coupling, not weakness,
+  degraded gravity-supported planar reaching~\citep{sketch2017}".
+- discussion.tex:104 ("studied one deficit, or a coupling between two, in isometric or planar
+  settings~\citep{kopke2021,sketch2017}"): **SUPPORTED** for sketch2017: one deficit at a time, planar.
+
+Sources: https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:10.1109/icorr.2017.8009217&format=json&resultType=core ;
+https://api.crossref.org/works/10.1109/ICORR.2017.8009217 ; https://www.biorxiv.org/content/10.1101/139857.full.pdf ;
+https://pubmed.ncbi.nlm.nih.gov/28813789/
