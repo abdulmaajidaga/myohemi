@@ -78,7 +78,7 @@ direction but reproduce under half of the shoulder drop, and add a sideways lean
 ## Parked (extensions, switchable, not in the core model)
 
 - **Grip** (`EXTENSIONS["grip"]`): contact grasp + grip → wrist coupling; output `full_model_grip.csv`.
-- **Passive triceps halved** (`EXTENSIONS["triceps_passive_half"]`): sensitivity only.
+- **Passive triceps halved** (`EXTENSIONS["triceps_passive_half"]`): sensitivity only. Full cohort: the stroke lateral-lean difference goes from −12.3° to −2.0° (measured +0.1°), but shoulder, wrist height and neck get worse (decision.md §15).
 - **Saturating synergy** (`synergy_mode="saturating"`): contradicted; sensitivity only.
 - **Spasticity**: implemented, off in A and B.
 - **Left-arm trials**: need mirroring.
