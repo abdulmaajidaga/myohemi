@@ -1,0 +1,157 @@
+{
+    "_README": "Pick, Drink, Place frame per trial (0-based frame index, 200 Hz), filled by hand following docs/LEFT_ARM_LABELLING.md. Copy to left_phase_indices.json before filling; keep this template all-null.",
+    "_excluded_from_cohort": {
+        "S6": "perinatal stroke (time since stroke 41.8 y = age 41.8 y): a developing brain reorganises unlike an adult's",
+        "S18": "perinatal stroke (time since stroke 25.9 y = age 25.9 y): a developing brain reorganises unlike an adult's"
+    },
+    "02_12_1.csv": [
+        null,
+        null,
+        null
+    ],
+    "02_12_3.csv": [
+        null,
+        null,
+        null
+    ],
+    "02_12_4.csv": [
+        null,
+        null,
+        null
+    ],
+    "10_12_2.csv": [
+        null,
+        null,
+        null
+    ],
+    "10_12_3.csv": [
+        null,
+        null,
+        null
+    ],
+    "10_12_4.csv": [
+        null,
+        null,
+        null
+    ],
+    "S2_12_1.csv": [
+        null,
+        null,
+        null
+    ],
+    "S2_12_2.csv": [
+        null,
+        null,
+        null
+    ],
+    "S2_12_3.csv": [
+        null,
+        null,
+        null
+    ],
+    "S18_12_1.csv": [
+        null,
+        null,
+        null
+    ],
+    "S18_12_2.csv": [
+        null,
+        null,
+        null
+    ],
+    "S18_12_3.csv": [
+        null,
+        null,
+        null
+    ],
+    "S20_12_1.csv": [
+        null,
+        null,
+        null
+    ],
+    "S20_12_2.csv": [
+        null,
+        null,
+        null
+    ],
+    "S20_12_3.csv": [
+        null,
+        null,
+        null
+    ],
+    "S21_12_1.csv": [
+        null,
+        null,
+        null
+    ],
+    "S21_12_2.csv": [
+        null,
+        null,
+        null
+    ],
+    "S21_12_3.csv": [
+        null,
+        null,
+        null
+    ],
+    "S6_12_1.csv": [
+        null,
+        null,
+        null
+    ],
+    "S6_12_2.csv": [
+        null,
+        null,
+        null
+    ],
+    "S6_12_3.csv": [
+        null,
+        null,
+        null
+    ],
+    "S7_12_1.csv": [
+        null,
+        null,
+        null
+    ],
+    "S7_12_2.csv": [
+        null,
+        null,
+        null
+    ],
+    "S7_12_3.csv": [
+        null,
+        null,
+        null
+    ],
+    "S8_12_1.csv": [
+        null,
+        null,
+        null
+    ],
+    "S8_12_2.csv": [
+        null,
+        null,
+        null
+    ],
+    "S8_12_3.csv": [
+        null,
+        null,
+        null
+    ],
+    "S9_12_1.csv": [
+        null,
+        null,
+        null
+    ],
+    "S9_12_2.csv": [
+        null,
+        null,
+        null
+    ],
+    "S9_12_3.csv": [
+        null,
+        null,
+        null
+    ]
+}
