@@ -1,7 +1,9 @@
 """Test-bench runner (bench.runner) and the baseline controllers (bench/controllers)."""
 import glob
 import os
+import tempfile
 import unittest
+from unittest import mock
 
 import mujoco
 import numpy as np
@@ -107,8 +109,170 @@ class TestRunnerParts(unittest.TestCase):
 
     def test_cli_default_linear(self):
         import inspect
-        self.assertEqual(R.build_parser().parse_args(["run", "x.py"]).synergy, ["linear"])
+        self.assertEqual(R.resolve_selection(R.build_parser().parse_args(["run", "x.py"]))["synergy"], ["linear"])
         self.assertEqual(inspect.signature(R.run).parameters["modes"].default, ("linear",))
+
+
+def _write(d, name, body):
+    path = os.path.join(d, name)
+    with open(path, "w") as f:
+        f.write(body)
+    return path
+
+
+class TestControllerValidation(unittest.TestCase):
+    """Broken user controllers give a one-line ControllerError naming the file, before any solve
+    (probe posture) or, at a posture where the law fails, as that solve's recorded error."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.probe = {ph: R.probe_posture(ph) for ph in ("pick", "drink")}
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def assertControllerError(self, fn, *parts):
+        with self.assertRaises(R.ControllerError) as cm:
+            fn()
+        msg = str(cm.exception)
+        self.assertNotIn("\n", msg)
+        for p in parts:
+            self.assertIn(p, msg)
+        return msg
+
+    def check(self, law, phase="drink", src="ctrl.py"):
+        P, x = self.probe[phase]
+        return R._assist_at(P, R.CheckedLaw(law, src), x)
+
+    def test_probe_names(self):
+        """The probe postures have the documented coordinates (BENCH_GUIDE §3)."""
+        pick = ("trunk_forward_lean", "trunk_lateral_lean", "trunk_axial_rotation", "elv_angle", "shoulder_elv",
+                "shoulder_rot", "elbow_flexion", "pro_sup", "flexion", "deviation")
+        self.assertEqual(self.probe["pick"][0].names, pick)
+        self.assertEqual(self.probe["drink"][0].names, pick[:8] + ("neck_flexion",) + pick[8:])
+
+    def test_load_errors(self):
+        d = self.tmp.name
+        f = _write(d, "no_entry.py", "NAME = 'x'\n")
+        self.assertControllerError(lambda: R.load_controller(f), f, "neither assist nor make_assist")
+        f = _write(d, "import_fails.py", "import no_such_module_xyz\n")
+        self.assertControllerError(lambda: R.load_controller(f), f, "ModuleNotFoundError")
+        f = _write(d, "factory_fails.py", "def make_assist():\n    return 1 / 0\n")
+        self.assertControllerError(lambda: R.load_controller(f), f, "make_assist() raised ZeroDivisionError")
+        f = _write(d, "not_callable.py", "assist = 3.0\n")
+        self.assertControllerError(lambda: R.load_controller(f), f, "must be a callable")
+        f = os.path.join(d, "missing.py")
+        self.assertControllerError(lambda: R.load_controller(f), f, "no such controller file")
+
+    def test_bad_return_values(self):
+        cases = ((lambda P, x: [("shoulder_elv", 1.0)], "must return a dict"),
+                 (lambda P, x: 1.0, "must return a dict"),
+                 (lambda P, x: {"no_such_joint": 1.0}, "unknown joint 'no_such_joint'"),
+                 (lambda P, x: {3: 1.0}, "joint names must be strings"),
+                 (lambda P, x: {"shoulder_elv": float("nan")}, "'shoulder_elv' is not finite"),
+                 (lambda P, x: {"shoulder_elv": np.inf}, "is not finite"),
+                 (lambda P, x: {"shoulder_elv": "2"}, "must be one real number"),
+                 (lambda P, x: {"shoulder_elv": np.ones(2)}, "must be one real number"),
+                 (lambda P, x: {"shoulder_elv": 1j}, "must be one real number"),
+                 (lambda P, x: {"shoulder_elv": None}, "must be one real number"),
+                 (lambda P, x: {"shoulder_elv": 1 / 0}, "raised ZeroDivisionError"),
+                 (lambda P, x: {"shoulder_elv": x[P.names.index("nope")]}, "raised ValueError"))
+        for law, part in cases:
+            with self.subTest(part=part):
+                self.assertControllerError(lambda: self.check(law), "ctrl.py: ", part)
+
+    def test_joint_rules(self):
+        """neck_flexion at Pick (no neck) and a pinned finger joint are refused with a hint."""
+        self.assertControllerError(lambda: self.check(lambda P, x: {"neck_flexion": 1.0}, "pick"),
+                                   "unknown joint 'neck_flexion'", "guard it", "Pick")
+        self.assertControllerError(lambda: self.check(lambda P, x: {"mcp2_flexion": 1.0}), "pinned")
+        # accepted: numpy scalars, ints, 0-d arrays, a dependent shoulder-rhythm joint, a held wrist
+        out = self.check(lambda P, x: {"shoulder_elv": np.float32(1), "elbow_flexion": 2, "flexion": np.array(0.5),
+                                       "sternoclavicular_r2": 0.1})
+        self.assertEqual(out, {"shoulder_elv": 1.0, "elbow_flexion": 2.0, "flexion": 0.5, "sternoclavicular_r2": 0.1})
+
+    def test_shipped_controllers_pass_probe(self):
+        for f in sorted(glob.glob(os.path.join(CONTROLLERS, "*.py"))):
+            R.check_controller(R.load_controller(f)[0], f, ("pick", "drink"))
+
+    def test_run_refuses_before_any_solve(self):
+        """run() and the CLI stop with the one-line error before building the pool or the cache."""
+        f = _write(self.tmp.name, "nan_law.py", "def assist(P, x):\n    return {'shoulder_elv': float('nan')}\n")
+        with mock.patch.object(R, "ProcessPoolExecutor", side_effect=AssertionError("pool started")), \
+                mock.patch.object(R, "code_version", side_effect=AssertionError("cache touched")):
+            self.assertControllerError(lambda: R.run(f, phases=("drink",)), f, "not finite")
+            with self.assertRaises(SystemExit) as cm:
+                R.main(["run", f, "--phases", "drink"])
+            self.assertIn(f, str(cm.exception.code))
+            self.assertIn("not finite", str(cm.exception.code))
+
+    def test_failure_at_one_posture_fails_that_solve_only(self):
+        """A law that breaks at some posture the solver visits: R.solve records the failure (it
+        never raises), with the file and the problem in rec["error"]."""
+        f = _write(self.tmp.name, "breaks_high.py",
+                   "def assist(P, x):\n    q = x[P.names.index('shoulder_elv')]\n"
+                   "    return {'shoulder_elv': 1.0 if q < 1.0 else float('inf')}\n")
+        law = R._law(f)
+        P, x = R.probe_posture("drink")
+
+        def fake_predict(task, phase, *a, assist=None, **kw):
+            for q in (0.5, 1.5):                         # the second posture breaks the law
+                x2 = x.copy()
+                x2[P.names.index("shoulder_elv")] = q
+                P.statics(x2)
+            raise AssertionError("not reached")
+        with mock.patch.object(R.D, "trial_tasks", return_value={}), \
+                mock.patch.object(R.D, "predict", side_effect=fake_predict):
+            P.assist = law
+            rec = R.solve("stroke", "S0_12_1", "drink", "linear", law)
+        self.assertFalse(rec["ok"])
+        self.assertTrue(rec["error"].startswith("ControllerError: " + f))
+        self.assertIn("'shoulder_elv' is not finite", rec["error"])
+        self.assertIn("ControllerError", R.summary_md(
+            pd.DataFrame([dict(rec, base_ok=True, base_error="", mode="linear")]), pd.DataFrame(), "t", "",
+            dict(groups=("stroke",), phases=("drink",), trials="first", modes=("linear",), out="t"), "v"))
+
+
+class TestInputs(unittest.TestCase):
+    def test_missing_inputs(self):
+        with self.assertRaises(R.BenchError) as cm:
+            R.check_inputs([])
+        self.assertIn("no cohort trials", str(cm.exception))
+        with self.assertRaises(R.BenchError) as cm:
+            R.check_inputs([("stroke", "S0_99_9")])
+        self.assertIn("2 input file(s) missing", str(cm.exception))
+        self.assertIn("python -m myohemi.kinematics.ik", str(cm.exception))
+        self.assertNotIsInstance(cm.exception, R.ControllerError)
+
+
+class TestQuickAndShift(unittest.TestCase):
+    def test_quick_cli(self):
+        with self.assertRaises(SystemExit):                # --quick fixes the selection
+            with mock.patch("sys.stderr"):
+                R.main(["run", "x.py", "--quick", "--groups", "healthy"])
+        self.assertTrue(R.build_parser().parse_args(["run", "x.py", "--quick"]).quick)
+
+    def test_quick_selection(self):
+        if not R.D.cohort_trials("stroke"):
+            self.skipTest("no kinematic data")
+        q = R.quick_selection()
+        self.assertEqual((q["groups"], q["phases"], q["modes"]), (("stroke",), ("drink",), ("linear",)))
+        self.assertEqual(q["trial_list"], {"stroke": R.D.cohort_trials("stroke", first_only=True)[:1]})
+
+    def test_arm_shift_and_summary(self):
+        row = dict(delta_x_shoulder_elv=-12.0, delta_x_elbow_flexion=3.0, delta_x_trunk_lateral_lean=40.0)
+        self.assertEqual(R.arm_shift(row), dict(arm_shift_deg=12.0, arm_shift_coord="shoulder_elv"))
+        self.assertTrue(np.isnan(R.arm_shift({})["arm_shift_deg"]))
+        S = pd.DataFrame([dict(group="stroke", subject=s, trial=f"{s}_12_1", phase="drink", mode="linear", ok=True,
+                               base_ok=True, cost=1.0, base_cost=2.0, delta_cost=-1.0, error="", base_error="",
+                               **R.arm_shift(dict(delta_x_shoulder_elv=d)))
+                          for s, d in (("S1", 4.0), ("S2", 15.0), ("S3", 8.0))])
+        args = dict(groups=("stroke",), phases=("drink",), trials="first", modes=("linear",), out="t", quick=True)
+        md = R.summary_md(S, pd.DataFrame(), "t", "", args, "v")
+        self.assertTrue(md.startswith(f"> **{R.QUICK_NOTE}**"))
+        self.assertIn("median 8.0°, max 15.0° (shoulder_elv, S2_12_1); 1/3 solves moved more than 10°", md)
 
 
 if __name__ == "__main__":

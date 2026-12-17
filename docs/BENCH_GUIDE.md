@@ -40,9 +40,35 @@ conda create -n myohemi python=3.11 && conda activate myohemi
 pip install -e .
 ```
 
-The bench reads the IK results in `output/ik4/` and the source motion capture under
-`data/kinematic/` (see README "Data"). Before a long run, set `OMP_NUM_THREADS=1` (the workers
-also limit BLAS to one thread each).
+The bench reads the source motion capture under `data/kinematic/` (local only, see README
+"Data") and the per-trial IK results `output/ik4/<group>/<trial>.csv`. **The per-trial IK results
+are not in git** (only `output/ik4/ik_report.csv` is): after cloning, write them once with
+
+```bash
+python -m myohemi.kinematics.ik        # stage 4 -> output/ik4/stroke/, output/ik4/healthy/ (~4 min)
+```
+
+If an input is missing, the bench stops before any solve with one line naming the first missing
+file. Before a long run, set `OMP_NUM_THREADS=1` (the workers also limit BLAS to one thread each).
+
+**First run: `--quick`.** Before anything else, check that the bench works on your machine and
+that your controller loads and runs:
+
+```bash
+OMP_NUM_THREADS=1 python -m myohemi.bench run src/myohemi/bench/controllers/gravity50.py --quick
+OMP_NUM_THREADS=1 python -m myohemi.bench run my_controllers/my_law.py --quick
+```
+
+`--quick` solves one configuration: the first stroke patient in cohort order (S11), first trial,
+Drink only, linear synergy, i.e. one baseline and one assisted solve (the two run in parallel). It
+writes `output/bench/<NAME>_quick/`, and its `summary.md` starts with **"QUICK CHECK — not a
+result; run without --quick for the scorecard"**: one trial says nothing about an effect, it only
+shows that the controller loads, passes the input checks, solves and changes the solution. The
+measured-reference columns show only that patient (healthy "–"). With a cold baseline cache,
+`gravity50 --quick` took **4 min 27 s** of wall time on the development machine (baseline solve
+266 s and assisted solve 104 s, in parallel; the numbers equal S11's row of the committed
+`gravity50` run). With the baseline cached (a second controller) only the assisted solve runs. `--quick` refuses `--groups`, `--phases`, `--trials`
+and `--synergy`; `--jobs` and `--out` (then `<out>_quick`) still apply.
 
 **Runtime.** One solve is a multi-start optimisation: 6 starts at Pick, 12 at Drink. In the
 committed `gravity50` run, one Drink solve took **1–4 minutes on one core** (63–240 s). Each
@@ -81,9 +107,21 @@ A controller is a plain Python file that defines:
 | `NAME` | optional | A string, used as the default output folder `output/bench/<NAME>/`. Defaults to the file name. |
 | `DESCRIPTION` | optional | A string, printed at the top of `summary.md`. |
 
-The runner loads the file with `bench.runner.load_controller(path)`, once per worker process.
-The file's directory is not put on `sys.path`, so import only installed packages (`numpy`,
-`myohemi`, ...), not sibling files. Module-level code runs once in every worker.
+The runner loads the file with `bench.runner.load_controller(path)`: once in the main process
+(for the checks below) and once per worker process. The file's directory is not put on
+`sys.path`, so import only installed packages (`numpy`, `myohemi`, ...), not sibling files.
+Module-level code runs once in every process.
+
+**Checks.** Before any solve, the runner loads the file and calls the law once on a probe posture
+of every requested phase (the first start of that phase's start grid, reference arm). Every call,
+there and inside the solves, is checked: the law must return a `dict` of joint name → one finite
+real number (Python or NumPy scalar), on allowed joints (below). A file that cannot be loaded,
+lacks `assist`/`make_assist`, or whose law fails these checks or raises stops the run with one
+line, `bench: controller error: <file>: <problem> [<phase>]`, before the pool starts or the cache
+is touched. A law that passes the probe but fails at a posture the solver visits later fails
+**that solve only**: the solve is recorded as failed with the same message (`error` column, and
+"FAILED (controller error)" or "FAILED (assistance on a joint not present / not driven)" in the
+warnings); the other solves go on.
 
 ### The law: `assist(P, x) -> {joint: N m}`
 
@@ -113,11 +151,10 @@ There is no phase argument. `"neck_flexion" in P.names` is True at Drink and Fal
   Their torque `t` reaches the equilibrium as `t · dq_dep/dq_ind` on the driving coordinate.
   It is not an extra degree of freedom. (The `_r1`/`_r2`/`_r3` suffixes are MyoArm's rotation
   axes, not a side marker.)
-- **Not allowed:** pinned joints (the fingers) raise `ValueError`, because the lock would absorb
-  the torque. An unknown joint raises `KeyError`, and so does `neck_flexion` at Pick, where the
-  model has no neck. An exception inside the law becomes a **failed solve** in the scorecard
-  ("assistance on a joint not present / not driven" in the warnings). It is not silently skipped.
-  If you assist the neck, guard it with `if "neck_flexion" in P.names`.
+- **Not allowed:** pinned joints (the fingers), because the lock would absorb the torque; unknown
+  joints; and `neck_flexion` at Pick, where the model has no neck. All three are controller errors
+  (see "Checks" above), never silently skipped. If you assist the neck, guard it with
+  `if "neck_flexion" in P.names`.
 
 **Sign and units.** Torques are in **N m**, in MuJoCo's generalised-force convention
 (`qfrc_applied`): **positive acts to increase the joint angle**.
@@ -234,6 +271,9 @@ python -m myohemi.bench run my_controllers/gravity30.py --trials all --out gravi
 
 # sensitivity only (see section 6): the saturating synergy form as well
 python -m myohemi.bench run my_controllers/gravity30.py --synergy linear saturating
+
+# smoke test (section 2): one stroke trial, Drink, 2 solves -> output/bench/gravity30_quick/
+python -m myohemi.bench run my_controllers/gravity30.py --quick
 ```
 
 | Option | Values | Default |
@@ -245,11 +285,14 @@ python -m myohemi.bench run my_controllers/gravity30.py --synergy linear saturat
 | `--synergy` | `linear`, `saturating` (stroke model only; healthy runs once with mode `none`) | `linear` |
 | `--jobs` | worker processes | 3 |
 | `--out` | output folder name under `output/bench/` | the controller's `NAME` |
+| `--quick` | smoke test, not a result (section 2); excludes the four selection options above | off |
 
 **Python API.** `myohemi.bench.runner.run(controller, groups=("stroke",), phases=("pick", "drink"),
-trials="first", modes=("linear",), jobs=3, out=None)` takes the controller **file path** and
-returns `(S, md)`: the scorecard DataFrame and the summary text. It writes the same files. It
-uses a process pool, so call it under `if __name__ == "__main__":` in a script. To try a callable
+trials="first", modes=("linear",), jobs=3, out=None, quick=False)` takes the controller **file
+path** and returns `(S, md)`: the scorecard DataFrame and the summary text. It writes the same
+files. Before any solve it raises `runner.ControllerError` (a broken controller) or
+`runner.BenchError` (missing inputs), each with a one-line message. It uses a process pool, so
+call it under `if __name__ == "__main__":` in a script. To try a callable
 without a file, solve one configuration directly:
 
 ```python
@@ -258,7 +301,8 @@ from myohemi.bench.assist import GravitySupport
 rec = R.solve("stroke", "S16_12_1", "drink", "linear", GravitySupport(0.3))   # one solve, a flat dict
 ```
 
-`R.solve` never raises; errors come back in `rec["error"]`. The underlying call is
+`R.solve` never raises; errors come back in `rec["error"]`. A plain callable passed to it is
+checked on every call like a controller file's law. The underlying call is
 `controller.drinking.predict(task, phase, D.W_FROZEN, 0.25, assist=law, **R.model_kwargs(group, mode))`
 with `task = D.trial_tasks(group, trial)`. Trial names come from `D.cohort_trials(group, first_only=True)`.
 
@@ -268,15 +312,16 @@ Everything goes to `output/bench/<NAME>/`.
 
 ### `summary.md`
 
-1. **Saturating banner** (only when `--synergy saturating` was run): the mode is contradicted
-   by the data and is for sensitivity only.
+1. **Banners**: "QUICK CHECK — not a result" with `--quick`; with `--synergy saturating`, that
+   the mode is contradicted by the data and is for sensitivity only.
 2. **Title and your `DESCRIPTION`.**
 3. **"Read this first"**: the model's validated scope and known artefacts, and a link to the model
    card.
 4. **Run line**: groups, phases, trials, synergy modes, code version, number of assisted solves
    and of failed solves (baseline or assisted).
 5. **One table per group · phase · synergy mode.** It gives the number of subjects with both
-   solves ok, the solves ok, and the multiple-optima counts (baseline and assisted). Columns:
+   solves ok, the solves ok, the multiple-optima counts (baseline and assisted), and the
+   **posture shift** line (below). Columns:
    - **no assistance / assisted**: the mean ± SD over **subject means** (trials averaged within a
      subject first). Failed solves are excluded.
    - **change**: assisted − no assistance, computed per trial and then averaged the same way.
@@ -291,6 +336,20 @@ Everything goes to `output/bench/<NAME>/`.
      wrist up and forward (mm, relative to the shoulder centre), cost, received drive of the
      clavicular deltoid, biceps and triceps (0–1), the synergy trigger `e` (abduction effort), and
      the peak assistance torque at the solution.
+   **Posture shift line** (only with a law; solves with both baseline and assisted ok): per
+   solve, the largest |assisted − baseline| change over the five arm coordinates
+   (`elv_angle, shoulder_elv, shoulder_rot, elbow_flexion, pro_sup`, the coordinates of the
+   multiple-optima test), as median and maximum (with its coordinate and trial), and how many
+   solves moved more than 10°, the distance at which the solver calls two optima different
+   branches. This is **not a branch test**: unlike the multiple-optima test, the two solves
+   solve different problems, so no cost criterion applies, and a smooth effect can exceed 10°
+   (`gravity100` at Drink shifts shoulder elevation by 18–24° in every trial, smoothly across
+   subjects). A shift far above its neighbours, an `elv_angle` or `shoulder_rot` jump at Pick
+   where the hand target is fixed, or a shift in a solve flagged with multiple optima is likely a
+   change of branch. In the committed reference runs, Pick is dominated by such jumps: even the
+   2 N m `elbow_extension_assist` moves an arm coordinate by up to 42° at Pick (stroke median 11°)
+   but by at most 4° at Drink. Read Pick changes with care. The raw values are
+   the `arm_shift_deg` / `arm_shift_coord` columns of `scorecard.csv`.
 6. **Warnings**: failed solves (with the error or the residual / target error), unconverged
    synergy fixed points (saturating mode), **multiple optima**, solves below saturation
    (saturating mode), and **received drive > 1** (the worst value, then every affected solve).
@@ -338,6 +397,7 @@ One row per (group, trial, phase, mode). The column groups are:
 | `synergy_K, synergy_saturated, synergy_converged, synergy_iterations` | Saturating mode only (the constant synergy drive and its fixed point). NaN / True in linear mode. |
 | `multiple_optima, n_alt_optima, alt_optimum_arm_deg, alt_optimum_cost_frac, n_starts_ok, n_starts` | Another converged start within 5% of the best cost at a posture more than 10° away in an arm coordinate (`elv_angle, shoulder_elv, shoulder_rot, elbow_flexion, pro_sup`). The best solution is kept, but a different branch was nearly as good. |
 | `x_*` | The solution's coordinates in degrees (the solver's joint angles, `P.names`). |
+| `arm_shift_deg`, `arm_shift_coord` | The largest \|assisted − baseline\| over the arm coordinates `x_*` (deg) and which coordinate (posture shift line, section 5). Raw, no threshold. |
 | `max_drive, max_drive_muscle, n_drive_gt1` | The largest received muscle drive (the voluntary command passed through synergy and co-contraction), its muscle, and how many muscles exceed 1. The solver does not cap it. **Above 1 is not physical.** |
 | `assist_<joint>_Nm`, `assist_peak_Nm` | Your law's torques evaluated at the assisted solution, and the largest absolute value. |
 | `meas_*` | The measured IK values of that trial at that phase (arm angles, trunk relative to rest, wrist relative to the shoulder). There is no neck and no activation. |
@@ -361,7 +421,8 @@ A summary of model card §4 and §6. Read those sections before you report anyth
 4. **Warnings invalidate rows.** A failed solve (`ok` False), a multiple-optima flag, or
    `max_drive` > 1 means the row is not a result. A big jump between neighbouring assistance
    levels (elevation above 100°, the neck at its 48.9° limit) usually means the solution changed
-   branch, not that the law changed the behaviour.
+   branch, not that the law changed the behaviour. Check the posture shift line and
+   `arm_shift_deg` (section 5) for such jumps.
 5. **The linear synergy's lean escape at Drink.** Leaning away from the arm cuts the synergy
    trigger, so the stroke baseline leans sideways by about −18°. Anything that lowers the
    abduction effort removes part of that lean. Report lean and shoulder changes together, and do
