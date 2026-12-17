@@ -1,0 +1,10 @@
+controller,group,plan,n,n_ok,frac_same_sign,median_ratio,ratio_min,ratio_max,median_A_delta,median_B_delta,max_replan_vs_A_deg,disagree,failed
+gravity50,stroke,fixed,7,7,1,0.5447,0.4648,875,-3.28,-1.781,,,
+gravity50,stroke,replan,7,7,0.8571,1.007,0.9853,875.4,-3.28,-3.38,0.00078,S1_12_2,
+gravity50,healthy,fixed,18,18,1,0.5895,0.5154,0.7002,-0.5328,-0.3156,,,
+gravity100,stroke,fixed,7,7,1,0.4691,0.401,533,-5.379,-2.515,,,
+gravity100,stroke,replan,7,7,1,1.002,0.9881,533.4,-5.379,-5.773,0.0028,,
+gravity100,healthy,fixed,18,18,1,0.5016,0.4368,0.5695,-1.026,-0.5182,,,
+elbow_extension_assist,stroke,fixed,7,7,0.7143,2.835,1.259,554.5,0.3307,0.5718,,S1_12_2 S3_12_1,
+elbow_extension_assist,stroke,replan,7,7,0.8571,1.103,1.026,2.002e+04,0.3307,0.3564,0.0106,S3_12_1,
+elbow_extension_assist,healthy,fixed,18,18,1,1.014,0.9706,1.04,0.5002,0.5077,,,

@@ -492,3 +492,83 @@ committed reference score become stale.
   §14). Parameters come from the literature, never from fitting to the MHH patients, who are the
   validation data. After a change, run `OMP_NUM_THREADS=1 python -m unittest discover tests`,
   and update the model card if its numbers change.
+
+## 9. Dynamic bench (design B)
+
+Design A (sections 1–8) answers *which posture and drive does the patient choose under the law?*
+The dynamic bench adds time: the movement from Pick to the sip is simulated in MuJoCo with muscle
+activation dynamics, so a law can depend on velocity and time, and its effect on effort,
+tracking and device torque over the movement is measured. Spec: `notes/design_B.md`; decisions:
+`notes/decision.md` §16; environments: `src/myohemi/envs/` (Gymnasium `DrinkExoEnv`,
+`DrinkMuscleEnv`, see its README).
+
+**What it simulates.** The patient is a fixed reference controller: computed muscle control
+(CMC, Thelen et al. 2003) on A's inner problem (A's effort cost, deficits and drive cap), tracking
+a **plan** = minimum jerk in joint space from A's Pick posture to A's sip posture in the healthy
+cohort's mean Pick → Drink time (1.576 s), then a 1 s hold of the sip. Your controller supplies the
+exoskeleton torque every 10 ms. **B does not predict a new movement strategy**: path and timing
+come from A and the healthy data (for both groups), so B cannot tell you whether a device makes a
+patient faster, slower or take another path.
+
+```bash
+# first: smoke test (first stroke patient, plan fixed; A's plan is solved once, ~5-8 min, then cached)
+OMP_NUM_THREADS=1 python -m myohemi.bench run-dynamic my_controllers/my_law.py --quick
+# both groups, first trial per subject; replanned postures for the stroke group as well
+OMP_NUM_THREADS=1 python -m myohemi.bench run-dynamic my_controllers/my_law.py \
+    --groups stroke healthy --replan stroke --jobs 4
+```
+
+| Option | Meaning |
+|---|---|
+| `--groups` | `stroke` (default) and/or `healthy`; first cohort trial per subject. |
+| `--replan [GROUP ...]` | Also run with A's Pick and sip postures **re-solved under your law** (evaluated statically, as in design A): the patient adapts its posture to the device, timing unchanged. Without a group: every selected group. Each subject needs two of A's solves the first time (~5–8 min, cached in `output/envs/_plans/<code version>/`). |
+| `--quick` | First stroke patient, plan fixed; output `<NAME>_dynamic_quick`, marked "QUICK CHECK — not a result". Refuses `--groups`/`--replan`. |
+| `--jobs N` | Worker processes (one subject per job). |
+| `--out NAME` | Output folder name (default `<NAME>_dynamic`). |
+
+**Controller files.** The same file as for design A works unchanged (`assist(P, x)` or
+`make_assist()`, `NAME`, `DESCRIPTION`; same loading and `CheckedLaw` checks, probe postures
+checked before any episode). In the episode the law is evaluated at the **current simulated
+posture** every control step, with velocities zero (as A evaluates it), and its torques are
+applied on the exoskeleton joints `shoulder_elv`, `elv_angle`, `shoulder_rot` (±20 N m),
+`elbow_flexion` (±10 N m), `pro_sup` (±2 N m); a torque on another joint is a controller error,
+and torques beyond the limits are clipped (the summary warns, `exo_saturated_steps`). A controller
+that needs velocity or time defines instead **`make_policy(env)`** returning `policy(obs) ->
+action` (N m on `env.exo_joints`; observation: the 11 independent coordinates and their
+velocities, wrist position and velocity, phase s ∈ [0, 1], glass tilt; `envs/README.md`). A file
+with only `make_policy` has no static law, so `--replan` and the probe check do not apply.
+
+**Outputs** (`output/bench/<NAME>_dynamic/`):
+
+- `summary.md`: the "Read this first" block (B's scope and limits, the measured healthy-hold
+  oscillation under gravity support, the B4 comparison with the MHH data and the measured stroke
+  movement time), then one table per group · plan mode: zero torque / with device / change, mean ±
+  SD over subjects, for success, lips–rim distance, tracking RMS, hold drift, effort (episode,
+  movement, hold-mean effort rate), **A's cost rate in the hold** (effort + force reserve + passive
+  trunk charge at the simulated state: the quantity A minimises at the sip), reserve slack, max received drive, synergy
+  trigger, trunk excursion, device peak/RMS torque and positive/negative work. Warnings: failed or
+  unstable episodes, sip not reached, hold drift ≥ 2°, reserve slack, clipped device torque.
+- `scorecard.csv`: one row per subject and plan mode; `base_*` = zero torque, `delta_*` = with
+  device − zero torque; `base_A_*`/`A_*` and `base_sip_*`/`sip_*`: A's costs and sip postures of
+  the plan used.
+- `timeseries.npz`: per `<group>/<trial>/<zero|fixed|replan>/<field>`: `t`, `x`, `x_plan` (rad, order
+  `<group>/<trial>/names`), `tau_exo`, `effort`, `wrist`, `shoulder` (m, world), `trunk_deg`,
+  `slack_norm`, `max_drive`, `synergy_e` (float32; muscle activations are not stored).
+
+**Runtime.** About 5 s of wall time per 2.58 s episode on one core (the inner solve dominates); a
+subject needs 2 episodes (3 with `--replan`): the 25 first trials with stroke replanning took about
+3 min with 4 workers once the plans were cached. Uncached plans dominate a first run (A's two solves
+per subject and law, 5–25 min each; 46 plans for the reference runs). `--quick gravity50` with the
+plan cached: 9 s.
+
+**Reading the results.** As in design A, compare with the zero-torque episode of the same model,
+plan and subject, never with patient data. With the plan **fixed**, the change of A's cost rate in
+the hold is the device's effect at A's no-device sip posture (muscles only); A's cost change at
+Drink also includes the posture change, so for a law that helps it is at least as large (A's
+assisted posture is a feasible choice): for gravity support B's fixed-plan change is about half of
+A's. With **replan**, B holds A's assisted posture and reproduces A's assisted cost (ratio 0.99–1.01,
+check B3). **Check the warnings first:** with the healthy movement time, two stroke model subjects
+(S1, S3) cannot follow the plan at zero torque (forearm and wrist reserve slack, S3 misses the
+sip); their changes are not effects of the device on a feasible movement (decision.md §16). The committed reference runs and the release
+checks: `output/bench/{gravity50,gravity100,elbow_extension_assist}_dynamic/`,
+`output/envs/b3_*.csv` (A ↔ B), `output/envs/b4_*.csv` (against the MHH data).

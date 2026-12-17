@@ -1,0 +1,16 @@
+key,value
+healthy_T_mean_s,1.5756944444444445
+healthy_T_sd_s,0.4500842559102691
+healthy_T_n,18
+stroke_T_mean_s,1.9172619047619048
+stroke_T_sd_s,1.0691625221065544
+stroke_T_n,7
+stroke_over_healthy,1.216772650003148
+healthy_T_median_s,1.623333333333333
+stroke_T_median_s,1.555
+healthy_T_min_s,0.6516666666666666
+healthy_T_max_s,2.6
+stroke_T_min_s,0.9699999999999999
+stroke_T_max_s,4.0225
+mannwhitney_p,0.9764468483461617
+line,"healthy model vs healthy IK (median over 18 subjects): shoulder elevation RMS 8.4° (r 0.98; min-jerk shape alone, measured endpoints, 2.6°), elbow 33.5° (r 0.87): A's Pick elbow 27° straighter than measured (known, decision.md §11c) and the measured elbow flexes early (min-jerk shape alone 19°); wrist up 35 mm. Stroke model vs patients (7): shoulder 17.0° (r 0.85; sip end +19°), elbow 36.2° (r 0.96; Pick -47°), trunk lateral at the sip -18° (A's lean artefact)."
