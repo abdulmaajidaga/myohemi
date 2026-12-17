@@ -62,6 +62,10 @@ G_SAT, ES_SAT = 0.60, 0.10
 GROUPS = tuple(SYN)
 ARM = ("elv_angle", "shoulder_elv", "shoulder_rot", "elbow_flexion", "pro_sup")
 OUT = os.path.join(get_path("output_dir"), "bench", "validation")
+# Received drive <= 1 (Posture(drive_cap), decision.md 16), as in the core model since 2026-12-17; the
+# saturating form's constant drive is outside the cap's formulation, so it stays uncapped (reported).
+# Set MYOHEMI_ELLIS_NOCAP=1 to reproduce the uncapped run of 2026-12-16.
+DRIVE_CAP = os.environ.get("MYOHEMI_ELLIS_NOCAP") != "1"
 
 
 class FixedPosture(Posture):
@@ -118,7 +122,7 @@ def build(elbow, wrist, form):
     drop = TRUNK_JOINTS + (("flexion", "deviation") if wrist == "locked" else ())
     P = FixedPosture(m, w=D.W_FROZEN, free_wrist=True, weights=effort_weights(m, "pcsa", D.TRUNK_FACTOR_FROZEN),
                      fixed=fixed, coupling=D.coupling_matrix_for(m, CC), synergy=SYN if form == "linear" else None,
-                     drop=drop)
+                     drop=drop, drive_cap=DRIVE_CAP and form != "saturating")
     x = np.array([fixed[n] for n in names])
     return m, P, x, pose
 
@@ -222,7 +226,7 @@ def run():
                         P.set(x)
                         mujoco.mj_forward(m, P.d)
                         e = float(S.weights(P.d)[P.act[:nm]] @ u[:nm] / S.W)
-                        rows.append(dict(elbow=elbow, wrist=wrist, form=form, support=support, L=L, load_Nm=load,
+                        rows.append(dict(elbow=elbow, wrist=wrist, form=form, drive_cap=bool(P.drive_cap), support=support, L=L, load_Nm=load,
                                          effort=e, K=K, iterations=it, converged=conv, cost=cost, residual=res,
                                          biceps=np.mean([an["BIClong"], an["BICshort"]]), brachioradialis=an["BRD"],
                                          triceps=np.mean([an[n] for n in ("TRIlong", "TRIlat", "TRImed")]),
