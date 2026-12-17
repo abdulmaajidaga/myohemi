@@ -440,8 +440,8 @@ Validated scope and known limitations (status of the core model, notes/status.md
   model's trunk leans about −18° sideways (patients ≈ 0°), an escape from the linear synergy (known
   artefact). Healthy model: hand ~24 mm low at the sip. Muscle pattern vs EMG: rank ρ 0.43; forearm activity overshoots.
 - Synergy: linear (core). Under Ellis et al. 2017's abduction loads its biceps drive rises with load
-  where the model can hold the posture (0–12.5% or 0–25% load), more steeply than measured, and the
-  model cannot hold the higher loads; the saturating mode is contradicted by Ellis 2017 and infeasible
+  where the model can hold the posture (only 0–12.5% load at the protocol's elbow 110°), more steeply
+  than measured, and the model cannot hold the higher loads; the saturating mode is contradicted by Ellis 2017 and infeasible
   at the sip with its defaults (§15).
 - Muscle-activity changes are direction-only: static optimisation turns unneeded muscles fully off,
   so support effects on activation are overstated (Prange 2009: −25 to −50%; model −90 to −100%).

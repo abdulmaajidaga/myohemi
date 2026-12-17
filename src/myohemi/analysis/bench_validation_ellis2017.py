@@ -2,8 +2,9 @@
 
 VALIDATION ONLY: no model parameter is changed or fitted here.
 
-Protocol (Ellis et al. 2017, as recorded in notes/literature_arm_support.md 4i; the paper itself was not
-reachable from here, PMC and Europe PMC both refused): ACT3D, shoulder 90 deg abduction, 40 deg horizontal
+Protocol (Ellis et al. 2017; first taken from notes/literature_arm_support.md 4i, then checked against the
+full text, PMC5507628, on 2026-12-17: elbow 110 deg flexion confirmed, medians traced; "trunk strapped" is not
+stated in the paper, decision.md 15): ACT3D, shoulder 90 deg abduction, 40 deg horizontal
 adduction, elbow "110 deg flexion", trunk strapped; loads L = 0, 12.5, 25, 37.5, 50 % of the subject's maximal
 abduction torque (0 %: arm lifted, weight carried by the robot). Biceps EMG at lift (median, normalised):
 0.07, 0.09, 0.15, 0.16, 0.19.
@@ -11,8 +12,9 @@ abduction torque (0 %: arm lifted, weight carried by the robot). Biceps EMG at l
 Model mapping (all stated before running; every alternative is run and reported, none is chosen on results):
 * Posture: elv_angle 40, shoulder_elv 90 (MyoArm: elv_angle 0 = frontal plane, as calibrate.ELLIS_POSITIONS
   pos2 maps "40 deg horizontal adduction"). Elbow: the source text says "110 deg elbow flexion"; MyoArm's
-  elbow_flexion is 0 when straight. Two readings run: elbow_flexion = 110 (flexion angle, the literal
-  reading) and 70 (included angle 110, i.e. 180 = straight). shoulder_rot: the ACT3D moves the arm in a
+  elbow_flexion is 0 when straight. Two readings run: elbow_flexion = 110 (flexion angle; confirmed as
+  the protocol by the full text, whose reach target is a further 90 deg of extension) and 70 (included angle
+  110; kept as a sensitivity). shoulder_rot: the ACT3D moves the arm in a
   horizontal plane, so the forearm is horizontal: shoulder_rot solved so the elbow-wrist vector has zero
   vertical component (the root with the forearm pointing forward/medially). pro_sup 0 (not stated by the
   source as available here), wrist flexion/deviation 0, trunk 0.
