@@ -62,7 +62,7 @@ G_SAT, ES_SAT = 0.60, 0.10
 GROUPS = tuple(SYN)
 ARM = ("elv_angle", "shoulder_elv", "shoulder_rot", "elbow_flexion", "pro_sup")
 OUT = os.path.join(get_path("output_dir"), "bench", "validation")
-# Received drive <= 1 (Posture(drive_cap), decision.md 16), as in the core model since 2026-12-17; the
+# Received drive <= 1 (Posture(drive_cap), decision.md 15), as in the core model since 2026-12-17; the
 # saturating form's constant drive is outside the cap's formulation, so it stays uncapped (reported).
 # Set MYOHEMI_ELLIS_NOCAP=1 to reproduce the uncapped run of 2026-12-16.
 DRIVE_CAP = os.environ.get("MYOHEMI_ELLIS_NOCAP") != "1"

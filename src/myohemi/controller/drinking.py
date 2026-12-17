@@ -197,7 +197,7 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
     (bench.assist; Posture(assist=...)), None = none. synergy_mode / synergy_params: form of the
     synergy, Posture(synergy_mode=...): "linear" (default, the core model) or "saturating" (bench
     sensitivity mode). drive_cap: received drive <= 1 as a constraint of the inner problem
-    (Posture(drive_cap=...), decision.md 16); None (default) = on wherever it is implemented
+    (Posture(drive_cap=...), decision.md 15); None (default) = on wherever it is implemented
     (linear synergy, point-mass glass), off otherwise (saturating mode, grip: drive reported, not capped).
 
     passive_scale: {muscle actuator: factor} on its passive force (biasprm[7], MuJoCo's fpmax;

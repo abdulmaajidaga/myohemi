@@ -98,7 +98,7 @@ class Posture:
                  synergy_mode="linear", synergy_params=None, drive_cap=False):
         """drive_cap: constrain the drive each muscle receives through the coupling chain to at most
         1 (Mc u <= 1, muscle rows with off-diagonal coupling), as a constraint of the inner problem
-        (decision.md 16 'Received drive <= 1'). The uncapped optimum is computed first; only if it
+        (decision.md 15 'Received drive <= 1'). The uncapped optimum is computed first; only if it
         violates the cap is the problem re-solved with the constraint, so where the cap is inactive
         the results are bit-identical to drive_cap=False (the uncapped optimum is then also the
         capped one). Linear synergy / plain coupling and the point-mass glass only.

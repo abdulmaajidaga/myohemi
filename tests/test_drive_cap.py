@@ -1,4 +1,4 @@
-"""Received drive <= 1 (Posture(drive_cap=True), decision.md 16)."""
+"""Received drive <= 1 (Posture(drive_cap=True), decision.md 15)."""
 import unittest
 
 import numpy as np
