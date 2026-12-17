@@ -99,8 +99,10 @@ Each deficit is a separate, switchable module; the stroke model uses all three.
   \item \textbf{Flexor synergy (linear).} Effort to raise the arm drives elbow flexors, supinator, wrist
     and finger flexors involuntarily: $C_\text{syn}(x)\,u = k\,e(x,u)$ on those muscles, with $e$ the
     voluntary command's effort about the shoulder-elevation axis at the current posture, normalised to its
-    maximum, and gain $k=0.891$ derived from \citet{dewald2001} (D§14) [CHECK: state how 0.891 relates to
-    the source's 0.85]. A saturating alternative, $K = g\min(e/e_s,1)$, was implemented for comparison.
+    maximum at Dewald's test posture (80$^\circ$ abduction, elbow 90$^\circ$). The gain $k=0.891$ is the value
+    at which the weakened model, commanding every abductor fully at that posture, produces the secondary
+    elbow-flexion torque \citet{dewald2001} measured in their patients, 0.85 of maximal elbow flexion
+    (their Fig.~4, digitised); controls 0.44 (D§14). A saturating alternative, $K = g\min(e/e_s,1)$, was implemented for comparison.
   \item \textbf{Elbow co-contraction.} Drive to the elbow flexors adds 0.25 of it to the extensors and vice
     versa, the gain measured in the healthy subjects' EMG (D§14).
 \end{itemize}
