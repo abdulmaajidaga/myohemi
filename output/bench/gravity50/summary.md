@@ -10,16 +10,18 @@ scale). Model card: [docs/MODEL_CARD.md](../../../docs/MODEL_CARD.md).
 Validated scope and known limitations (status of the core model, notes/status.md):
 - Static postures at two phases only (Pick: hand at the glass, following the measured wrist target, so
   Pick tests little; Drink: task-defined sip). No dynamics, no timing, no movement between phases.
-- Drink, stroke model vs patients: the shoulder stays ~12° too high and the trunk leans sideways
-  (about −12°; patients ≈ 0°), an escape from the linear synergy (known artefact). Healthy model: hand
-  ~24 mm low at the sip. Muscle pattern vs EMG: rank ρ 0.43; forearm activity overshoots.
-- The synergy's form is unresolved (linear = core, saturating = sensitivity mode); an assistance
-  benefit that differs between the two modes depends on that unresolved choice.
+- Drink, stroke model vs patients: the shoulder stays ~13° too high (65.5° vs 52.5°) and the stroke
+  model's trunk leans about −18° sideways (patients ≈ 0°), an escape from the linear synergy (known
+  artefact). Healthy model: hand ~24 mm low at the sip. Muscle pattern vs EMG: rank ρ 0.43; forearm activity overshoots.
+- Synergy: linear (core), its graded response to arm support agrees with Ellis et al. 2017; the
+  saturating mode is contradicted by Ellis 2017 and infeasible at the sip with its defaults (§15).
+- Muscle-activity changes are direction-only: static optimisation turns unneeded muscles fully off,
+  so support effects on activation are overstated (Prange 2009: −25 to −50%; model −90 to −100%).
 - The sip has multiple optima (flagged below); a change of branch is not a smooth effect of the device.
 - The assistance is an ideal joint torque source: no device mass, misalignment, interaction forces,
   saturation or dynamics.
 
-Run: groups stroke, healthy; phases pick, drink; trials first; synergy modes linear; code version `cefc93595782df75107d98ce42e8b5179ee38d2c`;
+Run: groups stroke, healthy; phases pick, drink; trials first; synergy modes linear; code version `src-df3c4dc0a1f544a9`;
 50 assisted solves, 0 failed (baseline or assisted). Changes = assisted − no assistance,
 mean ± SD over subject means (failed solves excluded); measured = the MHH subjects' IK at the same
 phase (subject means), "–" where not measured.
