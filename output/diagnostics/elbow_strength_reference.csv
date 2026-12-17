@@ -1,0 +1,13 @@
+source,group,posture,flexion,extension,ratio
+Dewald&Beer2001 Tab2,non-paretic women (n4),abd80 elbow90,44.55,33.3,0.7474747474747475
+Dewald&Beer2001 Tab2,non-paretic men (n4),abd80 elbow90,80.93,59.43,0.7343383170641294
+Dewald&Beer2001 Tab2,paretic women (n4),abd80 elbow90,23.65,13.5,0.5708245243128964
+Dewald&Beer2001 Tab2,paretic men (n4),abd80 elbow90,35.73,16.9,0.4729918835712287
+Danneskiold-Samsoe2009 AppVI,healthy men 20-29 (n10),flex80 elbow60,70.3,53.2,0.7567567567567568
+Danneskiold-Samsoe2009 AppVI,healthy men 40-49 (n11),flex80 elbow60,66.4,47.4,0.7138554216867469
+Danneskiold-Samsoe2009 AppVI,healthy men 70-79 (n9),flex80 elbow60,48.4,43.7,0.9028925619834711
+Danneskiold-Samsoe2009 AppVI,healthy women 20-29 (n18),flex80 elbow60,36.2,28.2,0.7790055248618784
+Danneskiold-Samsoe2009 AppVI,healthy women 70-79 (n23),flex80 elbow60,26.0,23.0,0.8846153846153846
+McCrea2003 Fig3 (Nm/kg),healthy non-dominant,forward90 elbow60,0.546,0.403,0.7380952380952381
+McCrea2003 Fig3 (Nm/kg),paretic,forward90 elbow60,0.28,0.223,0.7964285714285714
+Ellis2007 Results,paretic pos4,abd20 elbow90,32.6,20.5,0.6288343558282208
