@@ -6,18 +6,19 @@
 After a stroke, the paretic arm is weak, and the weakness differs between joint
 actions~\citep{mccrea2003,dewald2001}. It is also coupled: effort to lift and
 abduct the shoulder brings involuntary flexion of the elbow, wrist and
-fingers~\citep{dewald2001,ellis2007,miller2012,mcpherson2022}, and agonists are
+fingers~\citep{dewald2001,ellis2007,miller2012,mcpherson2022}% [CHECK mcpherson2022: content not yet summarised in related_work.md]
+, and agonists are
 accompanied by antagonist co-contraction~\citep{chae2002}. The coupling grows with
 the load the shoulder has to carry. Reaching work area shrinks as the patient is
 asked to support more of the arm's weight~\citep{sukal2007,ellis2008,ellis2016}, and
 biceps activity at the start of a reach rises with shoulder abduction
 load~\citep{ellis2017}. In functional tasks patients compensate, most visibly with
-the trunk~\citep{cirstea2000,michaelsen2001,altmurphy2011,jayasinghe2021}.
+the trunk~\citep{cirstea2000,michaelsen2001,altmurphy2011,jayasinghe2021}.% [CHECK altmurphy2011: content not verified]
 
 This load dependence is the reason arm-support devices and exoskeletons are
 attractive for stroke rehabilitation, and also why their effect is hard to predict.
 Removing part of the arm's weight lowers shoulder and elbow muscle activity in
-patients~\citep{prange2009nnr,iwamuro2008}, while the changes in posture in table-top reaching are small~\citep{prange2009nnr}; end-reach
+patients~\citep{prange2009nnr}, biceps activity included~\citep{iwamuro2008}, while the changes in posture in table-top reaching are small~\citep{prange2009nnr}; end-reach
 elbow and shoulder angles differ more between full weight support and added
 resistance~\citep{prange2010}. Recent controllers for active
 supports, whether myoelectric~\citep{kopke2025}, based on machine-learned
@@ -52,7 +53,7 @@ single joint and were checked on synthetic data rather than
 patients~\citep{yu2025,chavarrias2025}. In short, the deficits are modelled one or
 two at a time, often uniformly across muscles, and rarely compared with how patients
 actually move \textbf{[CHECK: code and model availability of each work above]}. To our knowledge, no openly available
-musculoskeletal arm combines literature-based weakness, flexor synergy and
+musculoskeletal arm combines literature-based weakness and flexor synergy with
 co-contraction, is judged against patient movement in a functional task, and
 accepts an external assistance law \textbf{[CHECK: the 2024--2026 literature search
 behind this statement was run with an external tool and its additions are not yet
@@ -68,12 +69,13 @@ Fugl-Meyer (hand items plus three arm items) that cannot be mapped onto the
 66-point scale. A model parameterised on one cohort and tested on another can
 therefore be expected to reproduce the direction of the patients' changes before it
 reproduces their size. We treat that as a result to report rather than a gap to
-tune away: no parameter of the deficits is fitted to the patients against which the
-model is judged.
+tune away: no parameter is fitted to the patients against which the model is judged
+(the structural choices made during development are listed in Supplement~S1).
 
 The patient also has to be simulated as an agent that chooses how to move. The
 reserve of joint torque has been proposed as a determinant of movement
-coordination~\citep{faity2021}, and a force-reserve cost, which penalises torques close
+coordination~\citep{faity2021}% [CHECK faity2021: confirm cohort and claim]
+, and a force-reserve cost, which penalises torques close
 to their maximum, predicted trunk compensation in healthy people with an induced
 shoulder strength deficit~\citep{faity2024}. A controller of this kind, calibrated on
 healthy subjects and kept fixed, lets the deficits alone produce the impaired
@@ -83,20 +85,21 @@ law is applied.
 This paper presents such a model and the test bench built on it. Its contributions
 are:
 \begin{itemize}
-  \item A stroke-impaired version of MyoSuite's MyoArm in which three deficits are
+  \item A stroke-impaired version of MyoSuite's MyoArm in which two deficits are
     separate, switchable modules taken from the literature: muscle weakness fitted
     to the per-action strength ratios of Dewald and Beer's patients~\citep{dewald2001},
-    a linear flexor synergy driven by shoulder-abduction effort with its gain from
-    the same study, and elbow flexor--extensor co-contraction at the level measured in
-    the healthy subjects' EMG. The deficits are built on MyoSuite's
-    own extension points rather than on a modified model.
+    and a linear flexor synergy driven by shoulder-abduction effort with its gain from
+    the same study. Both are added to an elbow flexor--extensor co-contraction, shared
+    with the healthy model, at the level measured in the healthy subjects' EMG. All
+    changes are applied at load time to the unmodified upstream model.
   \item A static posture solver (muscle effort plus force reserve,
     after~\citet{faity2024}) for two instants of a drinking task, calibrated on 18
     healthy subjects and then frozen, and an evaluation of the impaired model
     against 7 chronic stroke patients of the MHH dataset~\citep{averta2021ulimb}.
-    The model moves in the direction of the patients (lower shoulder elevation and
-    hand height at the sip) but reproduces less than half of the measured shoulder
-    difference, and it predicts a sideways trunk lean that the patients do not show.
+    At the sip the model lowers the shoulder and the hand, as the patients do, but
+    reproduces less than half of the measured shoulder difference, moves the hand
+    back where the patients move it forward, and adds an elbow flexion and a
+    sideways trunk lean that the patients do not show.
   \item A test of the model's response to arm support against two published studies
     with no parameter fitted to them~\citep{ellis2017,prange2009nnr}: biceps drive
     rises with shoulder load where the model can hold the posture, more steeply than measured, but the
@@ -110,11 +113,11 @@ are:
 We present this as a documented starting point with known failures, not as a
 substitute for testing with patients.
 
-The rest of the paper is organised as follows. Section~2 describes the data, the
-motion-capture pipeline that turns the MHH recordings into validation targets, the
-model, the deficits and the posture solver. Section~3 reports the healthy
-calibration, the comparison with the patients, the per-deficit ablation and the
-arm-support validation. Section~4 describes the bench and three reference
-controllers. Section~5 discusses the failures, in particular the trunk lean and the
-overstated muscle activity, the cohort mismatch, and the limits of a quasi-static
-model, and Section~6 concludes.
+The rest of the paper is organised as follows. Section~\ref{sec:methods} describes the
+data, the motion-capture pipeline that turns the MHH recordings into validation
+targets, the model, the deficits, the posture solver and the bench.
+Section~\ref{sec:results} reports the healthy calibration, the comparison with the
+patients, the per-deficit ablation, the arm-support experiments and three reference
+controllers on the bench. Section~\ref{sec:discussion} discusses the failures, in
+particular the trunk lean and the overstated muscle activity, the cohort mismatch,
+and the limits of a quasi-static model, and Section~\ref{sec:conclusion} concludes.

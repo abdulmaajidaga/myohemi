@@ -1,0 +1,75 @@
+% Supplement, draft v2 (2026-12-17). S1 from notes/decision.md §11d--15; S2 from output/paper/paper_stats.csv.
+\section{Model development history}
+\label{sec:s1}
+No parameter of the model was fitted to the patients. The structural choices below were made during
+development, in this order, and for each the stroke $-$ healthy comparison (measured differences, and
+from 2026-11-20 the model's) was visible when the choice was made. A reader should weigh the patient
+comparison in the main text with this in mind. Dates and evidence: \texttt{notes/decision.md}.
+
+\begin{table}[h]
+\centering
+\small
+\caption{Structural choices made during development. Visible: whether the patient comparison was seen
+before the choice.}
+\label{tab:s1}
+\begin{tabular}{p{0.11\linewidth}p{0.3\linewidth}p{0.42\linewidth}p{0.08\linewidth}}
+\toprule
+Date & Change & Reason & Visible \\
+\midrule
+2026-11-20 & Controller frozen ($w$ 0.3, trunk factor 3); Drink shoulder elevation named the primary measure (D§11d--12) & Healthy leave-one-out calibration; largest significant measured difference & measured only \\
+2026-11-27 & Drink target from the measured wrist to a task-defined sip (rim at the lips, neck added) (D§13) & In the first stroke test the healthy model on the patients' own wrist targets already gave most of the measured shoulder difference: the targets carried the patients' strategy & yes \\
+2026-11-28 & Weakness from McCrea et al.\ (2003) to Dewald and Beer (2001) (D§14) & Weakness and synergy from one cohort instead of two; the EMG pattern also fitted better & yes \\
+2026-11-30 & Wrist at the sip held (angle fixed, equilibrium kept) instead of locked (D§14) & A locked wrist hides the wrist load an exoskeleton would meet & yes \\
+2026-11-30 & Synergy triggered by the moment about the arm's elevation axis, with a fixed normaliser, instead of the thorax's anterior axis (D§14) & With the anterior axis the stroke model escaped the synergy by raising the arm: shoulder elevation $+26.6^\circ$ vs $-18.8^\circ$ measured & yes \\
+2026-11-30 & No obligatory flexor synergy in the healthy model; healthy co-contraction kept (D§14) & Ellis et al.\ (2007)'s controls show no effect of abduction level on maximal elbow torque & yes \\
+2026-12-01 & Neck free at the sip in the core model; rim height refitted on the healthy subjects (35~mm) (D§14) & Head flexion treated as a prediction & yes \\
+2026-12-17 & Received drive capped at 1 (D§15) & Arm-support simulation found equilibria needing more than maximal activation; no change in the drinking results & yes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{All measures}
+\label{sec:s2}
+\begin{table}[h]
+\centering
+\footnotesize
+\caption{Stroke $-$ healthy differences of subject means for every measure, as
+Table~\ref{tab:diff}: measured difference [95\% bootstrap CI], two-sided Mann--Whitney $p$ (exploratory,
+uncorrected, except Drink shoulder elevation), no-deficit model, stroke model [CI] and gap (stroke model
+$-$ measured) [CI]. Model intervals reflect subject sampling only. Trunk angles are relative to rest in the
+measurements. Source: \texttt{output/paper/paper\_stats.csv}.}
+\label{tab:s2}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llrrrrr}
+\toprule
+Phase & Measure & Measured diff. & $p$ & No deficit & Stroke model & Gap \\
+\midrule
+Drink & shoulder elevation (deg) & $-$18.8 [$-$29.5, $-$8.2] & 0.009 & 0.4 & $-$7.4 [$-$9.2, $-$5.7] & 11.4 [0.8, 21.8] \\
+ & plane of elevation (deg) & 0.3 [$-$8.6, 10.1] & 0.976 & $-$0.4 & $-$2.9 [$-$4.6, $-$1.2] & $-$3.2 [$-$12.7, 5.9] \\
+ & shoulder rotation (deg) & 8.2 [$-$0.1, 16.5] & 0.125 & 0.3 & 1.1 [$-$1.0, 2.9] & $-$7.1 [$-$14.8, 0.8] \\
+ & elbow flexion (deg) & $-$1.8 [$-$6.6, 2.5] & 0.701 & 0.6 & 4.8 [2.6, 6.9] & 6.6 [1.4, 12.4] \\
+ & pronation--supination (deg) & $-$2.9 [$-$16.2, 9.9] & 0.976 & $-$0.4 & 7.0 [5.4, 8.5] & 9.9 [$-$2.7, 23.4] \\
+ & trunk forward lean (deg) & $-$0.8 [$-$5.0, 2.9] & 0.745 & $-$0.1 & $-$1.6 [$-$2.0, $-$1.2] & $-$0.8 [$-$4.6, 3.4] \\
+ & trunk lateral lean (deg) & 0.1 [$-$1.7, 2.2] & 0.883 & $-$0.1 & $-$12.3 [$-$16.0, $-$8.0] & $-$12.5 [$-$16.8, $-$7.8] \\
+ & trunk axial rotation (deg) & $-$2.0 [$-$5.8, 1.4] & 0.270 & $-$0.1 & 7.4 [4.1, 10.2] & 9.4 [4.6, 13.6] \\
+ & chest forward displacement (mm) & $-$12.1 [$-$37.5, 8.5] & 0.745 & $-$0.6 & $-$9.1 [$-$11.0, $-$6.9] & 3.0 [$-$17.3, 28.0] \\
+ & wrist medial (mm) & $-$9.4 [$-$32.6, 13.7] & 0.534 & $-$0.7 & 20.5 [10.7, 27.9] & 29.9 [3.1, 55.4] \\
+ & wrist forward (mm) & 35.6 [8.2, 63.8] & 0.029 & 1.3 & $-$12.3 [$-$18.5, $-$5.5] & $-$47.9 [$-$73.5, $-$24.7] \\
+ & wrist height (mm) & $-$77.3 [$-$116.4, $-$37.3] & 0.002 & $-$0.9 & $-$46.6 [$-$55.7, $-$36.4] & 30.7 [$-$8.6, 67.2] \\
+ & neck flexion (deg) & -- & -- & 1.3 & 16.9 [13.9, 19.6] & -- \\
+\midrule
+Pick & shoulder elevation (deg) & $-$4.6 [$-$10.2, 1.6] & 0.125 & $-$4.6 & $-$3.4 [$-$14.3, 6.3] & 1.2 [$-$10.0, 11.5] \\
+ & plane of elevation (deg) & $-$7.9 [$-$18.5, 3.5] & 0.097 & 7.1 & 5.4 [$-$7.5, 18.9] & 13.3 [$-$0.7, 27.3] \\
+ & shoulder rotation (deg) & $-$4.9 [$-$16.5, 7.5] & 0.297 & $-$4.9 & 2.3 [$-$13.4, 16.9] & 7.2 [$-$18.4, 30.4] \\
+ & elbow flexion (deg) & 15.8 [6.4, 25.2] & 0.012 & 9.5 & 6.0 [$-$18.1, 32.5] & $-$9.8 [$-$28.1, 9.7] \\
+ & pronation--supination (deg) & $-$1.8 [$-$18.4, 14.5] & 0.976 & 4.5 & 3.2 [$-$9.5, 17.0] & 5.0 [$-$15.0, 24.8] \\
+ & trunk forward lean (deg) & 1.3 [0.4, 2.0] & 0.012 & $-$0.7 & 0.2 [$-$1.6, 1.9] & $-$1.1 [$-$3.1, 0.9] \\
+ & trunk lateral lean (deg) & $-$0.6 [$-$1.3, 0.2] & 0.055 & 0.1 & 0.8 [$-$0.1, 1.6] & 1.4 [0.5, 2.2] \\
+ & trunk axial rotation (deg) & 1.1 [$-$0.4, 3.1] & 0.141 & $-$1.7 & $-$1.8 [$-$7.5, 4.5] & $-$2.9 [$-$9.2, 3.7] \\
+ & chest forward displacement (mm) & 8.5 [2.0, 15.2] & 0.021 & $-$5.3 & 1.3 [$-$11.0, 12.9] & $-$7.2 [$-$20.9, 6.4] \\
+ & wrist medial (mm) & $-$8.6 [$-$60.8, 46.9] & 0.745 & $-$1.9 & 1.3 [$-$55.9, 60.7] & 9.9 [1.9, 16.6] \\
+ & wrist forward (mm) & $-$43.3 [$-$67.7, $-$20.9] & 0.029 & $-$17.3 & $-$23.9 [$-$66.0, 13.9] & 19.4 [$-$13.9, 50.0] \\
+ & wrist height (mm) & $-$1.7 [$-$21.2, 20.2] & 0.657 & 0.7 & 2.2 [$-$18.9, 26.2] & 3.9 [$-$2.2, 9.6] \\
+\bottomrule
+\end{tabular}}
+\end{table}

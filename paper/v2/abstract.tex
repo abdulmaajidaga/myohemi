@@ -8,22 +8,26 @@ hold the arm while drinking, and built the result into an open test bench.
 \noindent\textbf{Methods.} Drinking from a glass was recorded in 18 healthy subjects and 7 chronic stroke
 patients (right arms). Postures at the moment the hand reaches the glass and at the sip were reconstructed
 by inverse kinematics on MyoSuite's MyoArm with a trunk. A static posture optimiser, calibrated on the
-healthy subjects, chose posture and muscle command under the task's constraints. Weakness, a linear flexor
-synergy and elbow co-contraction were taken from published patient measurements and frozen before
-comparison. The model was judged on stroke $-$ healthy differences, muscle activity, and two published
-arm-support experiments, without fitting to the patients.
+healthy subjects, chose posture and muscle command under the task's constraints; both models share an
+elbow co-contraction measured in the healthy subjects' EMG. Weakness and a linear flexor synergy were
+taken from published patient measurements. No parameter was fitted to the patients; structural choices
+made during development with the patient comparison visible are reported. The model was judged on
+stroke $-$ healthy differences (shoulder elevation at the sip as the primary measure), muscle activity,
+and two published arm-support experiments.
 
 \noindent\textbf{Results.} Without deficits the model predicted no group difference at the sip. With them it
 lowered the shoulder by 7.4$^\circ$ (95\% CI 5.7--9.2; measured 18.8$^\circ$) and the hand by 47~mm
-(measured 77~mm), but also leaned the trunk 12$^\circ$ away from the arm where patients did not lean, and
-overstated changes in muscle activity. The lean depended on the synergy and, in a sensitivity analysis, on
+(measured 77~mm), but moved the hand back where patients moved it forward, flexed the elbow and leaned
+the trunk 12$^\circ$ away from the arm where patients did not, and overstated changes in muscle
+activity. The lean depended on the synergy and, in a sensitivity analysis, on
 MyoArm's passive triceps. Under abduction load the model's biceps drive rose as in patients but more
 steeply, and the model could not hold loads above 12.5--25\% of maximal abduction. Gravity support lowered
-the stroke model's effort at the sip by 39\% (50\% support) and 65\% (full support).
+the stroke model's cost at the sip by 39\% (50\% support) and 65\% (full support).
 
-\noindent\textbf{Conclusions.} Literature deficits reproduce the direction, not the size, of the patients'
-sip posture, partly through a compensation the patients do not use. The bench reports every result with
-the model's validated scope and known failures; its directions, not its magnitudes or muscle-level
+\noindent\textbf{Conclusions.} Literature deficits reproduce the direction, not the size, of the
+patients' lower shoulder and hand at the sip, but not their forward hand position, and partly through
+compensations the patients do not use. The bench reports every result with
+the model's tested scope and known failures; its directions, not its magnitudes or muscle-level
 outputs, are what a controller designer can rely on.
 
 \noindent\textbf{Keywords:} stroke; upper limb; musculoskeletal model; flexor synergy; exoskeleton;

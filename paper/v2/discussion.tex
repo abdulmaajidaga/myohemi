@@ -4,21 +4,25 @@
 
 We asked whether literature-based deficits, added to a posture controller calibrated on healthy
 people, reproduce how chronic stroke patients hold the arm while drinking, and whether the resulting
-model can serve as an open bench for assistance laws. The answer is partly. The deficits move the
-simulated sip in the direction of the patients (a lower hand and a lower shoulder) and the effect
-comes from the deficits, not from the patients' own targets or body sizes (the no-deficit model gives
-differences near zero). But the model reproduces less than half of the measured 19$^\circ$ drop in
-shoulder elevation, and it lowers the hand partly by mechanisms the patients do not use, chiefly a
-sideways lean of the trunk away from the arm. We report these failures as results because a bench user
+model can serve as an open bench for assistance laws. The answer is partly. The deficits lower the
+simulated shoulder and hand at the sip, as in the patients, and the effect comes from the deficits, not
+from the patients' own targets or body sizes (the no-deficit model gives differences near zero). But
+the model reproduces less than half of the measured 19$^\circ$ drop in shoulder elevation, moves the hand
+back where the patients move it forward, and lowers the hand partly by mechanisms the patients do not
+use: more elbow flexion, a sideways lean of the trunk away from the arm, and an axial trunk rotation and
+medial hand shift the patients do not show. We report these failures as results because a bench user
 needs to know where the model's behaviour is, and is not, anchored in patient data.
 
 \subsection{What the model gets right}
-The direction of the sip changes is robust to every alternative we tried (weakness profile, neck
-fixed or free, rim height, the drive cap). The ablation attributes it to the flexor synergy more than to
-weakness: weakness alone doubles muscle activity but moves the posture little, because the sip is
-largely fixed by its geometric constraints; the synergy, which makes raising the arm costly in elbow
-and wrist flexion, is what pushes the solution toward a lower arm. This agrees with the view that
-abnormal coupling, not weakness alone, shapes paretic arm use~\citep{sketch2017,kopke2021}. Under arm
+The lower shoulder and hand are not robust to every structural choice: during development a synergy
+triggered by the moment about the thorax's anterior axis raised the stroke model's shoulder by
+26.6$^\circ$ instead (Supplement S1). With the final structure, neither deficit alone lowers the shoulder:
+weakness alone and the synergy alone both raise it (83.5 and 81.0$^\circ$ vs 73.4$^\circ$ without deficits),
+and only their combination lowers it (65.5$^\circ$), with bimodal solutions across patients. The lowering
+is thus an interaction of weakness and coupling rather than the effect of either. This is compatible with
+the view that coupling, not weakness alone, shapes paretic arm use~\citep{sketch2017} and that
+co-activation matters beyond weakness~\citep{kopke2021}, but our ablation, on 7 patients, does not test
+it. Under arm
 support the synergy's drive to the biceps rises with shoulder load where the model can hold the posture,
 as \citet{ellis2017} measured, and muscle activity falls under gravity support, as \citet{prange2009nnr}
 reported.
@@ -32,28 +36,33 @@ Three explanations remain open. (i) The synergy may saturate with effort rather 
 saturating form removes the lean but leaves the hand high, cannot hold the sip with its default
 parameters, and is contradicted by the graded biceps response of \citet{ellis2017}. (ii) MyoArm's
 passive triceps is large at the sip (about 5~N\,m at the elbow against a gravity moment below 0.5~N\,m);
-halving it, a sensitivity without a human reference value, removes most of the patients' lean difference
+halving it, a sensitivity without a human reference value, removes most of the model's lean difference
 ($-12.3$ to $-2.0^\circ$) and halves the cost, but lowers the shoulder and hand differences further from the
 measured ones and adds neck flexion, so it does not simply repair the model. (iii) A static
 cost has no reason to keep the trunk upright: balance, gaze and the dynamic cost of moving the trunk are
-absent, and even the healthy model leans $6^\circ$. We did not adjust any of these to remove the lean,
+absent, and even the healthy model's trunk sits about $6^\circ$ sideways from its upright reference (the
+measured trunk angles are relative to rest, so this absolute value cannot be checked against the data). We did not adjust any of these to remove the lean,
 because each adjustment would be fitted to the validation data.
 
-\paragraph{The healthy hand is 24~mm too low at the sip.} This bias is independent of the rim height and
-remains unexplained. It limits absolute predictions of hand height; the stroke $-$ healthy difference,
+\paragraph{The healthy hand is 24~mm too low at the sip.} The bias changes little with the rim height
+($-14$ to $-24$~mm over rim heights of 20--80~mm, against which the rim height is only weakly identified)
+and remains unexplained. It limits absolute predictions of hand height; the stroke $-$ healthy difference,
 in which it largely cancels, is the quantity we validate.
 
-\paragraph{Muscle activity is overstated.} Static optimisation switches unneeded muscles off, so changes
-in activity under support appear as $-70$ to $-100\%$ where patients show $-25$ to
-$-50\%$~\citep{prange2009nnr}, and the stroke/healthy activity ratios of the forearm muscles are far larger
-than in the EMG, because the synergy is anchored on a more impaired cohort~\citep{dewald2001} than the
-MHH patients, whose hand function is good. Muscle-level outputs of the bench should be read for
-direction only.
+\paragraph{Muscle activity is overstated.} Static optimisation switches unneeded muscles off. Under
+gravity support, activity therefore falls by far more in the model (Section~\ref{sec:res-support}) than the
+25--50\% \citet{prange2009nnr} measured, in a reaching task that differs from our Pick and in which their
+patients' triceps did not change. The forearm ratios (up to 214 for flexor carpi ulnaris) have the same
+cause: in the healthy model, forearm muscles without a torque task receive almost no drive (two of them
+none), so the stroke model's forearm activity, nearly all synergy drive, is divided by a near-zero
+denominator. These ratios carry no information about the synergy's size. Muscle-level outputs of the
+bench should be read for direction only.
 
 \paragraph{The arm cannot hold Ellis's loads.} At 90$^\circ$ abduction the synergy-driven flexors overpower
 the weakened extensors from 12.5--25\% of maximal abduction load, where patients still held the posture.
-The model's elbow extension/flexion strength ratio (0.29) is about half that of Ellis's patients (0.63);
-whether this is a cohort difference or MyoArm's triceps is unresolved.
+The model's elbow extension/flexion strength ratio (0.29) is about half that measured in an earlier cohort
+of the same laboratory (0.63;~\citealp{ellis2007}); whether this is a cohort difference or MyoArm's triceps
+is unresolved.
 
 \paragraph{Pick tests little.} The Pick target is the measured wrist, so the posture largely follows the
 data; the remaining elbow error is geometric (the model's shoulder sits 4--7~cm too far back because the
@@ -65,24 +74,26 @@ A scorecard reports how the simulated patient re-chooses posture and muscle comm
 law is applied. Given the validation above, we recommend: (i) trust directions more than magnitudes;
 (ii) prefer Drink results to Pick results; (iii) treat muscle-level changes as qualitative; (iv) check
 the warnings (failed solves, alternative optima, received drive); (v) compare controllers with each other
-on the same model rather than reading absolute effort. The reference laws behave as expected: gravity
-support lowers the stroke model's cost at the sip by about 40\% (50\% support) and 65\% (full support)
-and lets the arm rise, while a small constant elbow-extension torque increases biceps drive, because the
-patient model resists it.
+on the same model rather than reading absolute cost. Gravity support lowers the stroke model's cost
+(effort plus force reserve) at the sip by about 40\% (50\% support) and 65\% (full support) and lets the
+arm rise; part of this relief is the removal of the model's own lean artefact, which a patient would not
+experience. A small constant elbow-extension torque raises the cost, because the model resists it with
+its elbow flexors.
 
 \subsection{Relation to prior work}
 Earlier stroke arm models studied one deficit, or a coupling between two, in isometric or planar
 settings~\citep{kopke2021,sketch2017}; spasticity models for exoskeleton training cover a single
-joint~\citep{yu2025,chavarrias2025}. Our model combines three deficits on a full musculoskeletal arm,
+joint~\citep{yu2025,chavarrias2025}. Our model combines weakness and a flexor synergy with elbow
+co-contraction on a full musculoskeletal arm,
 is judged against patient kinematics and EMG and against two arm-support studies, and takes an external
 assistance law. It inherits the limits of static optimisation~\citep{faity2024} and of a generic model
 scaled only in segment length.
 
 \subsection{Limitations}
-The model is static and covers two instants of one task; the dynamic environment built on it plans the
-movement between them with healthy timing and does not predict how patients change timing or path. The
-validation cohort is small (7 patients) and mildly impaired in the hand, while the deficits come from
-more impaired cohorts scored on a different scale. Strength, mass and inertia are not individualised.
+The model is static and covers two instants of one task. The validation cohort is small (7 patients,
+scored 16--20 of 20 on the partial FMA), while the deficits come from a cohort scored on a different scale
+(17--56 of 66 on the FMA-UE). Model development was not blind to the patient comparison
+(Supplement~S1), and only the primary measure is confirmatory. Strength, mass and inertia are not individualised.
 The neck is a single hinge without forward head translation. Static optimisation omits co-activation for
 stability, fatigue and learning. The assistance in the bench is an ideal torque source, without device
 mass, misalignment or interface dynamics.
