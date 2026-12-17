@@ -16,11 +16,11 @@ Update this page when a result changes.
 **Failed / found wrong (reported, not hidden)**
 - The model's lateral lean (−12.3° vs patients +0.1°) remains; its causes (linear synergy, passive triceps, static cost) are documented, none fixed by tuning.
 - Two stroke models cannot follow healthy timing in design B.
-- My first decision-log entry on the triceps/Ellis link had the sign wrong; corrected the same day.
+- My decision-log entries on the triceps/Ellis link were wrong twice (sign, then the "triceps at max" reading: TRIlong was at 0); corrected with `check_elbow_strength`.
 
 **Not reached**
 - Healthy hand 24 mm low at the sip: unexplained.
-- Strength ratio (model elbow ext/flex 0.29 vs Ellis 2007's 0.63): not investigated.
+- Strength ratio: investigated (`check_elbow_strength`): upstream MyoArm extends weakly (healthy ext/flex 0.41 vs 0.71–0.90); with TRIlong passive force on shoulder rotation it explains most of the Ellis failure. Not changed (upstream model; moment-arm check against Murray 2000 pending).
 - Left-arm trials (30, need mirroring); a dynamic patient that predicts timing (design C).
 - Paper: BCa / permutation intervals, propagated synergy-gain uncertainty; sketch2017 citation check; authors and declarations.
 
