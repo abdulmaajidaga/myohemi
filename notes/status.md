@@ -19,7 +19,7 @@ Update this page when a result changes.
 - My decision-log entries on the triceps/Ellis link were wrong twice (sign, then the "triceps at max" reading: TRIlong was at 0); corrected with `check_elbow_strength`.
 
 **Not reached**
-- Healthy hand 24 mm low at the sip: unexplained.
+- Healthy hand 24 mm low at the sip: explained (`check_sip_hand_height`): the free neck bows the head ~20° (healthy people tilt it back ~30°, Nakatake 2023). Kept free (no angle chosen by fit); paper discussion updated.
 - Strength ratio: investigated (`check_elbow_strength`): upstream MyoArm extends weakly (healthy ext/flex 0.41 vs 0.71–0.90); with TRIlong passive force on shoulder rotation it explains most of the Ellis failure. Not changed (upstream model; moment-arm check against Murray 2000 pending).
 - Left-arm trials (30, need mirroring); a dynamic patient that predicts timing (design C).
 - Paper: BCa / permutation intervals, propagated synergy-gain uncertainty; sketch2017 citation check; authors and declarations.
