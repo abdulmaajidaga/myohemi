@@ -227,9 +227,10 @@ def _law(path):
 # ------------------------------------------------------------------ versioning
 # Files that cannot change a solve: the bench's own controllers (user laws are loaded per run, not
 # part of the patient model), analysis scripts, plotting, and the dynamic environments of design B
-# (envs/: they call the solver, never change it; decision.md §16). Everything else under src/myohemi and the
-# path config can, so it is hashed.
-_NOT_MODEL = ("bench/controllers/", "analysis/", "viz/", "envs/")
+# (envs/: they call the solver, never change it; decision.md §16), and the dynamic bench's CLI
+# (bench/dynamic.py, bench/__main__.py: they only dispatch and score). Everything else under src/myohemi and
+# the path config can, so it is hashed.
+_NOT_MODEL = ("bench/controllers/", "analysis/", "viz/", "envs/", "bench/dynamic.py", "bench/__main__.py")
 
 
 def code_version():

@@ -29,8 +29,13 @@ independent coordinates (trunk 3, shoulder 3, elbow, pro_sup, neck, wrist 2) and
 wrist position and velocity, phase s, glass tilt (30 values; + 63 activations with
 `observe_muscles=True`). Control period 0.01 s; physics MyoArm's 0.002 s Euler step.
 
-Speed: about 6–8 s of wall time per 2.58 s episode on one core (the inner solve dominates), i.e.
+Speed: about 5–8 s of wall time per 2.58 s episode on one core (the inner solve dominates), i.e.
 2–3x slower than real time; the release target (10x faster than real time) is not met.
+
+Bench CLI: `python -m myohemi.bench run-dynamic <controller.py>` (`bench/dynamic.py`, docs/BENCH_GUIDE.md
+§9). Release checks B3/B4: `python -m myohemi.analysis.dynamic_checks` -> `output/envs/b3_*.csv`, `b4_*.csv`.
+Known: with the healthy movement time, stroke model subjects S1 and S3 cannot follow the plan at zero
+torque (decision.md §16).
 
 Limits: the plan is A's (posture, no timing prediction); the duration is the healthy mean for both
 groups; spasticity is off (no parameters); the device is an ideal torque source. See design_B.md.

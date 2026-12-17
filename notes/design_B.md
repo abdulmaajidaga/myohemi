@@ -79,3 +79,9 @@ duration (healthy data). A learned patient policy would be a new, unvalidated mo
 3. A↔B: the three reference controllers change effort in the same direction in B (hold phase) as in A.
 4. Judged against data (no refitting): healthy hand path and joint trajectories vs the MHH healthy IK
    (time-normalised), stroke model vs patients; EMG onset order (time-normalised) vs MHH EMG.
+
+**Status (2026-12-17, decision.md §16):** B2 passes; B3 passes in every feasible subject (same sign;
+replanned hold = A's assisted cost within 1–2%); B4 done (mostly A's endpoint errors; min-jerk fits
+shoulder and trunk, not the elbow); EMG timing not testable (unsynchronised EMG). Found: with the
+healthy movement time 2 of 7 stroke model subjects (S1, S3) cannot follow the plan at zero torque.
+CLI: `python -m myohemi.bench run-dynamic` (docs/BENCH_GUIDE.md §9).

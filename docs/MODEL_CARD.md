@@ -46,7 +46,7 @@ the same model's no-assist baseline (§6 of this card).
 
 | Out of scope | Why |
 |---|---|
-| Dynamics, timing, velocity, smoothness, endurance | The solver is quasi-static (§11b, §15). |
+| Dynamics, timing, velocity, smoothness, endurance | The solver is quasi-static (§11b, §15). The dynamic bench (§4, design B) simulates a planned movement with healthy timing; it does not predict timing. |
 | Clinical prediction for an individual patient | All model subjects share one torso, head, body mass and cost. Only arm length differs between them, and the model barely varies between subjects (healthy Drink SD of wrist height 1.9 vs 40.4 mm measured; §13). The stroke test is at group level only. |
 | Severities other than the anchor cohort's | The deficits come from Dewald & Beer 2001's 8 patients (FMA-UE 17–56/66). Other severities are not validated (README "Limits"). |
 | Left arms | Right-arm model only. The left-arm trials would need mirroring (CLAUDE.md). |
@@ -195,9 +195,29 @@ when it exceeds 1.
 
 ---
 
+### Dynamic bench (design B, 2026-12-17, decision.md §16)
+
+`python -m myohemi.bench run-dynamic` (BENCH_GUIDE §9) simulates the Pick → sip movement in MuJoCo
+(activation dynamics) with a fixed reference patient: computed muscle control on A's inner problem,
+tracking a minimum-jerk path between **A's** Pick and sip postures in the **healthy** mean movement
+time (1.576 s) for both groups. Intended use: how a time- or velocity-dependent law changes effort,
+feasibility and device torque/work **of that planned movement**, relative to zero torque. It does
+not predict timing, path changes, learning or fatigue; spasticity is off; ideal torque source.
+Release checks (output/envs/):
+
+| Check | Result |
+|---|---|
+| B2 static consistency (A's sip held 2 s) | command vs A 0.07–0.34%, drift ≤ 0.53° (§16) |
+| B3 A ↔ B, 3 reference controllers, 7 stroke + 18 healthy | same sign in every feasible subject; replanned hold reproduces A's assisted cost (ratio 0.99–1.01 gravity support, 1.03–1.08 median elbow assist); with A's no-device posture kept, about half of A's change (0.43–0.59) |
+| B4 vs MHH IK, Pick → Drink time-normalised | healthy shoulder RMS 8.4° (r 0.98), elbow 33.5° (r 0.87; A's straight Pick elbow and the measured early elbow flexion), stroke shoulder 17.0°, elbow 36.2°: mostly A's endpoint errors; min-jerk adequate for shoulder and trunk, not the elbow |
+| Feasibility | 2/7 stroke model subjects (S1, S3) cannot follow the healthy-timed plan at zero torque (forearm/wrist slack; S3 misses the sip) |
+| Durations (imposed healthy mean) | measured healthy 1.58 ± 0.45 s, stroke 1.92 ± 1.07 s (medians 1.62 / 1.56; p = 0.98); S1 4.02 s |
+| EMG timing | not testable: the EMG is not synchronised with the kinematics |
+
 ## 5. Known limitations and assumptions
 
-1. **Static.** There is no time, velocity or inertia. Quasi-static results give no
+1. **Static (design A).** There is no time, velocity or inertia (the dynamic bench, section 4, adds
+   a planned movement but no timing prediction). Quasi-static results give no
    timing, smoothness or velocity outcomes, and a law's effect on movement speed
    or jerk cannot be judged.
 2. **One task** (drinking: Pick and sip), right arm, seated, one chronic patient
