@@ -79,7 +79,9 @@ DEFICITS = {
 # task-12 EMG (ECU/FDS 2.10, FCR/ECU 0.54, FCU/ECU 0.33; no stroke difference, §14).
 GRIP = {"friction": 1.0}
 GRIP_WRIST = {"wrist_extensor": 1.808, "FCR": 0.533, "FCU": 0.205}
-EXTENSIONS = {"grip": dict(grip=GRIP, grip_wrist=GRIP_WRIST)}
+EXTENSIONS = {"grip": dict(grip=GRIP, grip_wrist=GRIP_WRIST),
+              # sensitivity (decision.md 15, 2026-12-17): MyoArm's passive triceps halved
+              "triceps_passive_half": dict(passive_scale={"TRIlong": 0.5, "TRIlat": 0.5, "TRImed": 0.5})}
 
 
 def deficits(group, extensions=()):
@@ -172,7 +174,8 @@ def trial_tasks(group, trial):
 def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", starts=None, trunk_factor=1.0,
             weakness=None, rim_height=None, free_wrist=None, wrist_passive=False, neck_deg=NECK_CORE,
             cocontraction=None, synergy=None, hold_wrist=True, grip=None, grip_wrist=None, fix=None,
-            assist=None, synergy_mode="linear", synergy_params=None, drive_cap=None):
+            assist=None, synergy_mode="linear", synergy_params=None, drive_cap=None,
+            passive_scale=None):
     """Solve the seated model for one phase from each start; keep the lowest-cost
     solution that meets all constraints. Return predicted measures.
 
@@ -197,6 +200,10 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
     (Posture(drive_cap=...), decision.md 16); None (default) = on wherever it is implemented
     (linear synergy, point-mass glass), off otherwise (saturating mode, grip: drive reported, not capped).
 
+    passive_scale: {muscle actuator: factor} on its passive force (biasprm[7], MuJoCo's fpmax;
+    the active force does not use it); sensitivity analysis only (EXTENSIONS "triceps_passive_half",
+    decision.md 15, 2026-12-17). None (default): MyoArm's own.
+
     Returned besides the best solution: pred["synergy_effort"] (the synergy trigger, abduction
     effort of the voluntary command at the solution; nan without a synergy), "synergy" (the
     saturating fixed point at the solution: K, effort, saturated, converged, iterations; None in
@@ -207,6 +214,11 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
     rim = rim_height if phase == "drink" else None
     m = seated_model(task["s_upper"], task["s_fore"], glass_mass=0.0 if grip else glass, trunk_strength=trunk_strength,
                      neck=rim is not None)
+    for name, f in (passive_scale or {}).items():   # sensitivity: scaled passive muscle force
+        i = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_ACTUATOR, name)
+        if i < 0:
+            raise KeyError(f"passive_scale: unknown actuator {name!r}")
+        m.actuator_biasprm[i, 7] *= float(f)
     if weakness in ("mccrea", "dewald"):           # per-muscle active strength fitted on this model
         from myohemi.impairment.strength import apply_strength, fit_strength
         apply_strength(m, fit_strength(m, profile=weakness)[0])
