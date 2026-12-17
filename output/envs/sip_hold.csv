@@ -1,0 +1,3 @@
+group,trial,seconds,rel_err_command,rel_err_activation,drift_max_deg,drift_end_deg,drift_coord,max_drive,wall_s
+healthy,01_12_1,2,0.00342502,0.00168358,0.533138,0.0033554,flexion,0.35003,6.10394
+stroke,S11_12_1,2,0.000686679,0.000315735,0.0632038,0.00476701,shoulder_rot,0.631356,6.21421
