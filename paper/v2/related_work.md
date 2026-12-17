@@ -21,7 +21,7 @@ the MHH patients (partial FMA 16–20 **out of 20**).
 | `sukal2007` | Sukal, Ellis & Dewald 2007, *Exp Brain Res* 183:215. ACT3D: work area falls as active abduction support rises, 18 stroke. Abstract only. | Load dependence of the synergy; motivation for arm support. |
 | `ellis2008` | Ellis, Sukal, DeMott & Dewald 2008, *NNR* 22:321. Work area under 9 loads (0–2× arm weight), 11 chronic, correlates with clinical scores. Abstract only. | Same as above. |
 | `ellis2016` | Ellis, Lan, Yao & Dewald 2016, *JNER* 13:95. Review of abduction-loading paradigms. Full text. | Methods reference: loads as % of max abduction torque. |
-| `ellis2017` **[HEAVY]** | Ellis, Schut & Dewald 2017, *Clin Neurophysiol* 128:1308. Biceps EMG at lift rises with abduction load 0–50% (26 chronic, FMA 27 ± 6). Full text. | Validation target 1 of the bench (§15): shape reproduced; saturating synergy contradicted. |
+| `ellis2017` **[HEAVY]** | Ellis, Schut & Dewald 2017, *Clin Neurophysiol* 128:1308. Biceps EMG at lift rises with abduction load 0–50% (26 chronic, FMA 27 ± 6). **CHECK provenance:** decision.md §15 (2026-12-16) says the full text was not reachable when the validation was built (protocol and medians from project notes); read the paper and verify the elbow angle and the medians before submission. | Validation target 1 of the bench (§15): graded rise reproduced only where the model holds the posture (≤12.5–25% load), steeper than measured; saturating synergy contradicted. |
 
 ## 2. Compensation in functional tasks
 

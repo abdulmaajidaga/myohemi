@@ -187,7 +187,7 @@ def fig1(table=DEFAULT_TABLE):
     ax.text(X[2] + W / 2 + 1.5, 51.2, "segment scaling", fontsize=5.5, color=GREY, va="center")
     arrow((X[3] + W / 2, 55), (X[3] + W / 2, 47.4), linestyle=(0, (2, 1.5)))
     ax.text(X[3] + W / 2 + 1.5, 51.2, "Pick target", fontsize=5.5, color=GREY, va="center")
-    box(X[0], 2, X[2] + W - X[0], 17, "Validation (nothing fitted)",
+    box(X[0], 2, X[2] + W - X[0], 17, "Evaluation (no parameter fitted to the patients)",
         "stroke − healthy differences, measured vs model (Mann–Whitney, bootstrap CI)\nablation by deficit; muscle activity vs MHH EMG\n"
         "arm-support studies (Ellis 2017, Prange 2009)", fc="#f2f2f2")
     box(X[3], 2, W, 17, "Test bench", "assistance law τ(q) added;\npatient model re-solves;\nscorecard per controller",
@@ -490,9 +490,12 @@ def table2(table=DEFAULT_TABLE):
          r"\caption{Stroke $-$ healthy differences of subject means, measured and modelled. Brackets: 95\% bootstrap "
          r"CI (10\,000 resamples, subjects resampled within group). $p$: two-sided Mann--Whitney $U$ on the measured "
          r"subject means. No deficit: the healthy model run on the patients' trials; full: the stroke model "
-         r"(weakness, flexor synergy, co-contraction). Gap: full-model difference minus measured difference. "
+         r"(weakness and flexor synergy; elbow co-contraction is shared by both models). Only Drink shoulder "
+         r"elevation is a confirmatory test; other $p$ values are exploratory and uncorrected. Model intervals "
+         r"reflect subject sampling only. All twelve measures per phase: Supplementary Table~\ref{tab:s2}. "
+         r"Gap: full-model difference minus measured difference. "
          f"Neck flexion is not measured. Source: \\texttt{{{rel(sp).replace('_', chr(92) + '_')}}}.}}",
-         r"\label{tab:diff}", r"\begin{tabular}{llrrrrrr}", r"\toprule",
+         r"\label{tab:diff}", r"\resizebox{\linewidth}{!}{%", r"\begin{tabular}{llrrrrrr}", r"\toprule",
          r"Phase & Measure & Healthy & Measured diff. & $p$ & No deficit & Full model & Gap \\", r"\midrule"]
     for ph in ("drink", "pick"):
         first = True
@@ -514,7 +517,7 @@ def table2(table=DEFAULT_TABLE):
         if ph == "drink":
             L.append(r"\midrule")
     n = R.iloc[0]
-    L += [r"\bottomrule", r"\end{tabular}",
+    L += [r"\bottomrule", r"\end{tabular}}",
           f"\\\\[2pt]{{\\footnotesize $n$ = {int(n.n_stroke)} stroke, {int(n.n_healthy)} healthy subjects. "
           r"Healthy: measured healthy group mean.}", r"\end{table*}"]
     os.makedirs(TAB_DIR, exist_ok=True)
@@ -605,8 +608,11 @@ def fig6():
     ax.set_xticklabels([EMG_LABEL.get(c, c) for c in E.channel], rotation=50, ha="right", fontsize=6.5)
     ax.set_ylabel("stroke / healthy activity (ratio, log)")
     ax.set_xlim(-0.6, len(E) - 0.4)
-    ax.legend(loc="upper left", handletextpad=0.2)
-    ax.text(0.03, 0.74, "* EMG stroke vs healthy, Mann–Whitney p < 0.05", transform=ax.transAxes, fontsize=6)
+    from matplotlib.lines import Line2D
+    h, l = ax.get_legend_handles_labels()
+    h.append(Line2D([], [], ls="none", marker="$*$", color=INK, ms=6))
+    l.append("EMG stroke vs healthy, Mann–Whitney p < 0.05")
+    ax.legend(h, l, loc="lower left", bbox_to_anchor=(0.0, 1.01), handletextpad=0.2, ncol=2, fontsize=6.5)
     rho, pr = spearmanr(E.emg_ratio[fin], E.model_ratio[fin])
     ax.text(0.98, 0.04, f"rank ρ = {rho:.2f} (p = {pr:.2f}, {fin.sum()} channels)", transform=ax.transAxes,
             ha="right", fontsize=6.5)
@@ -638,6 +644,7 @@ def fig7():
     a1.plot(L, el.ellis_biceps / el.ellis_biceps.iloc[0], "-o", color=INK, ms=4, label="Ellis 2017, patients (median)")
     styles = {110: dict(color=STROKE, marker="D"), 70: dict(color=GREEN, marker="s")}
     ymax = 0
+    any_over = False
     for elbow, st in styles.items():
         G = C[C.elbow == elbow].sort_values("L")
         b0 = G.biceps.iloc[0]
@@ -650,6 +657,7 @@ def fig7():
         a1.plot(100 * G.L[valid], y[valid], ls="none", marker=st["marker"], color=st["color"], ms=4.5,
                 label=f"model, elbow {elbow}°")
         if over.any():
+            any_over = True
             a1.plot(100 * G.L[over], y[over], ls="none", marker=st["marker"], mfc="white", mec=st["color"], ms=4.5)
         for Li in 100 * G.L[~feas]:
             a1.plot(Li, 0.35 if elbow == 110 else 0.15, ls="none", marker="x", color=st["color"], ms=5, mew=1.1)
@@ -663,9 +671,11 @@ def fig7():
         NUM.add("Fig 7a (Ellis 2017)", f"Ellis median biceps at {Li:g}% load (ratio to 0%)", e, pe, "ellis_biceps column")
     from matplotlib.lines import Line2D
     h, l = a1.get_legend_handles_labels()
-    h += [Line2D([], [], ls="none", marker="D", mfc="white", mec=GREY, ms=4.5),
-          Line2D([], [], ls="none", marker="x", color=GREY, ms=5, mew=1.1)]
-    l += ["equilibrium, but received drive > 1", "no static equilibrium (infeasible)"]
+    if any_over:
+        h.append(Line2D([], [], ls="none", marker="D", mfc="white", mec=GREY, ms=4.5))
+        l.append("equilibrium, but received drive > 1")
+    h.append(Line2D([], [], ls="none", marker="x", color=GREY, ms=5, mew=1.1))
+    l.append("no static equilibrium (infeasible)")
     a1.set_xlabel("abduction load (% of maximal abduction torque)")
     a1.set_ylabel("biceps activity (ratio to 0% load)")
     a1.set_ylim(0, max(ymax, (el.ellis_biceps / el.ellis_biceps.iloc[0]).max()) * 1.95)

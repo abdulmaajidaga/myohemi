@@ -81,12 +81,18 @@ returned the shoulder to 72.2$^\circ$, the healthy model's elevation, at a 40\% 
 
 \paragraph{Sensitivity to the passive triceps.} MyoArm's long head of triceps produces a passive
 elbow-extension moment of 4.6--5.2~N\,m at the sip, against a gravity moment at the elbow of 0.1--0.45~N\,m,
-which the weakened elbow flexors must hold. Halving the passive force of the three triceps heads
-(sensitivity only; no human reference value was available to justify it) reduced the stroke $-$ healthy
+which the weakened elbow flexors must hold. Against the only published passive elbow moments measured at several shoulder angles
+\citep{kodek2003}, MyoArm's passive extension moment is within about 30\% of the measured subject's at
+the sip's shoulder elevation (about 70$^\circ$; model 4.3--5.3~N\,m vs about 3.5--4.1~N\,m at elbow
+90--110$^\circ$, sagittal plane) but about 1.8 times higher at 100$^\circ$ of shoulder flexion and 2.5 times at
+126$^\circ$ (D§15, \texttt{analysis/check\_passive\_kodek.py}); the sip's elbow flexion (about 130$^\circ$) lies
+outside every published range. Halving the passive force of the three triceps heads (a sensitivity analysis,
+larger than these data support at the sip) reduced the stroke $-$ healthy
 lateral lean from $-12.3^\circ$ to $-2.0$ [$-2.8$, $-1.2$]$^\circ$ and the axial rotation and medial wrist
 errors to within a few degrees and millimetres of the measurements, but moved the shoulder ($-6.0^\circ$)
 and hand ($-27$~mm) differences further from the measured ones and raised the neck flexion of both models
-by 12--14$^\circ$ (D§15, \texttt{output/paper/paper\_stats\_full\_model\_triceps\_half.csv}). It was not
+by 12--14$^\circ$; the healthy model's hand at the sip fell from 81 to 59~mm and the cost of both models
+halved (healthy 2.3 to 1.1, stroke 5.2 to 2.5; D§15, \texttt{output/paper/paper\_stats\_full\_model\_triceps\_half.csv}). It was not
 adopted.
 
 \paragraph{Received-drive cap.} With the cap that keeps every muscle's received drive at or below maximal
