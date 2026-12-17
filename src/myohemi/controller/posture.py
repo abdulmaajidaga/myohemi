@@ -558,8 +558,13 @@ class Posture:
                         converged=bool(abs(Kn - K) < self.SAT_TOL), iterations=n[0])
         return sol
 
-    def _inner(self, A0, c0):
-        """The convex activation problem at fixed statics A0 a = c0 (see activations)."""
+    def _inner(self, A0, c0, lam0=None):
+        """The convex activation problem at fixed statics A0 a = c0 (see activations).
+
+        lam0: multipliers of the unscaled equations to start the dual search from (a warm start,
+        e.g. the previous control step's in the dynamic environment, envs.patient_controller);
+        None (default) = zeros, bit-identical to the code without this option. Point-mass glass
+        only (the grip path keeps its own warm start)."""
         # Row scaling: equations range from ~0.3 Nm (wrist) to ~300 Nm (trunk); dividing
         # each by its row norm gives the same solution set and a well-conditioned dual.
         scale = 1.0 / np.maximum(np.linalg.norm(A0, axis=1), 1e-12)
@@ -585,7 +590,8 @@ class Posture:
             D = self.cost_of(z[:na]) + EPS_CONTACT * beta @ beta + rho @ sl ** 2 - lam @ (A @ z + sl - c)
             return -D, -(c - A @ z - sl)
         if not self.contacts:
-            r = minimize(neg_dual, np.zeros(len(c)), jac=True, method="L-BFGS-B",
+            start = np.zeros(len(c)) if lam0 is None else np.asarray(lam0, float) / scale
+            r = minimize(neg_dual, start, jac=True, method="L-BFGS-B",
                          options={"maxiter": 5000, "gtol": 1e-10, "ftol": 1e-15})
         else:
             # contact forces make the dual stiff (curvature 1/(2 EPS_CONTACT) along them): Newton on
