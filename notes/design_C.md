@@ -1,4 +1,4 @@
-# Design C: a patient model that predicts its own movement (design note, 2026-12-18; not built)
+# Design C: a patient model that predicts its own movement (design note, 2026-12-18; C2 run, C1/C3 not built)
 
 Design A predicts *where* the simulated patient holds the arm (Pick, sip) under an assistance law.
 Design B moves the arm between those postures along a prescribed minimum-jerk path in a fixed time
@@ -50,6 +50,35 @@ is implemented.
    healthy durations by leave-one-subject-out (as w and the trunk factor, decision.md §11d). Stroke
    durations and paths are then predictions.
 3. C3 only as a user-facing option (`DrinkMuscleEnv` already allows it), not as the reference patient.
+
+## C2 result (2026-12-18, decision.md §16; `analysis/c2_feasible_duration.py`)
+
+Run as fixed above (grid 1.0–6.0 s, slack < 1 N m, drive ≤ 1 over movement + hold; zero torque; first
+trials; B's plans). `output/envs/c2_feasible_duration.csv`.
+
+| Subject | T_min (s) | Measured, mean / first trial (s) | Limiter just below T_min |
+|---|---|---|---|
+| Healthy, 17 of 18 | ≤ 1.0 | 0.65–2.60 | none on the grid |
+| Healthy 23 | 2.0 (non-monotone) | 1.13 / 0.98 | pro_sup 1.0 N m, PQ at full drive, at a BIClong wrap jump |
+| S11, S12, S13, S16, S4 | ≤ 1.0 | 2.26, 2.29, 1.26, 1.07, 0.97 | none on the grid |
+| S3 | 3.25 (3.75 with drive tolerance 1e-6) | 1.56 / 1.18 | anconeus, triceps lateral/medial > full drive, PT at full drive (early in the movement) |
+| S1 | none ≤ 6 s | 4.02 / 2.11 | dynamic: PT, EDC4, ECU (at 1.576 s); slow: BIClong wrap jump, path infeasible at rest for s 0.15–0.38; without it, ≥ 2.25 s (2.75 s strict) |
+
+- Healthy durations are not strength-limited: the model could move every healthy subject in ≤ 1.0 s
+  except 23 (artefact) and possibly 03 (0.65 s, below the grid). Duration is a choice, which a
+  feasibility rule cannot predict.
+- Weakness alone does not predict the slower patients: S11 and S12 (2.3 s) are unconstrained at 1.0 s;
+  the one patient the model slows (S3, 3.25 s) is measured at normal speed; S1 is masked by a model
+  artefact (its dynamic bound, ≥ 2.25 s, is in the measured direction).
+- New artefact found: MyoArm's BIClong path jumps 70–90 mm on the plan path of the three arms scaled
+  ≥ 1.05 with a low, wide Pick (S1, S3, 23). Open; needs its own decision (decision.md §7).
+
+**Is C1 warranted by its rule ("if C2 shows that time matters for the patients")? Not yet.** Time binds
+in the model for 2 of 7 patients only, and in both the binding limit is not credible (S3 contradicts
+its measured time, S1 is an artefact). C2 did show that durations are chosen below the strength limit,
+which is the case a cost-of-time model (C1) is for, but C1 would run on the same discontinuous BIClong
+geometry (a wrap jump also breaks gradient-based collocation) and with S3's modelled weakness, which its measured speed contradicts. Order:
+decide the BIClong wrap artefact, rerun C2 (S1, S3, 23), then decide C1.
 
 ## Risks and what would stop it
 
