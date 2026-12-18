@@ -32,6 +32,23 @@ start of that pause, consistent with "the hand reaches the glass".
 The glass markers (`Cylinder_1/2`) cannot help. They are absent or empty (all NaN) in every
 left-arm trial.
 
+## Interactive labeller (recommended)
+
+```bash
+python -m myohemi.viz.label_tool                      # opens at the first unlabelled trial
+python -m myohemi.viz.label_tool --reference 03_12_2  # a labelled right-arm trial, read-only, to calibrate
+```
+
+The window shows wrist speed, wrist height and IK elbow flexion against frame, plus a 3D
+stick figure of the markers at the cursor frame. Click a panel to move the cursor; use
+←/→ for ±1 frame and shift+←/→ for ±10. Keys **1 / 2 / 3** set Pick / Drink / Place at
+the cursor and **0** clears the trial. **n / b** move to the next / previous trial and
+**u** jumps to the next unlabelled one. Every key press saves to
+`data/phase_indices/left_phase_indices.json`, which is created from the template the first
+time; the template itself is never written. The title turns red if Pick < Drink < Place is
+violated; the tool never corrects it. It suggests no frame. To mark a trial as
+unlabellable, leave it null and add a `"_notes"` entry by hand (step 4 below).
+
 ## Material
 
 - `output/ik4_left/label_aid/<trial>.png`: one figure per left-arm trial. It shows wrist
