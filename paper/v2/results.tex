@@ -83,6 +83,23 @@ bimodal across patients: two patients on a branch with the plane of elevation ne
 five with the wrist, which is free at Pick and has no passive stiffness in the core model, at its
 flexion and deviation limits (D§15). Pick differences should not be read as model predictions.
 
+\paragraph{Replication on the left-arm patients.} The analysis of the dataset's 30 left-arm trials
+was fixed before any of them was examined (D§17): the trials were mirrored onto the right-arm model, their
+Pick, Drink and Place frames labelled by hand, and the frozen model run with no change; the replication was
+to count as supporting the model if its sip shoulder-elevation and wrist-height differences had the
+measured sign. All 30 trials passed the IK acceptance (marker RMS 3.8~mm healthy, 3.9~mm stroke). Six
+patients remained after the exclusion of two perinatal strokes. Against the same 18 healthy subjects, they
+held the shoulder 11.1$^\circ$ lower at the sip ([$-17.9$, $-4.9$], $p = 0.022$) and the hand 63~mm lower
+([$-98$, $-30$], $p = 0.006$); the stroke model predicted $-9.1^\circ$ ([$-10.8$, $-7.2$]) and $-37$~mm
+([$-46$, $-30$]). The criterion was met. Unlike on the right arms, the no-deficit model already gave
+$-3.6^\circ$ for these patients, so the deficits added about $-5.5^\circ$. The model's errors on the right
+arms recurred: a sideways lean of $-7.1^\circ$ ([$-11.3$, $-4.2$]; measured $+0.1^\circ$), axial rotation
+($+8.6^\circ$; measured $+1.2^\circ$), and a hand moved back and medially where the patients' moved forward
+and laterally. Five of the six patients were tested on their non-dominant arm and the healthy subjects on
+their dominant arm, a confound the data cannot remove. Pooling all 13 patients, the measured sip
+differences were $-15.3^\circ$ ([$-23.6$, $-7.4$], $p = 0.003$) and $-71$~mm, the model's $-8.2^\circ$ and
+$-42$~mm (\texttt{output/posture/left\_replication\_stats.csv}, \texttt{\_pooled\_stats.csv}).
+
 \paragraph{Which deficit does what.} At the sip of each patient's first trial (Fig.~\ref{fig:ablation}),
 weakness alone raised the cost from 2.2 to 5.7 but left the trunk where the healthy model held it
 ($-5.6$ vs $-6.0^\circ$) and raised the shoulder (83.5 vs 73.4$^\circ$) and the hand (103.2 vs 80.2~mm).

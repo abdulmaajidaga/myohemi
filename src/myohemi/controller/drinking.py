@@ -127,13 +127,20 @@ def _ik_state(kin, row):
     mujoco.mj_forward(kin.m, kin.d)
 
 
-def trial_tasks(group, trial):
-    """Targets (seated-model world, m) and IK reference measures for each phase of one trial."""
-    rep = pd.read_csv(os.path.join(get_path("output_dir"), "ik4", "ik_report.csv"))
+def trial_tasks(group, trial, source=None):
+    """Targets (seated-model world, m) and IK reference measures for each phase of one trial.
+
+    source (optional; default the right-arm data): dict(ik_dir=..., labels={trial.csv: [P, D, Pl]},
+    markers=callable(trial) -> prepared marker dict). Used for the mirrored left arms (decision.md 17);
+    everything downstream of the data is identical."""
+    source = source or {}
+    ik_dir = source.get("ik_dir") or os.path.join(get_path("output_dir"), "ik4")
+    rep = pd.read_csv(os.path.join(ik_dir, "ik_report.csv"))
     r = rep[rep.trial == trial].iloc[0]
-    A = pd.read_csv(os.path.join(get_path("output_dir"), "ik4", group, trial + ".csv"))
-    labels = ik._phase()[trial + ".csv"]
-    M = ik.load_subject([os.path.join(get_path(f"data_{group}"), trial + ".csv")])[trial]
+    A = pd.read_csv(os.path.join(ik_dir, group, trial + ".csv"))
+    labels = (source.get("labels") or ik._phase())[trial + ".csv"]
+    M = (source["markers"](trial) if "markers" in source else
+         ik.load_subject([os.path.join(get_path(f"data_{group}"), trial + ".csv")])[trial])
     kin = ik.Kin(ik.build_model(r.s_upper, r.s_fore), free_girdle=True)
     root = mujoco.mj_name2id(kin.m, mujoco.mjtObj.mjOBJ_BODY, "root")
 
@@ -320,7 +327,8 @@ def _job(args):
     group, trial, w, glass, trunk_factor, weakness, rim_height, phases, *rest = args
     neck_deg = rest[0] if rest else NECK_CORE
     extra = rest[1] if len(rest) > 1 else {}             # e.g. cocontraction / synergy gains
-    task = trial_tasks(group, trial)
+    source = rest[2] if len(rest) > 2 else None          # data source (left arms, decision.md 17)
+    task = trial_tasks(group, trial, source)
     rows = []
     for phase in phases:
         res = predict(task, phase, w, glass, trunk_factor=trunk_factor, weakness=weakness, rim_height=rim_height,

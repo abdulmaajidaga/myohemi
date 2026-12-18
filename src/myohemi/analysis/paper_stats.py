@@ -25,6 +25,7 @@ import argparse
 import os
 from functools import lru_cache
 from itertools import combinations
+from math import comb
 
 import numpy as np
 import pandas as pd
@@ -40,6 +41,8 @@ MEASURES = ("shoulder_elv", "elv_angle", "shoulder_rot", "elbow_flexion", "pro_s
 MODEL_ONLY = {"neck_flexion": ("drink",)}
 N_BOOT = 10_000
 SEED = 20261217
+EXACT_MAX = 2_000_000      # permutation test exact up to this many splits
+MC_PERM = 200_000
 
 
 def subject_means(T, cols):
@@ -68,9 +71,17 @@ def _combos(n, k):
 
 def permutation_p(a, b):
     """Exact two-sided permutation p of mean(a) - mean(b): every split of the pooled values into groups of
-    len(a) and len(b) (480 700 for 7 and 18)."""
+    len(a) and len(b) (480 700 for 7 and 18). Above EXACT_MAX splits (e.g. the pooled left + right cohort,
+    13 and 18: 2.1e8) a Monte-Carlo estimate from MC_PERM random relabellings with a fixed seed."""
     x = np.concatenate([a, b])
     na, n = len(a), len(a) + len(b)
+    if comb(n, na) > EXACT_MAX:
+        rng = np.random.default_rng(SEED + 3)
+        idx = np.argsort(rng.random((MC_PERM, n)), axis=1)[:, :na]
+        sa = x[idx].sum(1)
+        d = sa / na - (x.sum() - sa) / (n - na)
+        d0 = a.mean() - b.mean()
+        return float((1 + np.sum(np.abs(d) >= abs(d0) - 1e-9 * max(1.0, abs(d0)))) / (MC_PERM + 1))
     sa = x[_combos(n, na)].sum(1)
     d = sa / na - (x.sum() - sa) / (n - na)
     d0 = a.mean() - b.mean()

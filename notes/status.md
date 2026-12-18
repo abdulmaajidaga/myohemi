@@ -1,4 +1,4 @@
-# Status (2026-12-17)
+# Status (2026-12-18)
 
 One page: where the project stands, what is open, what is parked. Evidence and every decision:
 [`decision.md`](decision.md). Plan of the current autonomous run: [`plan_autonomous_2026-12-17.md`](plan_autonomous_2026-12-17.md).
@@ -21,7 +21,7 @@ Update this page when a result changes.
 **Not reached**
 - Healthy hand 24 mm low at the sip: explained (`check_sip_hand_height`): the free neck bows the head ~20° (healthy people tilt it back ~30°, Nakatake 2023). Kept free (no angle chosen by fit); paper discussion updated.
 - Strength ratio: investigated (`check_elbow_strength`): upstream MyoArm extends weakly (healthy ext/flex 0.41 vs 0.71–0.90); with TRIlong passive force on shoulder rotation it explains most of the Ellis failure. Not changed (upstream model; moment-arm check against Murray 2000 pending).
-- Left-arm replication cohort (6 more patients after excluding perinatal S6, S18): mirrored, IK done (`output/ik4_left/`), analysis plan pre-registered (decision.md §17). **Blocked on hand labelling of Pick/Drink frames: see `docs/LEFT_ARM_LABELLING.md`.**
+- **Left-arm replication done (2026-12-18; decision.md §17).** User labelled all 30 trials (`viz/label_tool.py`); IK final, all accepted (RMS 3.8 / 3.9 mm). Pre-registered criterion **met**: 6 new patients vs the 18 healthy, Drink shoulder measured −11.1° (p 0.022), model −9.1°; wrist −63 mm (p 0.006), model −37 mm. Of the model's −9.1°, −3.6° is already in the no-deficit model. The known errors replicate (lean −7.1° vs +0.1°, axial rotation, hand forward/medial). Confound: non-dominant arms in 5/6. `python -m myohemi.analysis.left_replication`.
 - A dynamic patient that predicts timing (design C): note `notes/design_C.md`. C2 done: strength does not set movement time in 22/25 models, so weakness alone does not predict the durations; C1 not warranted yet by the note's own rule. **New MyoArm artefact:** BIClong's wrapping jumps 70–90 mm on the plan path of three large-scaled subjects (S1, S3, 23), making S1's path infeasible (decision.md §16). Not modified (user decision: MyoArm stays upstream); affects design B for those subjects.
 - Paper: BCa / permutation intervals, propagated synergy-gain uncertainty; sketch2017 citation check; authors and declarations.
 
