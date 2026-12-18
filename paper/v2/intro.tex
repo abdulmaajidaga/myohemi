@@ -1,13 +1,11 @@
-% Introduction, draft v2 (2026-12-17). Bibliography: references_v2.bib (natbib).
-% Items marked [CHECK] are claims not yet supported by a verified source.
-\section{Introduction}
+% Introduction, draft v2 (2026-12-17; revised 2026-12-18). Bibliography: references_v2.bib (natbib).
+\section{Background}
 \label{sec:intro}
 
-After a stroke, the paretic arm is weak, and the weakness differs between joint
-actions~\citep{mccrea2003,dewald2001}. It is also coupled: effort to lift and
+After a stroke, the paretic arm is weak~\citep{mccrea2003,dewald2001}, and the weakness differs between joint
+actions~\citep{dewald2001}. It is also coupled: effort to lift and
 abduct the shoulder brings involuntary flexion of the elbow, wrist and
-fingers~\citep{dewald2001,ellis2007,miller2012,mcpherson2022}
-, and agonists are
+fingers~\citep{dewald2001,ellis2007,miller2012,mcpherson2022}, and agonists are
 accompanied by antagonist co-contraction~\citep{chae2002}. The coupling grows with
 the load the shoulder has to carry. Reaching work area shrinks as the patient is
 asked to support more of the arm's weight~\citep{sukal2007,ellis2008,ellis2016}, and
@@ -30,34 +28,40 @@ gravity compensation without a change in activation pattern~\citep{prange2009jek
 whereas in stroke the support also acts on the abnormal coupling itself. A
 controller designer therefore has two options: test on healthy volunteers, whose
 arms lack the deficits the controller is meant to address, or run studies with
-patients, which are slow, costly and small \textbf{[CHECK: source for the cost and
-duration of exoskeleton trials in stroke]}. Neither allows many candidate
+patients, which take time to organise and, as the evaluations above show, are usually
+small. Neither allows many candidate
 assistance laws to be compared early in development on the same impaired arm.
 
 Musculoskeletal simulation can fill part of this space. Open platforms such as
 OpenSim~\citep{delp2007} and MuJoCo-based MyoSuite~\citep{todorov2012,caggiano2022,wang2022}
 provide arm models with dozens of muscles, and predictive simulation of healthy
-reaching is established~\citep{alborno2020}. Simulation has been used to study
-human--robot interaction with the arm~\citep{green2022} and to train exoskeleton
-controllers on models with spasticity~\citep{chavarrias2025,yu2025}. Models of the
-stroke-impaired arm itself are fewer, and those we found fall short for controller
-testing in one of three ways. \citet{kopke2021} reproduced paretic
+reaching is established~\citep{alborno2020}. In gait, hemiparesis has been simulated
+predictively~\citep{johnson2022}, exoskeleton assistance has been planned on
+impairment-based simulations~\citep{akbas2019}, and exoskeleton controllers have been
+learned entirely in simulation~\citep{luo2024}. For the arm, simulation has been used to
+study human--robot interaction~\citep{green2022}, to assess spasticity with a
+robot~\citep{yu2025} and to train exoskeleton controllers on a model with
+spasticity~\citep{chavarrias2025}, and open MyoSuite frameworks now pair musculoskeletal
+models with simulated assistive devices~\citep{tan2025myoassist,robbins2026myoassist}, so
+far with unimpaired models. Models of the stroke-impaired arm itself are fewer, and those
+we found fall short for controller testing in one of four ways. \citet{kopke2021} reproduced paretic
 isometric shoulder torques in an OpenSim model with uniform weakness and an
 activation floor, and found that weakness alone did not explain the paretic
 performance drop, whereas co-activation did; the model is isometric and was not
 used for movement. \citet{sketch2017} showed in a planar two-joint arm
 under optimal feedback control that abnormal joint coupling disturbed reaching more
 than weakness or noise did, but the arm was not musculoskeletal and was compared
-with patients only qualitatively. Spasticity models for exoskeleton testing cover a
-single joint and were checked on synthetic data rather than
-patients~\citep{yu2025,chavarrias2025}. In short, the deficits are modelled one or
-two at a time, often uniformly across muscles, and rarely compared with how patients
-actually move \textbf{[CHECK: code and model availability of each work above]}. To our knowledge, no openly available
-musculoskeletal arm combines literature-based weakness and flexor synergy with
-co-contraction, is judged against patient movement in a functional task, and
-accepts an external assistance law \textbf{[CHECK: the 2024--2026 literature search
-behind this statement was run with an external tool and its additions are not yet
-verified; see related\_work.md]}.
+with patients only qualitatively. \citet{asghari2018} fitted per-patient impairment
+factors to a planar six-muscle arm under optimal control and reproduced six patients'
+hand paths closely, but the impairment is fitted to the patients it is compared with,
+and the model has no synergy, co-contraction or external device. Spasticity models
+for exoskeleton testing cover a single joint and were checked on synthetic data rather
+than patients~\citep{yu2025,chavarrias2025}. In short, the deficits are modelled one or
+two at a time, often uniformly across muscles or fitted per patient, and rarely
+compared with how patients move in functional tasks. To our knowledge, no openly
+available musculoskeletal arm combines literature-based weakness and flexor synergy
+with co-contraction, is judged against patient movement in a functional task, and
+accepts an external assistance law.
 
 A further question is what such a model should be judged against. Joint-level
 strength and coupling data come from robotic studies in a few laboratories, in
@@ -74,10 +78,10 @@ tune away: no parameter is fitted to the patients against which the model is jud
 
 The patient also has to be simulated as an agent that chooses how to move. The
 reserve of joint torque has been proposed as a determinant of movement
-coordination~\citep{faity2021}% [CHECK faity2021: confirm cohort and claim]
-, and a force-reserve cost, which penalises torques close
+coordination~\citep{faity2021}, and a force-reserve cost, which penalises torques close
 to their maximum, predicted trunk compensation in healthy people with an induced
-shoulder strength deficit~\citep{faity2024}. A controller of this kind, calibrated on
+shoulder strength deficit~\citep{faity2024}; in patients, lightening the arm reduced
+non-use, as a force-reserve policy predicts~\citep{faity2026}. A posture optimiser of this kind, calibrated on
 healthy subjects and kept fixed, lets the deficits alone produce the impaired
 behaviour, and lets the same patient model re-plan its posture when an assistance
 law is applied.
@@ -92,14 +96,17 @@ are:
     the same study. Both are added to an elbow flexor--extensor co-contraction, shared
     with the healthy model, at the level measured in the healthy subjects' EMG. All
     changes are applied at load time to the unmodified upstream model.
-  \item A static posture solver (muscle effort plus force reserve,
+  \item A static posture optimiser (muscle effort plus force reserve,
     after~\citet{faity2024}) for two instants of a drinking task, calibrated on 18
     healthy subjects and then frozen, and an evaluation of the impaired model
     against 7 chronic stroke patients of the MHH dataset~\citep{averta2021ulimb}.
     At the sip the model lowers the shoulder and the hand, as the patients do, but
     reproduces less than half of the measured shoulder difference, moves the hand
     back where the patients move it forward, and adds an elbow flexion and a
-    sideways trunk lean that the patients do not show.
+    sideways trunk lean that the patients do not show. A replication on six left-arm
+    patients, with the analysis fixed in advance, gave the same directions and the
+    same errors. The size of the effect, and most of the errors, depend on whether the
+    synergy is calibrated to the patients' total coupling or to their excess over controls.
   \item A test of the model's response to arm support against two published studies
     with no parameter fitted to them~\citep{ellis2017,prange2009nnr}: biceps drive
     rises with shoulder load where the model can hold the posture, more steeply than measured, but the
@@ -116,9 +123,10 @@ substitute for testing with patients.
 
 The rest of the paper is organised as follows. Section~\ref{sec:methods} describes the
 data, the motion-capture pipeline that turns the MHH recordings into validation
-targets, the model, the deficits, the posture solver and the bench.
+targets, the model, the deficits, the posture optimiser and the bench.
 Section~\ref{sec:results} reports the healthy calibration, the comparison with the
-patients, the per-deficit ablation, the arm-support experiments and three reference
-controllers on the bench. Section~\ref{sec:discussion} discusses the failures, in
+patients and its replication on the left arms, the per-deficit ablation, the
+arm-support experiments, three reference assistance laws on the bench and the dynamic
+environment. Section~\ref{sec:discussion} discusses the failures, in
 particular the trunk lean and the overstated muscle activity, the cohort mismatch,
 and the limits of a quasi-static model, and Section~\ref{sec:conclusion} concludes.

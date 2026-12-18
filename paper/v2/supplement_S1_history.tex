@@ -16,14 +16,19 @@ before the choice.}
 \toprule
 Date & Change & Reason & Visible \\
 \midrule
-2026-11-20 & Controller frozen ($w$ 0.3, trunk factor 3); Drink shoulder elevation named the primary measure (D§11d--12) & Healthy leave-one-out calibration; largest significant measured difference & measured only \\
+2026-11-20 & Posture optimiser frozen ($w$ 0.3, trunk factor 3); Drink shoulder elevation named the primary measure (D§11d--12) & Healthy leave-one-out calibration; largest significant measured difference & measured only \\
 2026-11-27 & Drink target from the measured wrist to a task-defined sip (rim at the lips, neck added) (D§13) & In the first stroke test the healthy model on the patients' own wrist targets already gave most of the measured shoulder difference: the targets carried the patients' strategy & yes \\
+2026-11-27 & Head not held at the healthy extension measured by Nakatake et al.\ (2023) ($-31.3^\circ$); one head angle for everyone, then (2026-12-01) a free neck (D§13) & With $-31.3^\circ$ the healthy fit broke (shoulder elevation $+40^\circ$, wrist $+77$~mm) & yes \\
+2026-11-28 & No stroke excess of elbow co-contraction (D§14) & The stroke model of that time already exceeded the patients' EMG ratio (about 0.78 vs 0.70); the final model does not (0.26), and the choice was not revisited, to avoid fitting the validation EMG & yes \\
 2026-11-28 & Weakness from McCrea et al.\ (2003) to Dewald and Beer (2001) (D§14) & Weakness and synergy from one cohort instead of two; the EMG pattern also fitted better & yes \\
 2026-11-30 & Wrist at the sip held (angle fixed, equilibrium kept) instead of locked (D§14) & A locked wrist hides the wrist load an exoskeleton would meet & yes \\
 2026-11-30 & Synergy triggered by the moment about the arm's elevation axis, with a fixed normaliser, instead of the thorax's anterior axis (D§14) & With the anterior axis the stroke model escaped the synergy by raising the arm: shoulder elevation $+26.6^\circ$ vs $-18.8^\circ$ measured & yes \\
 2026-11-30 & No obligatory flexor synergy in the healthy model; healthy co-contraction kept (D§14) & Ellis et al.\ (2007)'s controls show no effect of abduction level on maximal elbow torque & yes \\
 2026-12-01 & Neck free at the sip in the core model; rim height refitted on the healthy subjects (35~mm) (D§14) & Head flexion treated as a prediction & yes \\
+2026-12-16 & Linear synergy kept as the core form; the saturating form only as a switchable mode (D§14--15) & The saturating form cannot hold the sip with its defaults and is contradicted by the graded biceps response of Ellis et al.\ (2017) & yes \\
+2026-12-17 & MyoArm's passive triceps kept unchanged (halving it only as a sensitivity) (D§15) & Independent data (Kodek and Munih 2003) put it within about 30\% at the sip's shoulder elevation; halving it moved the shoulder and hand further from the patients & yes \\
 2026-12-17 & Received drive capped at 1 (D§15) & Arm-support simulation found equilibria needing more than maximal activation; no change in the drinking results & yes \\
+2026-12-18 & MyoArm not modified for its weak elbow extension and the long head of triceps' shoulder-rotation routing (D§15) & Upstream model kept as published; both discrepancies documented as limits & yes \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -34,8 +39,8 @@ Date & Change & Reason & Visible \\
 \centering
 \footnotesize
 \caption{Stroke $-$ healthy differences of subject means for every measure, as
-Table~\ref{tab:diff}: measured difference [95\% bootstrap CI], two-sided Mann--Whitney $p$ (exploratory,
-uncorrected, except Drink shoulder elevation), no-deficit model, stroke model [CI] and gap (stroke model
+Table~\ref{tab:diff}: measured difference [95\% bootstrap CI], two-sided Mann--Whitney $p$ (descriptive,
+uncorrected), no-deficit model, stroke model [CI] and gap (stroke model
 $-$ measured) [CI]. Model intervals reflect subject sampling only. Trunk angles are relative to rest in the
 measurements. Source: \texttt{output/paper/paper\_stats.csv}.}
 \label{tab:s2}

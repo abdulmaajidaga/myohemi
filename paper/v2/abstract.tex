@@ -1,37 +1,31 @@
-% Abstract, draft v2 (2026-12-17). Structured (JNER). Numbers: numbers.md.
-\noindent\textbf{Background.} Upper-limb exoskeleton controllers for stroke are tested on patients late
-and at high cost; a simulated patient whose behaviour is anchored in patient data, and whose failures are
-known, could screen them earlier. We asked whether literature-based deficits, added to a musculoskeletal
-arm whose posture controller is calibrated on healthy people only, reproduce how chronic stroke patients
-hold the arm while drinking, and built the result into an open test bench.
+% Abstract, draft v2 (revised 2026-12-19). Structured (JNER, at most 350 words). Numbers: numbers.md.
+\noindent\textbf{Background.} Exoskeleton controllers for the stroke-impaired arm are hard to compare early
+in development: healthy volunteers lack the deficits and patient studies are small. A simulated
+patient could help if its agreement with patients is known. We asked whether
+deficits taken from the literature, added to a musculoskeletal arm calibrated only on healthy people,
+reproduce how chronic stroke patients hold the arm while drinking.
 
-\noindent\textbf{Methods.} Drinking from a glass was recorded in 18 healthy subjects and 7 chronic stroke
-patients (right arms). Postures at the moment the hand reaches the glass and at the sip were reconstructed
-by inverse kinematics on MyoSuite's MyoArm with a trunk. A static posture optimiser, calibrated on the
-healthy subjects, chose posture and muscle command under the task's constraints; both models share an
-elbow co-contraction measured in the healthy subjects' EMG. Weakness and a linear flexor synergy were
-taken from published patient measurements. No parameter was fitted to the patients; structural choices
-made during development with the patient comparison visible are reported. The model was judged on
-stroke $-$ healthy differences (shoulder elevation at the sip as the primary measure), muscle activity,
-and two published arm-support experiments.
+\noindent\textbf{Methods.} Postures at the sip were reconstructed from motion capture of 18 healthy
+subjects and 7 patients (right arms) on MyoSuite's MyoArm. A static optimiser calibrated on the healthy
+subjects chose posture and muscle command; weakness and a flexor synergy came from published
+measurements. No parameter was fitted to the patients, but structural choices were made with the comparison
+visible. The frozen model was then run on six further patients (left arms, mirrored; plan fixed in
+advance) and on two published arm-support experiments.
 
-\noindent\textbf{Results.} Without deficits the model predicted no group difference at the sip. With them it
-lowered the shoulder by 7.4$^\circ$ (95\% CI 5.7--9.2; measured 18.8$^\circ$) and the hand by 47~mm
-(measured 77~mm), but moved the hand back where patients moved it forward, flexed the elbow and leaned
-the trunk 12$^\circ$ away from the arm where patients did not, and overstated changes in muscle
-activity. In a pre-registered replication on six further patients (left arms, mirrored), the model again
-had the measured direction for shoulder ($-9.1$ vs $-11.1^\circ$) and hand ($-37$ vs $-63$~mm) and repeated
-the same errors. The lean depended on the synergy and, in a sensitivity analysis, on
-MyoArm's passive triceps. Under abduction load the model's biceps drive rose as in patients but more
-steeply, and the model could not hold loads above 12.5\% of maximal abduction, a limit traced mainly to the generic arm's weak
-elbow extension and passive triceps. Gravity support lowered
-the stroke model's cost at the sip by 39\% (50\% support) and 65\% (full support).
+\noindent\textbf{Results.} In the right-arm patients the shoulder was 18.8$^\circ$ and the hand 77~mm lower
+than in healthy subjects; the model predicted 7.4$^\circ$ and 47~mm. It also leaned the trunk 12$^\circ$
+sideways and moved the hand back, which the patients did not. In the left-arm patients the measured
+differences were 11.1$^\circ$ and 63~mm and the predictions 9.1$^\circ$ and 37~mm, but 3.6$^\circ$ of the
+shoulder prediction came from body size and there was no matched control group. Calibrating the synergy to
+the patients' excess over controls, instead of their total, removed the lean but reduced the right-arm
+predictions to 3.1$^\circ$ and 9~mm. Under abduction load the model's biceps drive rose too steeply, and it could not hold loads above
+12.5\% of maximum. Gravity support lowered its effort
+cost at the sip by 39\% (half support) and 65\% (full support).
 
-\noindent\textbf{Conclusions.} Literature deficits reproduce the direction, not the size, of the
-patients' lower shoulder and hand at the sip, but not their forward hand position, and partly through
-compensations the patients do not use. The bench reports every result with
-the model's tested scope and known failures; its directions, not its magnitudes or muscle-level
-outputs, are what a controller designer can rely on.
+\noindent\textbf{Conclusions.} Literature deficits reproduce the direction of the patients' lower shoulder
+and hand, but the size depends on the synergy's calibration, and the core model adds compensations the
+patients do not show. The model is released as an open test bench that reports these limits with every
+result; its directions, not its magnitudes, are what a controller designer can use.
 
 \noindent\textbf{Keywords:} stroke; upper limb; musculoskeletal model; flexor synergy; exoskeleton;
 simulation; drinking task.

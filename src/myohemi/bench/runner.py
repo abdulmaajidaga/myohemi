@@ -3,7 +3,7 @@ Test-bench runner: scores an assistance controller on the core patient model.
 
     python -m myohemi.bench run src/myohemi/bench/controllers/gravity50.py \\
         [--groups stroke healthy] [--phases pick drink] [--trials first|all] \\
-        [--synergy linear saturating] [--jobs N] [--out NAME]
+        [--synergy linear linear-excess saturating] [--jobs N] [--out NAME]
     python -m myohemi.bench run <controller.py> --quick     # 2 solves, a smoke test, not a result
 
 A controller is a Python file defining ``assist`` -- a law ``assist(P, x) -> {joint: N m}``
@@ -58,7 +58,10 @@ from myohemi.controller import drinking as D
 from myohemi.utils.config import get_path, get_project_root
 
 GROUPS = ("stroke", "healthy")
-MODES = ("linear", "saturating")
+MODES = ("linear", "linear-excess", "saturating")
+# linear-excess: the linear synergy with the gain that reproduces Dewald & Beer 2001's patient - control
+# excess (0.85 - 0.44 = 0.41) instead of the patients' total (analysis/synergy_excess_matched, decision.md 15)
+EXCESS_GAIN = 0.430
 ARM = D.ARM
 # Multiple optima: another start converged (ok) within this fraction of the best cost at a
 # posture differing by more than this in some arm coordinate.
@@ -283,7 +286,9 @@ def model_kwargs(group, mode):
         kw.update(weakness=None, **D.deficits("healthy"))
     elif group == "stroke":
         kw.update(weakness=D.WEAKNESS_PROFILE, **D.deficits("stroke"))
-        kw["synergy_mode"] = mode
+        if mode == "linear-excess":
+            kw["synergy"] = {t: EXCESS_GAIN for t in kw["synergy"]}
+        kw["synergy_mode"] = "linear" if mode == "linear-excess" else mode
     else:
         raise ValueError(f"unknown group {group!r}")
     return kw
@@ -683,7 +688,9 @@ def build_parser():
     r.add_argument("--phases", nargs="+", choices=tuple(D.PHASES), help="default: all")
     r.add_argument("--trials", choices=("first", "all"), help="first trial per subject (default), or all")
     r.add_argument("--synergy", nargs="+", choices=MODES,
-                   help="synergy form(s) of the stroke model; default linear (the core). saturating: "
+                   help="synergy form(s) of the stroke model; default linear (the core). linear-excess: gain "
+                        "0.430, matched to the patient - control excess; the model's effect and its trunk lean "
+                        "depend strongly on this choice, so run both. saturating: "
                         "contradicted by Ellis et al. 2017 (decision.md 15), sensitivity only")
     r.add_argument("--jobs", type=int, default=3)
     r.add_argument("--out", help="output name (default: the controller's NAME; with --quick, <NAME>_quick)")

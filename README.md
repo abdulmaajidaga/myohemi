@@ -160,8 +160,9 @@ feature). Report per subject; with 7 patients, leave-one-subject-out.
   kinematics subjects and is synchronised.
 
 **Limits to state up front:** one task; one chronic patient group, scored on a 20-point partial FMA (16–20) that does not map to the standard scale, plus healthy,
-so other severities are not validated; right arms only (left-arm
-trials would add patients if mirrored).
+so other severities are not validated; the model was developed on
+right arms, with one replication on 6 mirrored left-arm patients (decision.md §17); and the size of
+its effects depends on the synergy gain (model card).
 
 ---
 

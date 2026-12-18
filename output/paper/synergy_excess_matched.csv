@@ -1,0 +1,4 @@
+gain,config,n_ok,n,diff_shoulder_elv,diff_elv_angle,diff_shoulder_rot,diff_elbow_flexion,diff_pro_sup,diff_trunk_forward,diff_trunk_lateral,diff_trunk_axial,diff_trunk_displacement_mm,diff_wrist_medial_mm,diff_wrist_forward_mm,diff_wrist_up_mm,diff_neck_flexion
+0.891,core,18.0,18.0,-7.42777,-2.85192,1.08912,4.7683,6.99134,-1.61726,-12.33994,7.44933,-9.05684,20.52527,-12.30241,-46.63211,16.87952
+0.42969,excess_matched,18.0,18.0,-3.14625,1.18313,1.1737,1.03003,2.1935,-0.06241,-0.2121,-1.94861,-0.53173,-5.26775,2.81777,-9.22116,3.98054
+,measured,,,-18.83185,0.30047,8.15544,-1.83435,-2.88763,-0.78443,0.1345,-1.97271,-12.05189,-9.39157,35.62347,-77.34064,

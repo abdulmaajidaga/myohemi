@@ -4,9 +4,12 @@ Every value plotted or tabulated is read from a file under output/ (no number is
 constants shown in the schematic are imported from the code that uses them. Nothing is solved here
 except Fig 2, which only renders stored postures (no optimisation).
 
-    MUJOCO_GL=osmesa OMP_NUM_THREADS=1 python -m myohemi.viz.paper_figs            # everything
+    MUJOCO_GL=glfw OMP_NUM_THREADS=1 python -m myohemi.viz.paper_figs            # everything
     python -m myohemi.viz.paper_figs --only fig4                                    # one item
     python -m myohemi.viz.paper_figs --table output/posture/full_model_drivecap.csv # other full-model table
+
+Figures are drawn at their printed width (\\linewidth of paper/v2/main.tex, 160 mm) with no text below 7 pt;
+save() checks both, so include them with width=\\linewidth and nothing is rescaled.
 
 Writes paper/v2/figures/<name>.{pdf,png} (PNG 300 dpi), paper/v2/tables/<name>.tex (booktabs) and
 paper/v2/numbers.md (every quotable number with its file, filter and the source file's commit).
@@ -42,15 +45,16 @@ NUMBERS = os.path.join(ROOT, "paper", "v2", "numbers.md")
 DEFAULT_TABLE = os.path.join(OUT, "posture", "full_model.csv")
 
 MM = 1 / 25.4
-SINGLE, DOUBLE = 85 * MM, 175 * MM
+WIDTH = 160 * MM          # \linewidth of main.tex: A4, 25 mm margins
+MIN_PT = 7               # smallest text at the printed size
 # Okabe-Ito (colour-blind safe; checked with the dataviz validator: CVD dE >= 11 between these three)
 HEALTHY, STROKE, GREEN, GREY, INK = "#0072B2", "#D55E00", "#009E73", "#7a7a7a", "#222222"
 
 plt.rcParams.update({
-    "font.size": 8, "axes.titlesize": 8, "axes.labelsize": 8, "xtick.labelsize": 7, "ytick.labelsize": 7,
-    "legend.fontsize": 7, "font.family": "DejaVu Sans", "axes.spines.top": False, "axes.spines.right": False,
+    "font.size": 8, "axes.titlesize": 8, "axes.labelsize": 8, "xtick.labelsize": 7.5, "ytick.labelsize": 7.5,
+    "legend.fontsize": 7.5, "font.family": "DejaVu Sans", "axes.spines.top": False, "axes.spines.right": False,
     "axes.linewidth": 0.6, "xtick.major.width": 0.6, "ytick.major.width": 0.6, "lines.linewidth": 1.0,
-    "pdf.fonttype": 42, "ps.fonttype": 42, "savefig.dpi": 300, "legend.frameon": False,
+    "pdf.fonttype": 42, "ps.fonttype": 42, "figure.dpi": 300, "savefig.dpi": 300, "legend.frameon": False,
 })
 
 LABEL = {
@@ -82,9 +86,19 @@ def commit_of(path):
 
 
 def save(fig, name):
+    """Save at the exact figure size; refuse text below MIN_PT or anything cut off at the page edge."""
+    from matplotlib.text import Text
+    fig.canvas.draw()
+    small = {(t.get_text(), t.get_fontsize()) for t in fig.findobj(Text)
+             if t.get_visible() and t.get_text().strip() and t.get_fontsize() < MIN_PT}
+    assert not small, f"{name}: text below {MIN_PT} pt: {small}"
+    w, h = fig.get_size_inches()
+    b = fig.get_tightbbox()
+    assert abs(w - WIDTH) < 1e-6, f"{name}: not drawn at the printed width"
+    assert min(b.x0, b.y0, w - b.x1, h - b.y1) > -0.005, f"{name}: content outside the {w:.2f} x {h:.2f} in page: {b}"
     os.makedirs(FIG_DIR, exist_ok=True)
     for ext in ("pdf", "png"):
-        fig.savefig(os.path.join(FIG_DIR, f"{name}.{ext}"), bbox_inches="tight", pad_inches=0.02)
+        fig.savefig(os.path.join(FIG_DIR, f"{name}.{ext}"))
     plt.close(fig)
     print("wrote", rel(os.path.join(FIG_DIR, name + ".png")))
 
@@ -148,52 +162,73 @@ def fig1(table=DEFAULT_TABLE):
     ns = T[(T.group == "stroke") & (T.weakness != "none")].subject.nunique()
     syn = D.DEFICITS["stroke"]["synergy"]["elbow_flexor"]
     cc = D.DEFICITS["stroke"]["cocontraction"][("elbow_flexor", "elbow_extensor")]
-    fig, ax = plt.subplots(figsize=(DOUBLE, 80 * MM))
-    ax.set_xlim(0, 175)
-    ax.set_ylim(0, 80)
+    L = pd.read_csv(os.path.join(OUT, "posture", "left_replication.csv"), dtype={"subject": str})
+    nl = L[L.group == "stroke"].subject.nunique()
+    H = 114
+    fig = plt.figure(figsize=(WIDTH, H * MM))
+    ax = fig.add_axes((0, 0, 1, 1))                  # data units are mm on the page
+    ax.set_xlim(0, 160)
+    ax.set_ylim(0, H)
     ax.axis("off")
-    W, X = 41.5, (1, 45, 89, 133)
+    W, X = 36.0, (0.8, 41.6, 82.4, 123.2)
+    Y1, H1, Y2, H2, Y3, H3 = 86, 23.5, 46.5, 25.5, 0.8, 35.5   # rows: measured, model, evaluation and bench
 
-    def box(x, y, w, h, title, body, fc="#ffffff"):
-        ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.3,rounding_size=1.5", fc=fc, ec=INK, lw=0.6))
-        ax.text(x + w / 2, y + h - 2.0, title, ha="center", va="top", fontsize=6.8, fontweight="bold")
-        ax.text(x + w / 2, y + h - 6.4, body, ha="center", va="top", fontsize=5.6, linespacing=1.3)
+    def box(x, y, w, h, title, body, fc="#ffffff", size=7.5):
+        ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=1.5", fc=fc, ec=INK, lw=0.6))
+        ax.text(x + w / 2, y + h - 1.6, title, ha="center", va="top", fontsize=size, fontweight="bold")
+        ax.text(x + w / 2, y + h - 6.2, body, ha="center", va="top", fontsize=7, linespacing=1.3)
 
-    def arrow(p, q, **k):
+    def arrow(p, q):
         ax.add_patch(FancyArrowPatch(p, q, arrowstyle="-|>", mutation_scale=7, lw=0.7, color=INK,
-                                     shrinkA=0.5, shrinkB=0.5, **k))
+                                     shrinkA=0, shrinkB=0))
 
-    ax.text(X[0], 79, "Measured", fontsize=6.5, color=GREY, va="top", style="italic")
-    box(X[0], 55, W, 20, "MHH drinking task", f"marker trajectories, right arm\n{nh} healthy, {ns} chronic stroke\n"
-        "Pick, Drink frames hand-labelled\nsurface EMG, 10 channels")
-    box(X[1], 55, W, 20, "Markers", "Z-up lab frame\nnames assigned by position\n(acromion, forearm clusters)")
-    box(X[2], 55, W, 20, "Inverse kinematics", "MyoArm (myo_sim 0.2.5)\n+ trunk from the chest plate\n"
-        "sternoclavicular joints free")
-    box(X[3], 55, W, 20, "Measured posture", "joint angles, trunk lean,\nwrist position, Pick and Drink\n"
-        "(subject means)", fc="#eef4fa")
-    ax.text(X[0], 50, "Model", fontsize=6.5, color=GREY, va="top", style="italic")
-    box(X[0], 25, W, 22, "Musculoskeletal model", "MyoArm + trunk + neck\nsimilarity-scaled per subject\n"
-        "glass 0.25 kg on the hand\nwrist held at neutral")
-    box(X[1], 25, W, 22, "Controller", "static posture optimisation:\neffort + force reserve;\n"
-        "calibrated on healthy subjects\n(w, trunk factor, rim height)")
-    box(X[2], 25, W, 22, "Deficits (literature)", f"weakness (Dewald & Beer 2001)\nflexor synergy, gain {syn:g}\n"
-        f"elbow co-contraction {cc:g}\n(all groups; others stroke only)", fc="#fbeee6")
-    box(X[3], 25, W, 22, "Predicted posture", "Pick: measured wrist target\nDrink: task-defined sip\n"
-        "(lips on the rim; head and\nwrist height predicted)", fc="#fbeee6")
+    def dashed(xs, ys):
+        """Dashed path ending downwards in a solid arrow head."""
+        ax.plot(xs, [*ys[:-1], ys[-1] + 2], color=INK, lw=0.7, ls=(0, (3, 2)))
+        arrow((xs[-1], ys[-1] + 2.2), (xs[-1], ys[-1]))
+
+    def note(x, y, t, **k):
+        ax.text(x, y, t, fontsize=7, color="#555555", **k)
+
+    note(X[0], Y1 + H1 + 1, "Measured", va="bottom", style="italic")
+    note(X[0], Y2 + H2 + 1, "Model", va="bottom", style="italic")
+    box(X[0], Y1, W, H1, "MHH drinking task", f"markers, surface EMG\n(10 channels), right arm\n{nh} healthy, {ns} chronic\n"
+        "stroke; Pick and Drink\nframes hand-labelled")
+    box(X[1], Y1, W, H1, "Markers", "Z-up lab frame\nnames assigned by\nposition (acromion,\nforearm clusters)")
+    box(X[2], Y1, W, H1, "Inverse kinematics", "MyoArm (myo_sim 0.2.5)\n+ trunk from the\nchest plate; sterno-\n"
+        "clavicular joints free")
+    box(X[3], Y1, W, H1, "Measured posture", "joint angles, trunk lean,\nwrist position at Pick\nand Drink\n(subject means)",
+        fc="#eef4fa")
+    box(X[0], Y2, W, H2, "Musculoskeletal model", "MyoArm + trunk + neck,\nsimilarity-scaled per\nsubject; 0.25 kg glass\n"
+        "on the hand; wrist held\nat neutral (Drink)", size=7)
+    box(X[1], Y2, W, H2, "Controller", "static posture optimi-\nsation: effort + force\nreserve; calibrated on\n"
+        "healthy subjects (w, trunk\nfactor, rim height)")
+    box(X[2], Y2, W, H2, "Deficits (literature)", f"weakness (Dewald &\nBeer 2001); flexor\nsynergy, gain {syn:g};\n"
+        f"elbow co-contraction {cc:g}\n(both models)", fc="#fbeee6")
+    box(X[3], Y2, W, H2, "Predicted posture", "Pick: measured wrist\ntarget; Drink: task-\ndefined sip (lips on rim;\n"
+        "head and wrist height\npredicted)", fc="#fbeee6")
     for i in range(3):
-        arrow((X[i] + W + 0.4, 65), (X[i + 1] - 0.4, 65))
-        arrow((X[i] + W + 0.4, 36), (X[i + 1] - 0.4, 36))
-    arrow((X[2] + W / 2, 55), (X[2] + W / 2, 47.4), linestyle=(0, (2, 1.5)))
-    ax.text(X[2] + W / 2 + 1.5, 51.2, "segment scaling", fontsize=5.5, color=GREY, va="center")
-    arrow((X[3] + W / 2, 55), (X[3] + W / 2, 47.4), linestyle=(0, (2, 1.5)))
-    ax.text(X[3] + W / 2 + 1.5, 51.2, "Pick target", fontsize=5.5, color=GREY, va="center")
-    box(X[0], 2, X[2] + W - X[0], 17, "Evaluation (no parameter fitted to the patients)",
-        "stroke − healthy differences, measured vs model (Mann–Whitney, bootstrap CI)\nablation by deficit; muscle activity vs MHH EMG\n"
-        "arm-support studies (Ellis 2017, Prange 2009)", fc="#f2f2f2")
-    box(X[3], 2, W, 17, "Test bench", "assistance law τ(q) added;\npatient model re-solves;\nscorecard per controller",
-        fc="#e8f5f0")
-    arrow((X[3] + 8, 25), (X[2] + W - 6, 19.4))
-    arrow((X[3] + W / 2 + 6, 25), (X[3] + W / 2 + 6, 19.4))
+        arrow((X[i] + W, Y1 + H1 / 2), (X[i + 1], Y1 + H1 / 2))
+        arrow((X[i] + W, Y2 + H2 / 2), (X[i + 1], Y2 + H2 / 2))
+    ym, xs, xm = Y2 + H2 + 7, X[2] + W / 2, X[0] + W / 2     # segment scaling: IK -> musculoskeletal model
+    dashed([xs, xs, xm, xm], [Y1, ym, ym, Y2 + H2])
+    note((xs + xm) / 2, ym + 0.8, "segment scaling", va="bottom", ha="center")
+    dashed([X[3] + W / 2] * 2, [Y1, Y2 + H2])
+    note(X[3] + W / 2 + 1.2, ym, "Pick target", va="center")
+    we = X[2] + W - X[0]
+    box(X[0], Y3, we, H3, "Evaluation (no parameter fitted to the patients)", "", fc="#f2f2f2")
+    wi = (we - 6) / 2
+    for x, t, b in ((X[0] + 2, "Main: right arms", f"{ns} patients vs {nh} healthy; also ablation\nby deficit, muscle activity vs "
+                     "MHH EMG,\narm-support studies (Ellis 2017,\nPrange 2009)"),
+                    (X[0] + 4 + wi, "Replication: left arms, mirrored", f"{nl} further patients vs the same\n{nh} healthy; frozen "
+                     "model, analysis\nplan fixed in advance")):
+        box(x, Y3 + 8.5, wi, H3 - 15, t, b, size=7)
+    note(X[0] + we / 2, Y3 + 4.2, "stroke − healthy differences, measured vs model (Mann–Whitney, bootstrap CI)",
+         va="center", ha="center")
+    box(X[3], Y3, W, H3, "Test bench", "assistance law τ(x) added,\npatient model re-solves\n\nstatic: Pick and Drink,\n"
+        "scorecard per controller\n\ndynamic: Pick → Drink\nmovement and hold", fc="#e8f5f0")
+    arrow((X[3] + 5, Y2), (X[2] + W - 5, Y3 + H3))
+    arrow((X[3] + W / 2, Y2), (X[3] + W / 2, Y3 + H3))
     save(fig, "fig1_pipeline")
 
 
@@ -247,6 +282,7 @@ def _render(m, P, x, rim_m, az, width=900, height=1000):
     mujoco.mjv_initGeom(g, mujoco.mjtGeom.mjGEOM_CYLINDER, np.array([GLASS_RADIUS, GLASS_HEIGHT / 2, 0]),
                         A + u * (rim_m - GLASS_HEIGHT / 2), R.ravel(), np.array([0.35, 0.6, 0.95, 0.5], np.float32))
     g.objtype, g.objid = int(mujoco.mjtObj.mjOBJ_GEOM), 0     # counted as an object in the segmentation pass
+    g.segid = sc.ngeom                           # mjv_initGeom leaves it uninitialised: random crashes otherwise
     sc.ngeom += 1
     img = rend.render().copy()
     rend.enable_segmentation_rendering()          # background (no object) -> white
@@ -270,30 +306,45 @@ def fig2(scorecard=None):
         med = G.base_pred_shoulder_elv.median()
         picks[g] = G.iloc[(G.base_pred_shoulder_elv - med).abs().argsort().iloc[0]]
     rim = D.RIM_HEIGHT_FROZEN
-    fig, axs = plt.subplots(2, 2, figsize=(SINGLE * 1.25, SINGLE * 1.25 * 1.15))
-    for j, g in enumerate(("healthy", "stroke")):
-        row = picks[g]
-        m, P, x = _sip_pose(row)
-        for i, az in enumerate((90, 180)):          # front and right side
-            ax = axs[i, j]
-            img = _render(m, P, x, rim, az)
-            ax.imshow(img[60:-60, 80:-80])
-            ax.set_xticks([])
-            ax.set_yticks([])
-            for s in ax.spines.values():
-                s.set_visible(False)
-        col = HEALTHY if g == "healthy" else STROKE
-        axs[0, j].set_title(f"{'healthy model' if g == 'healthy' else 'stroke model'} ({row.subject})", color=col)
-        axs[1, j].text(0.02, 0.02,
-                       f"shoulder elev. {row.base_pred_shoulder_elv:.0f} deg\nelbow {row.base_pred_elbow_flexion:.0f} deg\n"
-                       f"trunk lateral {row.base_pred_trunk_lateral:.0f} deg\nneck {row.base_pred_neck_flexion:.0f} deg",
-                       transform=axs[1, j].transAxes, fontsize=6.5, va="bottom", color=INK,
-                       bbox=dict(fc="white", ec="none", alpha=0.75, pad=1))
+    imgs = {}
+    for g in ("healthy", "stroke"):
+        m, P, x = _sip_pose(picks[g])
+        for view, az in (("front", 90), ("side", 180)):         # front and right side
+            imgs[g, view] = _render(m, P, x, rim, az, width=1350, height=1500)
+    # one crop window per view (same for both models, so the postures stay comparable), same scale everywhere
+    win = {}
+    for view in ("front", "side"):
+        used = np.any([(imgs[g, view] < 250).any(axis=2) for g in ("healthy", "stroke")], axis=0)
+        c = np.flatnonzero(used.any(axis=0))
+        win[view] = max(c[0] - 10, 0), min(c[-1] + 10, used.shape[1])
+    rows = np.flatnonzero(np.any([(i < 250).any(axis=(1, 2)) for i in imgs.values()], axis=0))
+    r0, r1 = max(rows[0] - 10, 0), rows[-1] + 1
+    order = [(g, v) for g in ("healthy", "stroke") for v in ("front", "side")]
+    wpx = [win[v][1] - win[v][0] for _, v in order]
+    gap, left, top, bottom = 2.0, 0.5, 10.0, 12.0                # mm
+    scale = (160 - 2 * left - 3 * gap) / sum(wpx)                # mm per pixel
+    hi = (r1 - r0) * scale
+    Ht = hi + top + bottom
+    fig = plt.figure(figsize=(WIDTH, Ht * MM))
+    xp, span = left, {}
+    for (g, v), w in zip(order, wpx):
+        ax = fig.add_axes((xp / 160, bottom / Ht, w * scale / 160, hi / Ht))
+        ax.imshow(imgs[g, v][r0:r1, win[v][0]:win[v][1]], aspect="auto", interpolation="none")
+        ax.axis("off")
+        fig.text((xp + w * scale / 2) / 160, (bottom + hi + 0.8) / Ht, v, ha="center", va="bottom", fontsize=7.5)
+        span.setdefault(g, [xp, 0])[1] = xp + w * scale
+        xp += w * scale + gap
+    for g in ("healthy", "stroke"):
+        row, mid = picks[g], sum(span[g]) / 320
+        who = f"healthy model (healthy subject {row.subject})" if g == "healthy" else f"stroke model (patient {row.subject})"
+        fig.text(mid, 1 - 0.8 / Ht, who, ha="center", va="top", fontsize=8, fontweight="bold",
+                 color=HEALTHY if g == "healthy" else STROKE)
+        fig.text(mid, (bottom - 1.5) / Ht,
+                 f"shoulder elevation {row.base_pred_shoulder_elv:.0f}°, elbow flexion {row.base_pred_elbow_flexion:.0f}°\n"
+                 f"trunk lateral lean {row.base_pred_trunk_lateral:.0f}°, neck flexion {row.base_pred_neck_flexion:.0f}°"
+                 .replace("-", "−"), ha="center", va="top", fontsize=7.5, color=INK, linespacing=1.3)
         NUM.add("Fig 2 (renders)", f"{g} representative subject, sip shoulder elevation (deg)", row.base_pred_shoulder_elv,
                 path, f"phase drink, group {g}, subject {row.subject}, baseline (no assistance)")
-    axs[0, 0].set_ylabel("front")
-    axs[1, 0].set_ylabel("side")
-    fig.subplots_adjust(wspace=0.02, hspace=0.04)
     save(fig, "fig2_sip_renders")
     return picks
 
@@ -363,7 +414,12 @@ FIG3_MEASURES = ("shoulder_elv", "elv_angle", "shoulder_rot", "elbow_flexion", "
 def fig3(table=DEFAULT_TABLE):
     T = load_full(table)
     H = T[T.group == "healthy"]
-    fig, axs = plt.subplots(4, 4, figsize=(DOUBLE, DOUBLE * 0.98))
+    fig = plt.figure(figsize=(WIDTH, 186 * MM), layout="constrained")
+    fig.get_layout_engine().set(h_pad=0.06)
+    subs = fig.subfigures(2, 1, hspace=0.02)
+    axs = np.vstack([sf.subplots(2, 4) for sf in subs])
+    for sf, t in zip(subs, ("Pick", "Drink")):
+        sf.suptitle(t, fontsize=8.5, fontweight="bold")
     for pi, ph in enumerate(("pick", "drink")):
         h = H[H.phase == ph]
         for k, key in enumerate(FIG3_MEASURES):
@@ -381,15 +437,15 @@ def fig3(table=DEFAULT_TABLE):
             rms = np.sqrt(np.mean((y - x) ** 2))
             bias = np.mean(y - x)
             u = unit(key)
-            ax.set_title(f"{ph.capitalize()}: {LABEL[key]}\nRMS {rms:.1f} {u}, bias {bias:+.1f} {u}", fontsize=7)
-            ax.set_xlabel(f"measured ({u})", fontsize=7)
-            ax.set_ylabel(f"model ({u})", fontsize=7)
-            ax.locator_params(nbins=4)
+            ax.set_title(f"{'pron.-supination' if key == 'pro_sup' else LABEL[key]}\nRMS {rms:.1f}, bias {bias:+.1f}".replace("-", "−")
+                         .replace("pron.−", "pron.-"), fontsize=7)
+            ax.set_xlabel(f"measured ({u})", fontsize=7.5)
+            ax.set_ylabel(f"model ({u})", fontsize=7.5)
+            ax.locator_params(nbins=4, steps=[1, 2, 5, 10])
             NUM.add("Fig 3 (healthy fit)", f"{ph} {LABEL[key]}: RMS model − measured, subject means ({u})", rms, table,
                     f"group healthy, phase {ph}, n {len(x)} subjects")
             NUM.add("Fig 3 (healthy fit)", f"{ph} {LABEL[key]}: bias model − measured ({u})", bias, table,
                     f"group healthy, phase {ph}")
-    fig.tight_layout(h_pad=0.6, w_pad=0.8)
     save(fig, "fig3_healthy_fit")
 
 
@@ -397,7 +453,7 @@ def fig3(table=DEFAULT_TABLE):
 FIG4_MEASURES = ("shoulder_elv", "elbow_flexion", "trunk_lateral", "trunk_forward", "neck_flexion",
                  "wrist_up_mm", "wrist_forward_mm")
 SERIES = (("meas", "measured", dict(marker="o", color=INK, mfc=INK)),
-          ("nodeficit", "model, no deficit", dict(marker="s", color=GREY, mfc="white")),
+          ("nodeficit", "model, no deficit", dict(marker="s", color="#555555", mfc="white")),
           ("model", "model, full (stroke)", dict(marker="D", color=STROKE, mfc="white")))
 
 
@@ -407,14 +463,22 @@ def _cols(R, s):
             "model": ("diff_model", "diff_model_ci_lo", "diff_model_ci_hi")}[s]
 
 
-def _forest(ax, R, measures, show_legend=False):
+BREAK = {"trunk_lateral": "trunk\nlateral lean", "trunk_forward": "trunk\nforward lean", "neck_flexion": "neck flexion",
+         "shoulder_elv": "shoulder\nelevation", "elbow_flexion": "elbow\nflexion", "wrist_up_mm": "wrist\nheight",
+         "wrist_forward_mm": "wrist\nforward"}
+
+
+def _forest(ax, R, measures, show_legend=False, nrows=None):
+    """nrows: rows the axis is sized for, so that panels side by side share their row height."""
     yt, yl = [], []
     for i, k in enumerate(measures):
         r = R[R.measure == k]
         y0 = -i
         yt.append(y0)
         model_only = r.diff_meas.isna().all() if len(r) else True
-        yl.append(LABEL[k] + ("\n(model only, not measured)" if model_only and len(r) else ""))
+        yl.append(BREAK.get(k, LABEL[k]) + ("\n(not measured)" if model_only and len(r) else ""))
+        if i % 2 == 0:                                     # shaded rows tie labels, markers and p together
+            ax.axhspan(y0 - 0.5, y0 + 0.5, xmin=-0.01, xmax=1.27, color="#f1f1f1", lw=0, zorder=-1, clip_on=False)
         if not len(r):
             continue
         r = r.iloc[0]
@@ -427,12 +491,12 @@ def _forest(ax, R, measures, show_legend=False):
                         mfc=st["mfc"], mec=st["color"], ms=4.2, elinewidth=0.9, capsize=1.6, mew=0.9,
                         label=name if (show_legend and i == 0) else None)
         if not model_only and r.p_mannwhitney < 0.05:
-            ax.text(1.0, y0 + 0.25, f"p={r.p_mannwhitney:.3f}", transform=ax.get_yaxis_transform(), fontsize=6,
+            ax.text(1.02, y0, f"p = {r.p_mannwhitney:.3f}", transform=ax.get_yaxis_transform(), fontsize=7,
                     va="center", ha="left", color=INK)
     ax.axvline(0, color=GREY, lw=0.6, zorder=0)
     ax.set_yticks(yt)
     ax.set_yticklabels(yl)
-    ax.set_ylim(-len(measures) + 0.45, 0.55)
+    ax.set_ylim(-(nrows or len(measures)) + 0.5, 0.5)
     ax.tick_params(axis="y", length=0)
     ax.spines["left"].set_visible(False)
 
@@ -442,20 +506,21 @@ def fig4(table=DEFAULT_TABLE):
     R = pd.read_csv(sp)
     ang = [k for k in FIG4_MEASURES if unit(k) == "deg"]
     pos = [k for k in FIG4_MEASURES if unit(k) == "mm"]
-    fig = plt.figure(figsize=(DOUBLE, 95 * MM))
-    gs = fig.add_gridspec(2, 2, height_ratios=[len(ang), len(pos) + 0.3], width_ratios=[1.25, 1], hspace=0.55,
-                          wspace=0.75)
+    fig = plt.figure(figsize=(WIDTH, 108 * MM))
+    gs = fig.add_gridspec(2, 2, height_ratios=[len(ang), len(pos)], width_ratios=[1.15, 1], hspace=0.38,
+                          wspace=0.66, left=0.145, right=0.895, top=0.905, bottom=0.145)
     for c, ph in enumerate(("drink", "pick")):
         Rp = R[R.phase == ph]
         a1, a2 = fig.add_subplot(gs[0, c]), fig.add_subplot(gs[1, c])
-        _forest(a1, Rp, [k for k in ang if not (ph == "pick" and k == "neck_flexion")], show_legend=(c == 0))
+        _forest(a1, Rp, [k for k in ang if not (ph == "pick" and k == "neck_flexion")], show_legend=(c == 0),
+                nrows=len(ang))
         _forest(a2, Rp, pos)
         a1.set_xlabel("stroke − healthy (deg)")
         a2.set_xlabel("stroke − healthy (mm)")
         n = Rp.iloc[0]
         a1.set_title(f"{'Drink (sip): main test' if ph == 'drink' else 'Pick (wrist target given)'}\n"
                      f"n = {int(n.n_stroke)} stroke, {int(n.n_healthy)} healthy subjects", fontsize=8)
-        fig.text(0.01 if c == 0 else 0.56, 0.98, "ab"[c], fontweight="bold", fontsize=9, va="top")
+        fig.text(0.005 if c == 0 else 0.515, 0.99, "ab"[c], fontweight="bold", fontsize=9, va="top")
         for _, r in Rp.iterrows():
             if r.measure not in FIG4_MEASURES:
                 continue
@@ -476,7 +541,7 @@ def fig4(table=DEFAULT_TABLE):
                     (f"{r.healthy_meas:.1f} / {r.stroke_meas:.1f}; " if not pd.isna(r.healthy_meas) else "– ; ")
                     + f"{r.healthy_model:.1f} / {r.stroke_model:.1f}", sp, f"phase {ph}, measure {r.measure}")
     h, l = fig.axes[0].get_legend_handles_labels()
-    fig.legend(h, l, loc="upper center", ncol=3, bbox_to_anchor=(0.5, 0.0), handletextpad=0.3, columnspacing=1.5)
+    fig.legend(h, l, loc="upper center", ncol=3, bbox_to_anchor=(0.5, 0.062), handletextpad=0.3, columnspacing=1.5)
     save(fig, "fig4_stroke_minus_healthy")
 
 
@@ -490,8 +555,8 @@ def table2(table=DEFAULT_TABLE):
          r"\caption{Stroke $-$ healthy differences of subject means, measured and modelled. Brackets: 95\% bootstrap "
          r"CI (10\,000 resamples, subjects resampled within group). $p$: two-sided Mann--Whitney $U$ on the measured "
          r"subject means. No deficit: the healthy model run on the patients' trials; full: the stroke model "
-         r"(weakness and flexor synergy; elbow co-contraction is shared by both models). Only Drink shoulder "
-         r"elevation is a confirmatory test; other $p$ values are exploratory and uncorrected. Model intervals "
+         r"(weakness and flexor synergy; elbow co-contraction is shared by both models). Drink shoulder elevation "
+         r"is the measure on which the model is judged; all $p$ values are descriptive and uncorrected. Model intervals "
          r"reflect subject sampling only. All twelve measures per phase: Supplementary Table~\ref{tab:s2}. "
          r"Gap: full-model difference minus measured difference. "
          f"Neck flexion is not measured. Source: \\texttt{{{rel(sp).replace('_', chr(92) + '_')}}}.}}",
@@ -527,9 +592,9 @@ def table2(table=DEFAULT_TABLE):
 
 
 # ---------------------------------------------------------------- Fig 5: ablation by deficit (Drink)
-FIG5_CONFIGS = (("healthy", "free", "no\ndeficit"), ("weak_only", "free", "weak-\nness"),
-                ("syn_only", "free", "syn-\nergy"), ("stroke", "free", "full\nmodel"),
-                ("stroke", "0.0", "full,\nlean 0"))
+FIG5_CONFIGS = (("healthy", "free", "no deficit"), ("weak_only", "free", "weakness"),
+                ("syn_only", "free", "synergy"), ("stroke", "free", "full model"),
+                ("stroke", "0.0", "full, lean 0"))
 FIG5_MEASURES = ("shoulder_elv", "elbow_flexion", "trunk_lateral", "neck_flexion", "wrist_up_mm", "cost")
 
 
@@ -542,7 +607,7 @@ def fig5(table=DEFAULT_TABLE):
     sp = stats_path(table)
     R = pd.read_csv(sp)
     Rd = R[R.phase == "drink"].set_index("measure")
-    fig, axs = plt.subplots(2, 3, figsize=(DOUBLE, 92 * MM))
+    fig, axs = plt.subplots(2, 3, figsize=(WIDTH, 112 * MM), sharex=True)
     xs = np.arange(len(FIG5_CONFIGS))
     rng = np.random.default_rng(0)                         # horizontal jitter of the dots only
     for ax, key in zip(axs.ravel(), FIG5_MEASURES):
@@ -554,8 +619,8 @@ def fig5(table=DEFAULT_TABLE):
                        linewidths=0.7, zorder=2)
             ax.plot([i - 0.25, i + 0.25], [ok[key].mean()] * 2, color=col, lw=1.6, zorder=3)
             if (~G.ok).any():
-                ax.text(i, ax.get_ylim()[1], f"{(~G.ok).sum()} failed", ha="center", fontsize=6)
-            NUM.add("Fig 5 (ablation, Drink)", f"{name.replace('-' + chr(10), '').replace(chr(10), ' ')}: {LABEL.get(key, key)} mean "
+                ax.text(i, ax.get_ylim()[1], f"{(~G.ok).sum()} failed", ha="center", fontsize=7)
+            NUM.add("Fig 5 (ablation, Drink)", f"{name}: {LABEL.get(key, key)} mean "
                     f"({'' if key == 'cost' else unit(key)})", ok[key].mean(), p1 if mdl in ("healthy", "stroke") else p2,
                     f"model {mdl}, lean_set {ls}, n {len(ok)}/{len(G)} ok")
         if key in Rd.index and not pd.isna(Rd.loc[key, "stroke_meas"]):
@@ -563,17 +628,17 @@ def fig5(table=DEFAULT_TABLE):
             ax.axhline(r.stroke_meas, color=STROKE, lw=0.8, ls="--", zorder=1)
             ax.axhline(r.healthy_meas, color=HEALTHY, lw=0.8, ls="--", zorder=1)
         ax.set_xticks(xs)
-        ax.set_xticklabels([c[2] for c in FIG5_CONFIGS], fontsize=6.5)
+        ax.set_xticklabels([c[2] for c in FIG5_CONFIGS], rotation=40, ha="right", rotation_mode="anchor")
         ax.set_ylabel("cost (a.u.)" if key == "cost" else unit(key))
-        ax.set_title(LABEL.get(key, "cost at the solution"), fontsize=7.5)
+        ax.set_title(LABEL.get(key, "cost at the solution") + (" (not measured)" if key == "neck_flexion" else ""))
     from matplotlib.lines import Line2D
     hl = [Line2D([], [], color=STROKE, ls="--", lw=0.8, label="patients, measured (mean of subject means)"),
           Line2D([], [], color=HEALTHY, ls="--", lw=0.8, label="healthy subjects, measured"),
           Line2D([], [], marker="o", ls="none", mfc="none", mec=STROKE, ms=3.5, label="stroke-model variant, one patient"),
           Line2D([], [], marker="o", ls="none", mfc="none", mec=HEALTHY, ms=3.5, label="healthy model, same patient"),
           Line2D([], [], color=INK, lw=1.6, label="mean")]
-    fig.legend(handles=hl, loc="lower center", ncol=3, bbox_to_anchor=(0.5, -0.06))
-    fig.tight_layout(rect=(0, 0.04, 1, 1), h_pad=0.8)
+    fig.legend(handles=hl, loc="lower center", ncol=2, bbox_to_anchor=(0.5, 0.0))
+    fig.tight_layout(rect=(0, 0.125, 1, 1), h_pad=1.0)
     save(fig, "fig5_ablation_drink")
 
 
@@ -587,7 +652,7 @@ EMG_LABEL = {"deltoid_clav": "deltoid (clav.)", "biceps": "biceps", "triceps": "
 def fig6():
     p = os.path.join(OUT, "emg_audit", "emg_pattern_model_vs_emg.csv")
     E = pd.read_csv(p)
-    fig, ax = plt.subplots(figsize=(SINGLE, 62 * MM))
+    fig, ax = plt.subplots(figsize=(WIDTH, 80 * MM), layout="constrained")
     x = np.arange(len(E))
     ax.axhline(1, color=GREY, lw=0.6, zorder=0)
     ax.scatter(x - 0.12, E.emg_ratio, s=20, color=INK, zorder=3, label="MHH EMG (measured)")
@@ -598,24 +663,25 @@ def fig6():
     for i in x[~fin]:
         ax.annotate("", xy=(i + 0.12, top * 0.95), xytext=(i + 0.12, top * 0.3),
                     arrowprops=dict(arrowstyle="-|>", color=STROKE, lw=0.8))
-        ax.text(i + 0.12, top * 0.22, "healthy\nmodel 0", fontsize=5.5, ha="center", va="top", color=STROKE)
+        ax.text(i + 0.12, top * 0.22, "healthy\nmodel 0", fontsize=7, ha="center", va="top", color=STROKE)
     for i, r in E.iterrows():
         if r.emg_p < 0.05:
-            ax.text(i - 0.12, r.emg_ratio * 0.62, "*", ha="center", va="top", fontsize=8)
+            ax.text(i, 1.0, "*", transform=ax.get_xaxis_transform(), ha="center", va="bottom", fontsize=10)
     ax.set_yscale("log")
     ax.set_ylim(0.3, top)
+    ax.yaxis.set_major_formatter(lambda v, _: f"{v:g}")      # plain labels: exponents would print below MIN_PT
     ax.set_xticks(x)
-    ax.set_xticklabels([EMG_LABEL.get(c, c) for c in E.channel], rotation=50, ha="right", fontsize=6.5)
+    ax.set_xticklabels([EMG_LABEL.get(c, c) for c in E.channel], rotation=35, ha="right", rotation_mode="anchor")
     ax.set_ylabel("stroke / healthy activity (ratio, log)")
     ax.set_xlim(-0.6, len(E) - 0.4)
     from matplotlib.lines import Line2D
     h, l = ax.get_legend_handles_labels()
     h.append(Line2D([], [], ls="none", marker="$*$", color=INK, ms=6))
     l.append("EMG stroke vs healthy, Mann–Whitney p < 0.05")
-    ax.legend(h, l, loc="lower left", bbox_to_anchor=(0.0, 1.01), handletextpad=0.2, ncol=2, fontsize=6.5)
+    ax.legend(h, l, loc="lower left", bbox_to_anchor=(0.0, 1.05), handletextpad=0.2, ncol=3, columnspacing=1.2)
     rho, pr = spearmanr(E.emg_ratio[fin], E.model_ratio[fin])
     ax.text(0.98, 0.04, f"rank ρ = {rho:.2f} (p = {pr:.2f}, {fin.sum()} channels)", transform=ax.transAxes,
-            ha="right", fontsize=6.5)
+            ha="right", fontsize=7.5)
     NUM.add("Fig 6 (EMG)", "Spearman rho, EMG ratio vs model ratio (channels with finite model ratio)", rho, p,
             f"{fin.sum()} channels")
     NUM.add("Fig 6 (EMG)", "Spearman p", pr, p, f"{fin.sum()} channels")
@@ -635,7 +701,8 @@ def fig7():
     pp = os.path.join(OUT, "bench", "validation", "prange2009_pick_support.csv")
     E = pd.read_csv(pe)
     P = pd.read_csv(pp)
-    fig, (a1, a2) = plt.subplots(1, 2, figsize=(DOUBLE, 68 * MM), gridspec_kw=dict(wspace=0.42))
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(WIDTH, 78 * MM), layout="constrained")
+    fig.get_layout_engine().set(wspace=0.06)
     # (a) Ellis 2017: biceps vs abduction load, ratio to the unloaded value (core: linear synergy, wrist held,
     # robot assisting shoulder elevation only)
     C = E[(E.form == "linear") & (E.wrist == "held") & (E.support == "elv_only")]
@@ -676,13 +743,13 @@ def fig7():
         l.append("equilibrium, but received drive > 1")
     h.append(Line2D([], [], ls="none", marker="x", color=GREY, ms=5, mew=1.1))
     l.append("no static equilibrium (infeasible)")
-    a1.set_xlabel("abduction load (% of maximal abduction torque)")
+    a1.set_xlabel("abduction load (% of maximal torque)")
     a1.set_ylabel("biceps activity (ratio to 0% load)")
     a1.set_ylim(0, max(ymax, (el.ellis_biceps / el.ellis_biceps.iloc[0]).max()) * 1.95)
     a1.set_xticks(L)
     a1.set_xticklabels([f"{v:g}" for v in L])
-    a1.legend(h, l, loc="upper left", handletextpad=0.3, fontsize=6.3)
-    a1.set_title("Fixed posture, stroke model vs Ellis 2017", fontsize=7.5)
+    a1.legend(h, l, loc="upper left", handletextpad=0.3)
+    a1.set_title("Fixed posture, stroke model vs Ellis 2017")
     panel_letter(a1, "a", x=-0.12)
     # (b) Prange 2009-style supported reach (Pick, trunk held), stroke model: activity relative to no support
     S = P[(P.group == "stroke") & (P.ok)]
@@ -690,8 +757,8 @@ def fig7():
     mus = (("a_deltoid_clavicular", "deltoid (clav.)", STROKE, "o"), ("a_biceps", "biceps", HEALTHY, "s"),
            ("a_triceps", "triceps", GREEN, "^"), ("a_brachioradialis", "brachioradialis", INK, "D"))
     a2.axhspan(50, 75, color="#dddddd", zorder=0, lw=0)
-    a2.text(0.55, 62.5, "Prange 2009: 25–50% lower\nin 5 of 6 muscles (support\nfraction not reported)",
-            fontsize=6, va="center")
+    a2.text(0.55, 62.5, "Prange 2009: 25–50%\nlower in 5 of 6 muscles\n(fraction not reported)",
+            fontsize=7, va="center", linespacing=1.05)
     fr = (0.0, 0.5, 1.0)
     for c, name, col, mk in mus:
         base = S0[c].mean()
@@ -703,11 +770,11 @@ def fig7():
     n = S0.trial.nunique()
     a2.set_xticks(fr)
     a2.set_xticklabels(["0", "0.5", "1.0"])
-    a2.set_xlabel("gravity support on shoulder elevation (fraction)")
+    a2.set_xlabel("gravity support of shoulder elevation (fraction)")
     a2.set_ylabel("activity (% of unsupported)")
     a2.set_ylim(-5, 195)
     a2.legend(loc="upper left", handletextpad=0.3, ncol=2, columnspacing=0.8)
-    a2.set_title(f"Supported reach (Pick), stroke model, n = {n}", fontsize=7.5)
+    a2.set_title(f"Supported reach (Pick), stroke model, n = {n}")
     panel_letter(a2, "b", x=-0.12)
     save(fig, "fig7_arm_support_validation")
 
@@ -720,7 +787,7 @@ FIG8_MEASURES = (("rel_cost", "cost (% change)"), ("delta_pred_shoulder_elv", "s
 
 
 def fig8():
-    fig, axs = plt.subplots(2, 3, figsize=(DOUBLE, 92 * MM))
+    fig, axs = plt.subplots(2, 3, figsize=(WIDTH, 100 * MM))
     xs = np.arange(len(BENCH))
     notes, ngroup = [], {}
     for ax, (col, ylab) in zip(axs.ravel(), FIG8_MEASURES):
@@ -747,14 +814,14 @@ def fig8():
                         f"{sm.mean():.1f} ± {sm.std():.1f}", p, f"phase drink, group {g}, ok & base_ok, n {len(sm)}")
         ax.axhline(0, color=GREY, lw=0.6)
         ax.set_xticks(xs)
-        ax.set_xticklabels([b[1] for b in BENCH], fontsize=6.5)
+        ax.set_xticklabels([b[1] for b in BENCH])
         ax.set_ylabel("change (" + ylab.split(" (")[1].replace("% change)", "%)"))
-        ax.set_title(ylab.split(" (")[0], fontsize=7.5)
+        ax.set_title(ylab.split(" (")[0])
     from matplotlib.patches import Patch
     fig.legend(handles=[Patch(fc="none", ec=HEALTHY, label=f"healthy model, healthy subjects (n = {ngroup['healthy']})"),
                         Patch(fc="none", ec=STROKE, hatch="////", label=f"stroke model, patients (n = {ngroup['stroke']})")],
-               loc="lower center", ncol=2, bbox_to_anchor=(0.5, -0.03))
-    fig.tight_layout(rect=(0, 0.04, 1, 1), h_pad=0.8)
+               loc="lower center", ncol=2, bbox_to_anchor=(0.5, 0.0))
+    fig.tight_layout(rect=(0, 0.06, 1, 1), h_pad=0.8)
     print("fig8 solve status:", "; ".join(notes))
     save(fig, "fig8_bench_controllers")
 

@@ -1,12 +1,11 @@
 """Synergy-gain uncertainty propagated to the stroke model's Drink posture (review M11c; no model change).
 
 The core synergy gain 0.891 reproduces Dewald & Beer 2001 Fig. 4's paretic secondary elbow flexion 0.85
-(95% CI 0.67-1.04, decision.md 14). The gains matching the CI ends come from the same procedure
+(95% CI 0.77-0.94, decision.md 15). The gains matching the CI ends come from the same procedure
 (calibrate.secondary_elbow_flexion on the seated model with Dewald weakness and the core elbow
 co-contraction, the same gain on the three targets, root by brentq); the check is that 0.85 gives
-the core gain back. The test saturates at 0.954 (gain 1.000: the coupled drive reaches its clip at 1), so
-1.04 is out of reach and its end is the smallest gain at the ceiling; any larger gain also gives 0.954,
-so the CI does not bound the gain from above (result 2026-12-18: gains 0.702 / 0.891 / 1.000). The stroke model (drinking.DEFICITS["stroke"] with only the synergy gain replaced)
+the core gain back. The test saturates at 0.954 (gain 1.000), above the interval. Result 2026-12-19:
+gains 0.807 / 0.891 / 0.985. The stroke model (drinking.DEFICITS["stroke"] with only the synergy gain replaced)
 is then run on every stroke cohort trial at Drink; the healthy model and the core stroke model
 (gain 0.891) are taken from the full-model table (drinking.run_full output) unchanged. Reported:
 stroke model - healthy model of subject means (as paper_stats) for every measure, at the three gains.
@@ -27,7 +26,7 @@ from myohemi.controller import calibrate as C
 from myohemi.controller import drinking as D
 from myohemi.utils.config import get_path
 
-DEWALD_CI = (0.67, 1.04)          # Dewald & Beer 2001 Fig. 4, paretic secondary elbow flexion, 95% CI
+DEWALD_CI = (0.77, 0.94)          # Dewald & Beer 2001 Fig. 4, paretic secondary elbow flexion, 95% CI (0.853 +- 0.084; re-digitised 2026-12-18, the earlier 0.67-1.04 read the asterisk as the whisker)
 MEASURES = ("shoulder_elv", "elv_angle", "shoulder_rot", "elbow_flexion", "pro_sup", "trunk_forward",
             "trunk_lateral", "trunk_axial", "trunk_displacement_mm", "wrist_medial_mm", "wrist_forward_mm",
             "wrist_up_mm", "neck_flexion")

@@ -72,6 +72,9 @@ class TestRunnerParts(unittest.TestCase):
         self.assertEqual(s["weakness"], R.D.WEAKNESS_PROFILE)
         self.assertEqual(s["synergy"], R.D.DEFICITS["stroke"]["synergy"])
         self.assertEqual(s["synergy_mode"], "saturating")
+        e, core = R.model_kwargs("stroke", "linear-excess"), R.model_kwargs("stroke", "linear")
+        self.assertEqual((e["synergy_mode"], set(e["synergy"].values())), ("linear", {R.EXCESS_GAIN}))
+        self.assertEqual(core["synergy"], R.D.DEFICITS["stroke"]["synergy"])     # the core is untouched
         for kw in (h, s):
             self.assertEqual(kw["rim_height"], R.D.RIM_HEIGHT_FROZEN)
             self.assertEqual(kw["neck_deg"], R.D.NECK_CORE)

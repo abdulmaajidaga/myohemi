@@ -270,7 +270,7 @@ python -m myohemi.bench run my_controllers/gravity30.py --phases drink --groups 
 python -m myohemi.bench run my_controllers/gravity30.py --trials all --out gravity30_all
 
 # sensitivity only (see section 6): the saturating synergy form as well
-python -m myohemi.bench run my_controllers/gravity30.py --synergy linear saturating
+python -m myohemi.bench run my_controllers/gravity30.py --synergy linear linear-excess   # recommended: results depend on the gain (MODEL_CARD)
 
 # smoke test (section 2): one stroke trial, Drink, 2 solves -> output/bench/gravity30_quick/
 python -m myohemi.bench run my_controllers/gravity30.py --quick
@@ -282,7 +282,7 @@ python -m myohemi.bench run my_controllers/gravity30.py --quick
 | `--groups` | `stroke`, `healthy` (one or both) | `stroke` |
 | `--phases` | `pick`, `drink` | both |
 | `--trials` | `first` (one trial per subject), `all` | `first` |
-| `--synergy` | `linear`, `saturating` (stroke model only; healthy runs once with mode `none`) | `linear` |
+| `--synergy` | `linear` (core), `linear-excess` (gain 0.430, matched to the patient − control excess), `saturating` (stroke model only; healthy runs once with mode `none`) | `linear` |
 | `--jobs` | worker processes | 3 |
 | `--out` | output folder name under `output/bench/` | the controller's `NAME` |
 | `--quick` | smoke test, not a result (section 2); excludes the four selection options above | off |
