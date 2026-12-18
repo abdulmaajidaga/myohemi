@@ -383,6 +383,11 @@ validated benefit (section 6). The patients' measured columns show that the *bas
 off (shoulder about 13° high, lean −18° vs ≈ 0°). That is why you compare the change, not the absolute
 values.
 
+Check which changes survive the other synergy gain (`--synergy linear linear-excess`; committed example:
+`output/bench/gravity50_gain_check/summary.md`). For this controller the lower cost (−39% / −31%), the
+higher arm (+11 / +9.5°) and the higher hand (+40 / +21 mm) do. The lean relief (+9.8 / +0.4°) and the
+deltoid increase (+0.014 / −0.029) do not, so do not report those two as effects of the device.
+
 ### `scorecard.csv`
 
 One row per (group, trial, phase, mode). The column groups are:
@@ -457,9 +462,10 @@ In `src/myohemi/bench/controllers/`:
 | `gravity100.py` | `GravitySupport(1.0, ("shoulder_elv",))` |
 | `elbow_extension_assist.py` | `ConstantTorque({"elbow_flexion": -2.0})`: 2 N m assisting extension |
 
-Reference scores are written to `output/bench/<NAME>/` (`scorecard.csv`, `summary.md`). At the
-time of writing only `output/bench/gravity50/` (stroke, Drink, first trials, linear) is committed.
-Run the others with the same options as your controller so that you compare like with like. The
+Reference scores are written to `output/bench/<NAME>/` (`scorecard.csv`, `summary.md`). The
+committed static runs cover both groups and phases, first trials, at the core (`linear`) gain;
+`output/bench/gravity50_gain_check/` is stroke at Drink, at both gains.
+Run the reference laws with the same options as your controller so that you compare like with like. The
 related arm-support validation outputs (Ellis 2017, Prange 2009, Drink support prediction) are in
 `output/bench/validation/`, and `python -m myohemi.bench.demo` writes
 `output/bench/demo_gravity_support.csv` (one stroke trial at the sip, 0 / 50 / 100% support).

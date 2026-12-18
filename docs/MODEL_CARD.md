@@ -189,6 +189,7 @@ Outputs in `output/bench/validation/`. No parameter was fitted to these data.
 | **Prange et al. 2009**: EMG with vs without gravity compensation, reach, trunk strapped | −25 to −50% in 5 of 6 muscles; triceps unchanged | −90 to −100% (deltoid, biceps, forearm); triceps −93%; brachioradialis +43% | **Direction agrees, magnitude does not**; triceps disagrees |
 | Prange 2009: elbow at target | +5° extension | +0.4° (the wrist target allows only 1–5° of elbow change) | Not testable here |
 | **Drink sip under gravity support** | no data | arm rises 65.5 → 87.6°, lean −18.3 → −5.3°, hand 35 → 107 mm, cost −65% | **Prediction only** |
+| Same, 50% support, core gain 0.891 vs excess-matched 0.430 (7 stroke, first trials) | no data | cost −39% vs −31%; shoulder +11.1 vs +9.5°; hand +40 vs +21 mm; neck −9.8 vs −6.1°; lean +9.8 vs +0.4°; clavicular deltoid +0.014 vs −0.029 | **Cost, shoulder, hand and neck directions hold at both gains; the lean relief and the sign of the deltoid change do not** (`output/bench/gravity50_gain_check/`) |
 
 **What this means for users.** Effects of assistance on *posture* follow the model's
 effort trade-off and are plausible but only partly validated. Effects on *muscle

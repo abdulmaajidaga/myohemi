@@ -444,7 +444,9 @@ Validated scope and known limitations (status of the core model, notes/status.md
   Pick tests little; Drink: task-defined sip). No dynamics, no timing, no movement between phases.
 - Drink, stroke model vs patients: the shoulder stays ~13° too high (65.5° vs 52.5°) and the stroke
   model's trunk leans about −18° sideways (patients ≈ 0°), an escape from the linear synergy (known
-  artefact). Healthy model: hand ~24 mm low at the sip. Muscle pattern vs EMG: rank ρ 0.43; forearm activity overshoots.
+  artefact). Lean, hand and deltoid results depend on the synergy gain: also run `--synergy linear-excess`
+  and report only changes that agree.
+  Healthy model: hand ~24 mm low at the sip. Muscle pattern vs EMG: rank ρ 0.43; forearm activity overshoots.
 - Synergy: linear (core). Under Ellis et al. 2017's abduction loads its biceps drive rises with load
   where the model can hold the posture (only 0–12.5% load at the protocol's elbow 110°), more steeply
   than measured, and the model cannot hold the higher loads; the saturating mode is contradicted by Ellis 2017 and infeasible
