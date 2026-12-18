@@ -29,7 +29,6 @@ import os
 import shutil
 
 import matplotlib
-matplotlib.use("TkAgg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
@@ -264,6 +263,7 @@ def main(argv=None):
     ap.add_argument("--reference", metavar="TRIAL", help="view a labelled right-arm trial, read-only")
     ap.add_argument("--ik-dir", default=None)
     a = ap.parse_args(argv)
+    plt.switch_backend("TkAgg")      # after imports: phase_label_aid selects Agg at import
     out = get_path("output_dir")
     if a.reference:
         trials = reference_trial(a.reference, a.ik_dir or os.path.join(out, "ik4"))
