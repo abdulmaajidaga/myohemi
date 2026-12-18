@@ -1,0 +1,3 @@
+group,n,n_le_1s,n_gt_6s,n_uncensored,uncensored,n_Tmin_le_measured,n_measured_below_1s,T_meas_median,pearson_r_uncensored,spearman_rho_uncensored
+stroke,7,5,1,1,S3:3.75,4,1,1.555,,
+healthy,18,17,0,1,23:2,16,1,1.623,,
