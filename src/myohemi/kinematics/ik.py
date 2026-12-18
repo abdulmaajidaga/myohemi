@@ -400,7 +400,8 @@ def run(out_dir, subjects=None, free_girdle=True, trunk_from_plate=True):
             print(f"{t:9s} rms {row['rms_all_mm']:6.2f} mm  (s_upper {info['s_upper']:.3f}, s_fore {info['s_fore']:.3f})", flush=True)
     R = pd.DataFrame(rows)
     os.makedirs(out_dir, exist_ok=True)
-    R.to_csv(os.path.join(out_dir, "ik_report.csv"), index=False)
+    # a partial run must not replace the full report, which the acceptance limits and figures read
+    R.to_csv(os.path.join(out_dir, "ik_report_subset.csv" if subjects else "ik_report.csv"), index=False)
     return R
 
 

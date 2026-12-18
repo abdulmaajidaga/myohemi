@@ -67,3 +67,7 @@ MUJOCO_LOG.TXT
 
 # --- Literature PDFs: copyrighted, local only ---
 /pdfs/
+
+# partial IK reruns (--subjects)
+output/**/ik_report_subset.csv
+output/**/validation_subset.csv

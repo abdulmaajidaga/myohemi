@@ -137,7 +137,7 @@ def _angles(M, gh, rest, path):
 PAIRS_REZERO = {"trunk_forward_lean", "trunk_lateral_lean", "trunk_axial_rotation"}
 
 
-def compare_with_stage3(report, out_dir):
+def compare_with_stage3(report, out_dir, subset=False):
     """validate_ik's comparison (same pairs, same statistics) on this output -> validation.csv."""
     from myohemi.analysis.validate_ik import PAIRS
     rows = []
@@ -155,7 +155,7 @@ def compare_with_stage3(report, out_dir):
                              rms_diff_after_offset=np.sqrt(np.mean((dd - dd.mean()) ** 2)),
                              ik_range=np.ptp(a), landmark_range=np.ptp(b)))
     V = pd.DataFrame(rows)
-    V.round(3).to_csv(os.path.join(out_dir, "validation.csv"), index=False)
+    V.round(3).to_csv(os.path.join(out_dir, "validation_subset.csv" if subset else "validation.csv"), index=False)
     return V
 
 
@@ -200,8 +200,8 @@ def run_left(out_dir=OUT, subjects=None):
     R["acceptance"] = np.where(R.get("rest_source", pd.Series(index=R.index, dtype=object)) == "label",
                                "final", "provisional (rest window not labelled)")
     os.makedirs(out_dir, exist_ok=True)
-    R.to_csv(os.path.join(out_dir, "ik_report.csv"), index=False)
-    V = compare_with_stage3(R, out_dir)
+    R.to_csv(os.path.join(out_dir, "ik_report_subset.csv" if subjects else "ik_report.csv"), index=False)
+    V = compare_with_stage3(R, out_dir, subset=bool(subjects))
     return R, V
 
 

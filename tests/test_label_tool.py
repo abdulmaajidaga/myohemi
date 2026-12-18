@@ -26,6 +26,8 @@ class TestLabelTool(unittest.TestCase):
             try:
                 doc = T.load_labels()
                 tr = T.left_trials(os.path.join(d, "no_ik"))[:2]     # no IK: elbow panel says so
+                if not tr:
+                    self.skipTest("needs the left-arm mocap (data/kinematic)")
                 L = T.Labeller(tr, doc)
                 for k in ["shift+right"] * 10 + ["1"] + ["shift+right"] * 5 + ["2", "right", "3"]:
                     L.on_key(_Ev(k))

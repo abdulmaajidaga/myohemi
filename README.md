@@ -173,18 +173,11 @@ arm above; the motion-capture pipeline (stages 1–4) is its methods for turning
 MHH data into validation targets. **Target:** *Journal of NeuroEngineering and
 Rehabilitation*, *IEEE TNSRE*, or *PLoS Computational Biology*.
 
-Before writing:
-- [x] Check of 2024–2026 work for prior hemiparetic-arm simulations (2026-11-19,
-      literature review §1b): no prior combination; each deficit has partial precedents.
-- [ ] Verify the citations from that check (existence and content, full text)
-      and settle the novelty wording against Kopke 2021.
-- [ ] Extract the per-action strength numbers (McCrea 2003) and coupling data
-      (Dewald & Beer 2001); not reachable automatically.
-- [ ] Obtain the MHH EMG from the U-Limb Harvard Dataverse release.
-- [ ] Statistics at the subject level (n = 7 patients, 18 healthy): mixed-effects
-      models or per-subject averaging; confidence intervals and exact p-values.
-- [ ] Every number from one pinned commit.
-- [ ] Release the processed data (Zenodo DOI) and code.
+The draft is `paper/v2/` (JNER format; compile with `latexmk -pdf main.tex`). Its numbers, citations,
+consistency and novelty claims were audited on 2026-12-18 (`notes/audit_*_2026-12-18.md`), and a rerun
+from the raw files reproduced the numbers. Still open, for the authors:
+- [ ] Authors, affiliations, ethics statement, funding, competing interests.
+- [ ] Release the code (repository URL) and the processed data (Zenodo DOI), then fill in the links.
 
 The old manuscript's problems are listed above; its trunk-IK development log
 (`git show 0c1da27:paper/trunk_ik_development_log.md`) could still become a short
@@ -220,9 +213,29 @@ python -m myohemi.viz.replay S16_12_1            # -> output/renders/S16_12_1.mp
 python -m myohemi.viz.replay S16_12_1 --live     # MuJoCo viewer on the desktop
 ```
 
-`python -m myohemi.kinematics.ik --subjects S16 03` runs selected subjects.
+`python -m myohemi.kinematics.ik --subjects S16 03` runs selected subjects
+(their report goes to `ik_report_subset.csv`, so the full `ik_report.csv` is kept).
 `--no-trunk-from-plate --no-free-girdle` reproduces the single global fit with
 MyoSuite's full shoulder rhythm, for comparison.
+
+## Reproducing the paper
+
+After the stage 1-4 commands above (times on 16 cores):
+
+```bash
+python -m myohemi.kinematics.ik_left                        # left arms, mirrored, ~3 min
+python -c "from myohemi.controller.drinking import run_full; run_full()"   # -> output/posture/full_model.csv, ~1.5 h
+python -m myohemi.analysis.left_replication                 # left-arm replication, ~1.5 h (--stats-only: seconds)
+python -m myohemi.analysis.paper_stats                      # -> output/paper/paper_stats.csv
+python -m myohemi.analysis.synergy_gain_uncertainty         # synergy gain, measurement uncertainty
+python -m myohemi.analysis.synergy_excess_matched           # synergy gain, excess-matched (and with --left)
+python -m myohemi.viz.paper_figs                            # figures, tables, paper/v2/numbers.md
+cd paper/v2 && latexmk -pdf main.tex
+```
+
+These overwrite the committed results. A rerun from the raw files on 2026-12-18 changed no number at the
+paper's precision (`notes/audit_reproduction_2026-12-18.md`). The other results name their output file in
+the paper text.
 
 ## Using the test bench
 
@@ -233,7 +246,7 @@ again under your torques, and the result is compared with the same model without
 ```bash
 python -m myohemi.kinematics.ik            # once after cloning: per-trial IK results (not in git), ~4 min
 python -m myohemi.bench run my_controllers/my_law.py --quick     # smoke test, 2 solves -> output/bench/<NAME>_quick/
-python -m myohemi.bench run src/myohemi/bench/controllers/gravity50.py --phases drink   # -> output/bench/gravity50/
+python -m myohemi.bench run src/myohemi/bench/controllers/gravity50.py --phases drink --out gravity50_drink   # --out keeps the committed reference run
 python -m myohemi.bench run my_controllers/my_law.py --groups stroke healthy --jobs 6
 ```
 
@@ -246,10 +259,11 @@ to interpret results: [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md).
 ## Tests
 
 ```bash
-python -m unittest discover tests     # or: pytest tests
+python -m unittest discover tests     # or, after pip install -e .[dev]: pytest tests
 ```
 
-About 10 s. Covers the model (behaves exactly like upstream myo_sim), the cohort, the lab frame,
+About 1 min (`OMP_NUM_THREADS=1` helps; `MYOHEMI_SLOW=1` adds slow solver checks, several
+minutes). Covers the model (behaves exactly like upstream myo_sim), the cohort, the lab frame,
 the marker-name rules, the model-free angles and the IK on subject S16. Tests that
 need `data/kinematic/` are skipped without it.
 
@@ -268,7 +282,7 @@ src/myohemi/        installable package
   bench/            assist.py: exoskeleton assistance laws tau(q) for Posture(assist=...); demo.py
                     runner.py: `python -m myohemi.bench run <controller.py>` -> output/bench/<NAME>/
                     controllers/: none, gravity50, gravity100, elbow_extension_assist
-  envs/             EMPTY — the Gymnasium benchmark env
+  envs/             dynamic environment (Pick -> Drink, Gymnasium); see envs/README.md
 config/             settings.yaml, paths relative to repo root
 tests/              unittest regression tests
 notes/              decision.md — every pipeline decision and its evidence

@@ -465,6 +465,7 @@ In `src/myohemi/bench/controllers/`:
 Reference scores are written to `output/bench/<NAME>/` (`scorecard.csv`, `summary.md`). The
 committed static runs cover both groups and phases, first trials, at the core (`linear`) gain;
 `output/bench/gravity50_gain_check/` is stroke at Drink, at both gains.
+Rerunning a reference law writes over its committed run unless you give `--out`.
 Run the reference laws with the same options as your controller so that you compare like with like. The
 related arm-support validation outputs (Ellis 2017, Prange 2009, Drink support prediction) are in
 `output/bench/validation/`, and `python -m myohemi.bench.demo` writes

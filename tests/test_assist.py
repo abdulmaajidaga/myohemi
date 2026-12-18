@@ -113,6 +113,8 @@ class TestRunFullUntouched(unittest.TestCase):
         import pandas as pd
         from myohemi.controller import drinking as D
         from myohemi.utils.config import get_path
+        if not os.path.exists(os.path.join(get_path("output_dir"), "ik4", "healthy", "01_12_1.csv")):
+            self.skipTest("needs the per-trial IK: python -m myohemi.kinematics.ik")
         T = pd.read_csv(os.path.join(get_path("output_dir"), "posture", "full_model.csv"))
         row = T[(T.trial == "01_12_1") & (T.phase == "drink") & (T.group == "healthy")
                 & (T.weakness == "none")].iloc[0]

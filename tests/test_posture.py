@@ -163,12 +163,17 @@ class TestSolve(unittest.TestCase):
             return m
         H = Posture(model(False), w=1.0)
         target = H.wrist(np.radians([0, 0, 0, 80, 85, 0, 20, 0])) + np.array([0, -0.05, 0])
-        x0 = np.radians([0, 0, 0, 70, 60, 0, 40, 0])
+        # Several optima: the same starts (trunk upright and 15 deg forward) for both models, lowest
+        # cost kept. One upright start leaves the weak model in a worse, leaning-back optimum
+        # (cost 7.764 vs 7.419; decision.md 11).
+        starts = [np.radians([f, 0, 0, 70, 60, 0, 40, 0]) for f in (0, 15)]
         lean = {}
         for weak in (False, True):
-            r = Posture(model(weak), w=1.0).solve(target, x0)
-            self.assertTrue(r["ok"])
-            lean[weak] = np.degrees(r["x"][INDEPENDENT.index("trunk_forward_lean")])
+            P = Posture(model(weak), w=1.0)
+            ok = [r for r in (P.solve(target, x0) for x0 in starts) if r["ok"]]
+            self.assertTrue(ok)
+            best = min(ok, key=lambda r: r["cost"])
+            lean[weak] = np.degrees(best["x"][INDEPENDENT.index("trunk_forward_lean")])
         self.assertGreater(lean[True], lean[False] + 5.0, lean)
 
 
