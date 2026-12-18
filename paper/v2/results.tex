@@ -164,9 +164,14 @@ dynamic/static: 0.999 for 50\% and 0.996 for 100\% gravity support, 1.08 for the
 posture within 0.011$^\circ$ of the static one). With the path fixed at the unassisted plan, gravity support
 gave about half of the static change (healthy 0.59 and 0.50, stroke 0.51 and 0.43): the rest of the static
 benefit comes from the patient model changing its posture. Two of the seven stroke models (S1, S3) could not
-follow the healthy-timed movement even without a device: the weakened forearm and wrist muscles fell short
-of the required torques from about 0.15~s, received drive exceeded 1, and S3 ended 58.5~mm from the rim
-(S1's own measured Pick$\to$Drink time was 4.0~s, 2.6 times the imposed one). Against the measured
+follow the healthy-timed movement even without a device: muscles fell short of the required torques from
+about 0.15~s, received drive exceeded 1, and S3 ended 58.5~mm from the rim. Searching for the shortest
+movement time each model can follow showed that strength does not set the time in 22 of 25 models (all
+feasible at 1.0~s, including two patients measured at 2.3~s). S3 needed 3.25~s (measured 1.56~s). S1's
+path crosses a discontinuity in MyoArm's biceps long-head wrapping (path length jumping 70--90~mm between
+neighbouring postures), where no movement time is feasible; outside that stretch S1 needed about 2.25~s,
+in the direction of its measured 4.0~s (D§16). Weakness alone therefore does not predict the patients'
+movement times. Against the measured
 movement, the shoulder elevation path agreed in shape (median $r$ 0.98 healthy, 0.85 stroke; RMS 8.4 and
 17.0$^\circ$), inheriting the static endpoints' errors; the elbow did not (RMS 34--36$^\circ$), because the
 static Pick elbow is too extended and the measured elbow flexes early, which a minimum-jerk path does not.

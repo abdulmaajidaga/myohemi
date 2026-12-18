@@ -22,7 +22,7 @@ Update this page when a result changes.
 - Healthy hand 24 mm low at the sip: explained (`check_sip_hand_height`): the free neck bows the head ~20° (healthy people tilt it back ~30°, Nakatake 2023). Kept free (no angle chosen by fit); paper discussion updated.
 - Strength ratio: investigated (`check_elbow_strength`): upstream MyoArm extends weakly (healthy ext/flex 0.41 vs 0.71–0.90); with TRIlong passive force on shoulder rotation it explains most of the Ellis failure. Not changed (upstream model; moment-arm check against Murray 2000 pending).
 - Left-arm replication cohort (6 more patients after excluding perinatal S6, S18): mirrored, IK done (`output/ik4_left/`), analysis plan pre-registered (decision.md §17). **Blocked on hand labelling of Pick/Drink frames: see `docs/LEFT_ARM_LABELLING.md`.**
-- A dynamic patient that predicts timing (design C): design note `notes/design_C.md` (C2 duration diagnostic first, then free-time trajectory optimisation).
+- A dynamic patient that predicts timing (design C): note `notes/design_C.md`. C2 done: strength does not set movement time in 22/25 models, so weakness alone does not predict the durations; C1 not warranted yet by the note's own rule. **New MyoArm artefact:** BIClong's wrapping jumps 70–90 mm on the plan path of three large-scaled subjects (S1, S3, 23), making S1's path infeasible (decision.md §16). Not modified (user decision: MyoArm stays upstream); affects design B for those subjects.
 - Paper: BCa / permutation intervals, propagated synergy-gain uncertainty; sketch2017 citation check; authors and declarations.
 
 ## End goal (2026-12-16)
