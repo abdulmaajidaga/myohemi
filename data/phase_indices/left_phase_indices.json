@@ -1,0 +1,157 @@
+{
+    "_README": "Pick, Drink, Place frame per trial (0-based frame index, 200 Hz), filled by hand following docs/LEFT_ARM_LABELLING.md. Copy to left_phase_indices.json before filling; keep this template all-null.",
+    "_excluded_from_cohort": {
+        "S6": "perinatal stroke (time since stroke 41.8 y = age 41.8 y): a developing brain reorganises unlike an adult's",
+        "S18": "perinatal stroke (time since stroke 25.9 y = age 25.9 y): a developing brain reorganises unlike an adult's"
+    },
+    "02_12_1.csv": [
+        357,
+        678,
+        1055
+    ],
+    "02_12_3.csv": [
+        187,
+        406,
+        767
+    ],
+    "02_12_4.csv": [
+        150,
+        417,
+        781
+    ],
+    "10_12_2.csv": [
+        165,
+        362,
+        798
+    ],
+    "10_12_3.csv": [
+        231,
+        402,
+        792
+    ],
+    "10_12_4.csv": [
+        192,
+        404,
+        671
+    ],
+    "S2_12_1.csv": [
+        236,
+        468,
+        706
+    ],
+    "S2_12_2.csv": [
+        265,
+        481,
+        776
+    ],
+    "S2_12_3.csv": [
+        224,
+        434,
+        692
+    ],
+    "S18_12_1.csv": [
+        283,
+        504,
+        729
+    ],
+    "S18_12_2.csv": [
+        341,
+        561,
+        838
+    ],
+    "S18_12_3.csv": [
+        350,
+        583,
+        836
+    ],
+    "S20_12_1.csv": [
+        1391,
+        2033,
+        2441
+    ],
+    "S20_12_2.csv": [
+        865,
+        1274,
+        1628
+    ],
+    "S20_12_3.csv": [
+        816,
+        1175,
+        1631
+    ],
+    "S21_12_1.csv": [
+        563,
+        1032,
+        1474
+    ],
+    "S21_12_2.csv": [
+        480,
+        958,
+        1377
+    ],
+    "S21_12_3.csv": [
+        406,
+        824,
+        1309
+    ],
+    "S6_12_1.csv": [
+        333,
+        575,
+        868
+    ],
+    "S6_12_2.csv": [
+        323,
+        575,
+        893
+    ],
+    "S6_12_3.csv": [
+        258,
+        472,
+        757
+    ],
+    "S7_12_1.csv": [
+        308,
+        563,
+        869
+    ],
+    "S7_12_2.csv": [
+        430,
+        666,
+        935
+    ],
+    "S7_12_3.csv": [
+        338,
+        574,
+        886
+    ],
+    "S8_12_1.csv": [
+        564,
+        1065,
+        1664
+    ],
+    "S8_12_2.csv": [
+        563,
+        994,
+        1481
+    ],
+    "S8_12_3.csv": [
+        683,
+        1101,
+        1525
+    ],
+    "S9_12_1.csv": [
+        619,
+        1080,
+        1468
+    ],
+    "S9_12_2.csv": [
+        442,
+        851,
+        1282
+    ],
+    "S9_12_3.csv": [
+        368,
+        731,
+        1123
+    ]
+}
