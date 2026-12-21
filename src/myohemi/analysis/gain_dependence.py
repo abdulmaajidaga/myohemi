@@ -43,7 +43,7 @@ def main():
     R = pd.read_csv(os.path.join(OUT, "specification_curve_runs.csv"), dtype={"subject": str, "trial": str})
     R = R[(R.cfg_group == "stroke") & (R.cfg_axis == "elevation") & (R.cfg_weakness == "dewald")
           & (R.cfg_neck.astype(str) == "free") & (R.cfg_wrist == "held") & (R.cfg_drink == "sip")
-          & (R.cfg_target.astype(float).isin([0.77, 0.85, 0.94]))]
+          & (pd.to_numeric(R.cfg_target, errors="coerce").isin([0.77, 0.85, 0.94]))]   # healthy rows: "-"
     first = set(D.cohort_trials("stroke", first_only=True))
     R = R[R.trial.isin(first)].copy()
     R["arm_to_vertical"] = [arm_to_vertical(r) for _, r in R.iterrows()]
