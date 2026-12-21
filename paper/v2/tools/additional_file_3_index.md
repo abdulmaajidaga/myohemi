@@ -25,7 +25,7 @@ Numbers given only in the text, by section (paths under `output/`):
 | Section | File(s) |
 |---|---|
 | Methods, calibration (effort weight, trunk factor, leave-one-out) | `posture/calib/healthy_first_w*_tf*.csv`, `posture/calib/loo.csv` |
-| Methods, rim height and head | `posture/calib/rim_healthy_first_rim*.csv`, `posture/calib/rim_loo.csv`, `posture/calib/rim_neck_free/` |
+| Methods, rim height | `posture/calib/rim_healthy_first_rim*.csv`, `posture/calib/rim_loo.csv` |
 | Methods, co-contraction gain | `posture/calib/cocontraction_grid*.csv`, `emg_audit/cocontraction_task12{,_subjects}.csv` |
 | Methods, certification of the optima | `paper/certify_optima.csv` |
 | Results, measured kinematics | `ik4/ik_report.csv`, `ik4/validation.csv`, `paper/paper_stats.csv` |
@@ -54,6 +54,9 @@ replaced (Additional file 2 gives the date and reason of each):
 - `output/posture/superseded/`: earlier full-model runs (for example the McCrea weakness profile);
 - `output/posture/calib/rim_first_try/`: the first rim-height grid, not usable (Additional file 2, §13);
 - `output/posture/calib/rim_neck_m31/`: the rim grid with the head held at −31.3° (Additional file 2, §14).
+- `output/posture/calib/rim_neck_free/`: the first neck-free rim grid (2026-11-27, without co-contraction;
+  Additional file 2, §13), replaced by the refit with the core model of 2026-12-01 in `output/posture/calib/`
+  (§14; postures within 0.1° and 1 mm; leave-one-out 16 instead of 15 of 18).
 
 ## 3. Columns a reader could misread
 

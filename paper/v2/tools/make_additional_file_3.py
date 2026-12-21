@@ -26,7 +26,7 @@ OUT = os.path.join(ROOT, "paper", "v2", "upload", "additional_file_3.zip")
 INDEX = os.path.join(ROOT, "paper", "v2", "tools", "additional_file_3_index.md")
 NUMBERS = os.path.join(ROOT, "paper", "v2", "numbers.md")
 SUPERSEDED = ("output/posture/superseded/", "output/posture/calib/rim_first_try/",
-              "output/posture/calib/rim_neck_m31/")
+              "output/posture/calib/rim_neck_m31/", "output/posture/calib/rim_neck_free/")
 
 
 def git(*args, binary=False):
