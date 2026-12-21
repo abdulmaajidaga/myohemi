@@ -38,10 +38,10 @@ provide arm models with dozens of muscles, and predictive simulation of healthy
 reaching is established~\citep{alborno2020}. In gait, hemiparesis has been simulated
 predictively~\citep{johnson2022}, exoskeleton assistance has been planned on
 impairment-based simulations~\citep{akbas2019}, and exoskeleton controllers have been
-learned entirely in simulation~\citep{luo2024}. For the arm, simulation has been used to
-study human--robot interaction~\citep{green2022}, to assess spasticity with a
-robot~\citep{yu2025} and to train exoskeleton controllers on a model with
-spasticity~\citep{chavarrias2025}, and open MyoSuite frameworks now pair musculoskeletal
+learned entirely in simulation~\citep{luo2024}, including a knee exoskeleton controller trained on a
+model with spasticity~\citep{chavarrias2025}. For the arm, simulation has been used to
+study human--robot interaction~\citep{green2022} and to assess elbow spasticity with a
+robot~\citep{yu2025}, and open MyoSuite frameworks now pair musculoskeletal
 models with simulated assistive devices~\citep{tan2025myoassist,robbins2026myoassist}, so
 far with unimpaired models. Models of the stroke-impaired arm itself are fewer, and those
 we found fall short for controller testing in one of four ways. \citet{kopke2021} reproduced paretic
@@ -74,7 +74,7 @@ Fugl-Meyer (hand items plus three arm items) that cannot be mapped onto the
 therefore be expected to reproduce the direction of the patients' changes before it
 reproduces their size. We treat that as a result to report rather than a gap to
 tune away: no parameter is fitted to the patients against which the model is judged
-(the structural choices made during development are listed in Supplement~S1).
+(the structural choices made during development are listed in Additional file~1, Table~\ref{tab:s1}).
 
 The patient also has to be simulated as an agent that chooses how to move. The
 reserve of joint torque has been proposed as a determinant of movement

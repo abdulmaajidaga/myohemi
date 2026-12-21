@@ -5,7 +5,7 @@
 \usepackage{lmodern,microtype}
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
-\usepackage{booktabs,multirow}
+\usepackage{booktabs,multirow,array}
 \usepackage[margin=25mm]{geometry}
 \usepackage[authoryear,round]{natbib}
 \usepackage{hyperref}
@@ -32,10 +32,11 @@ as an open test bench for upper-limb exoskeleton controllers}
 \input{conclusion}
 
 \section*{List of abbreviations}
-CI: confidence interval; BCa: bias-corrected and accelerated (bootstrap); CMC: computed muscle control;
-EMG: electromyography; FMA(-UE): Fugl-Meyer assessment (upper extremity); IK: inverse kinematics; MHH:
-Hannover Medical School (Medizinische Hochschule Hannover) subset of the U-Limb database; PCSA:
-physiological cross-sectional area; RMS: root mean square.
+BCa: bias-corrected and accelerated (bootstrap); CI: confidence interval; EMG: electromyography;
+FMA(-UE): Fugl-Meyer assessment (upper extremity); IK: inverse kinematics; L-BFGS-B: limited-memory
+Broyden--Fletcher--Goldfarb--Shanno algorithm with bounds; MHH: Hannover Medical School (Medizinische
+Hochschule Hannover) subset of the U-Limb database; PCSA: physiological cross-sectional area; RMS: root
+mean square; SD: standard deviation; SLSQP: sequential least-squares programming.
 
 \section*{Declarations}
 \subsection*{Ethics approval and consent to participate}
@@ -46,8 +47,9 @@ described in that publication. [Authors: confirm whether a local ethics statemen
 Not applicable.
 \subsection*{Availability of data and materials}
 Code, model and bench: [repository URL and release DOI to be added by the authors]. The decision log
-(\texttt{notes/decision.md}) is part of the repository and is provided as Additional file~2. Processed
-kinematic targets: [Zenodo DOI to be added]. The MHH recordings are part of the U-Limb
+(\texttt{notes/decision.md}) is part of the repository and is provided as Additional file~2. The analysis
+output tables from which every reported number, table and figure is computed are provided as Additional
+file~3. Processed kinematic targets: [Zenodo DOI to be added]. The MHH recordings are part of the U-Limb
 database~\citep{averta2021ulimb}.
 \subsection*{Competing interests}
 [To be completed by the authors.]
@@ -61,12 +63,25 @@ database~\citep{averta2021ulimb}.
 \bibliographystyle{plainnat}
 \bibliography{references_v2}
 
+\section*{Additional files}
+\noindent\textbf{Additional file 1} (PDF). Supplementary tables S1--S3. S1: structural choices made
+during model development, with their dates, reasons and whether the patient comparison was visible; S2:
+stroke $-$ healthy differences for every measure; S3: robustness of the group statistics (BCa intervals,
+exact permutation and Holm-adjusted $p$ values).
+
+\smallskip\noindent\textbf{Additional file 2} (PDF). Decision log. Every modelling and analysis choice,
+from the raw marker files to the posture model and the bench, with its evidence and date; cited in the
+text as ``Additional file~2, §$n$''.
+
+\smallskip\noindent\textbf{Additional file 3} (ZIP of CSV files). Source data. The analysis output
+tables from which the reported numbers, tables and figures are computed.
+
 \clearpage
 \appendix
 \renewcommand{\thesection}{S\arabic{section}}
 \setcounter{table}{0}
 \renewcommand{\thetable}{S\arabic{table}}
 \renewcommand{\theHtable}{S\arabic{table}}
-\section*{Supplementary material}
+\section*{Additional file 1: supplementary tables S1--S3}
 \input{supplement_S1_history}
 \end{document}

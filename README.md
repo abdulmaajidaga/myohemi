@@ -62,9 +62,9 @@ folder names are dominant / tested limb (confirmed against the protocol paper).
 | `data/audit.py` | Stage 1. Measures the raw data: cohort, gaps, chest plate, noise. |
 | `data/preprocess.py` | Stage 2. Raw markers with no filter or interpolation; marker names assigned by position; `ELB_M` rebuilt by rigid body where needed. |
 | `kinematics/landmark_angles.py` | Stage 3. Model-free joint angles from landmarks: the independent reference. |
-| `kinematics/ik.py` | Stage 4. IK on MyoSuite's MyoArm, scaled and calibrated per subject. 70 trials (cohort), marker RMS 5.2 mm healthy / 4.4 mm stroke; agrees with stage 3 at r = 0.99–1.00 (trunk, elbow) and 0.99 (shoulder elevation). |
+| `kinematics/ik.py` | Stage 4. IK on MyoSuite's MyoArm, scaled and calibrated per subject. 70 trials (cohort), marker RMS 5.2 mm healthy / 4.4 mm stroke; agrees with stage 3 at r = 0.98–1.00 (trunk, elbow) and 0.98 healthy / 0.95 stroke (shoulder elevation), means of subject r (`output/ik4/validation.csv`; paper Table 1). |
 | `viz/replay.py` | Renders the IK motion on MyoArm (MP4 or live MuJoCo viewer). |
-| `paper/` | Manuscript. **Rejected from Journal of Biomechanics.** Every number in it came from the old pipeline (below). |
+| `paper/` | `paper/main.tex`: the trunk-IK manuscript **rejected from Journal of Biomechanics**; every number in it came from the old pipeline (below). The current manuscript is `paper/v2/`. |
 | `impairment/weakness.py` | Phase 1, mechanism 1 of 4. Group-specific weakness as muscle loss (peak force) or reduced neural drive (activation ceiling, a MyoSuite excitation stage); muscle groups derived from each model's moment arms. Works on the vendored MyoArm and MyoSuite 3.1's own arm env. |
 | `impairment/cocontraction.py` | Phase 1, mechanism 2 of 4. Antagonist co-activation proportional to agonist drive, plus a tonic floor, as a MyoSuite excitation stage. |
 | `data/emg.py`, `analysis/cocontraction_emg.py` | EMG reader, quality audit, all-task normalisation; co-contraction measured per subject (elbow CCI 0.40 healthy vs 0.74 stroke, p = 0.010). |
@@ -76,7 +76,7 @@ folder names are dominant / tested limb (confirmed against the protocol paper).
 | `controller/drinking.py` | Pick (measured wrist target) and Drink (task-defined sip: lips on the glass rim) per trial; `DEFICITS` = the core model, `EXTENSIONS["grip"]` = contact grip + grip → wrist coupling (switchable); `run_full` → `output/posture/full_model.csv`. |
 | `controller/calibrate.py`, `controller/grasp.py` | Calibrations (healthy grid, co-contraction and synergy gains, Ellis et al. 2007 dual task, grip → wrist gains, friction sensitivity); power grasp of the glass (extension). |
 | `analysis/emg_pattern.py`, `analysis/drink_diagnostic.py` | Model vs MHH EMG (stroke / healthy per channel); why the model does not lower the arm at Drink. |
-| `envs/` | **Empty.** |
+| `envs/` | Dynamic environment (Pick → Drink; Gymnasium): computed muscle control on the posture solver's inner problem; `python -m myohemi.bench run-dynamic <controller.py>`. See `src/myohemi/envs/README.md`. |
 
 **Where the model stands against the data, what is open and what is parked:
 [`notes/status.md`](notes/status.md).** **Every decision, with its evidence, is in
@@ -154,10 +154,10 @@ Add the deficits; keep the controller fixed; test whether the simulated motion
 moves to the stroke data. Per-deficit ablation (which mechanism explains which
 feature). Report per subject; with 7 patients, leave-one-subject-out.
 - **Kinematics** (have): shoulder elevation, trunk lean, elbow, pronation, timing.
-- **EMG** (to obtain): the MHH release includes 12 muscles at 2 kHz (deltoid, biceps,
+- **EMG** (used): the MHH release includes 12 muscles at 2 kHz (deltoid, biceps,
   triceps, brachioradialis, pronator teres, wrist and finger flexors/extensors). It
-  validates synergy and co-contraction directly. Check that it matches the
-  kinematics subjects and is synchronised.
+  covers 14 of the healthy subjects and all 7 patients and is not synchronised with the
+  kinematics, so it is used only as per-subject activation patterns (paper §2.1, §3.4).
 
 **Limits to state up front:** one task; one chronic patient group, scored on a 20-point partial FMA (16–20) that does not map to the standard scale, plus healthy,
 so other severities are not validated; the model was developed on
@@ -275,7 +275,10 @@ src/myohemi/        installable package
   kinematics/       functional.py (SCoRE/SARA), landmark_angles.py (stage 3), ik.py (stage 4)
   models/           myoarm.py: myo_sim MyoArm (pinned), loaded in code + trunk base for the IK; per-subject scaling
                     seated.py: seated model for the controller
-  analysis/         elbow_limit_check.py, validate_ik.py
+  controller/       posture.py (static posture solver), drinking.py (Pick/Drink per trial, run_full),
+                    calibrate.py (healthy calibration, deficit gains), effort.py, grasp.py (extension)
+  analysis/         validate_ik.py, paper_stats.py (paper tables), left_replication.py, synergy_*.py,
+                    bench_validation_*.py (Ellis 2017, Prange 2009), check_*.py, dynamic_checks.py, ...
   viz/              replay.py (render IK motion on MyoArm)
   utils/            config loader
   impairment/       weakness.py, cocontraction.py (MyoSuite excitation stages)
@@ -286,7 +289,7 @@ src/myohemi/        installable package
 config/             settings.yaml, paths relative to repo root
 tests/              unittest regression tests
 notes/              decision.md — every pipeline decision and its evidence
-paper/              rejected trunk-IK manuscript (LaTeX + figures)
+paper/              v2/: current manuscript; main.tex: rejected trunk-IK manuscript
 data/               source mocap (gitignored) + phase_indices/ (tracked)
 output/             generated results; small tables tracked, per-frame files not
 ```

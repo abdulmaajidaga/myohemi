@@ -15,7 +15,7 @@ needs to know where the model's behaviour is, and is not, anchored in patient da
 \subsection{What the model gets right}
 The lower shoulder and hand are not robust to every structural choice: during development a synergy
 triggered by the moment about the thorax's anterior axis raised the stroke model's shoulder by
-26.6$^\circ$ instead (Supplement S1). With the final structure, neither deficit alone lowers the shoulder:
+26.6$^\circ$ instead (Additional file~1, Table~\ref{tab:s1}). With the final structure, neither deficit alone lowers the shoulder:
 weakness alone and the synergy alone both raise it (83.5 and 81.0$^\circ$ vs 73.4$^\circ$ without deficits),
 and only their combination lowers it (65.5$^\circ$), with bimodal solutions across patients. The lowering
 is thus an interaction of weakness and coupling rather than the effect of either. Earlier arm simulations
@@ -63,12 +63,12 @@ because each adjustment would be fitted to the validation data.
 
 \paragraph{The head bows instead of tilting back.} The healthy hand is 24~mm too low at the sip because
 the free neck flexes the head by about 20$^\circ$, lowering the lips by 35~mm; marker, shoulder-centre,
-girdle and trunk terms together contribute about 1~mm, and the bias does not depend on body size (D§15).
+girdle and trunk terms together contribute about 1~mm, and the bias does not depend on body size (Additional file~2, §15).
 Healthy people tilt the head back by about 30$^\circ$ between sitting and sipping~\citep{nakatake2023}, the
 opposite sign.
-Holding the head at that measured extension made the healthy arm postures unreachable (D§13), and holding
-it upright reverses the hand bias (from $-16$ to $+12$~mm) and raises the shoulder 4$^\circ$ further from the
-data (D§15);
+Holding the head at that measured extension made the healthy arm postures unreachable (Additional file~2, §13), and holding
+it upright reverses the hand bias (each subject's first trial: from $-16$ to $+12$~mm) and raises the shoulder 4$^\circ$ further from the
+data (Additional file~2, §15);
 we kept the neck free rather than choose an angle by fit. Bowing the head is, like the trunk lean, a way a
 static effort cost lowers the arm's load. It does not cancel in the stroke $-$ healthy comparison: the stroke
 model bows the head 17$^\circ$ more, so part of its lower hand comes from the head rather than the arm.
@@ -85,8 +85,8 @@ bench should be read for direction only.
 \paragraph{The arm cannot hold Ellis's loads.} At 90$^\circ$ abduction the model has no static
 equilibrium from 25\% of maximal abduction load at the protocol's elbow angle (37.5\% with the
 elbow at 70$^\circ$), where patients still held the posture.
-The stroke model's elbow extension/flexion strength ratio (0.29) is about half that measured in an
-earlier cohort of the same laboratory (0.63;~\citealp{ellis2007}); the cause is upstream MyoArm: its healthy
+The stroke model's elbow extension/flexion strength ratio (0.29) is about half that measured by
+\citet{ellis2007} in an earlier cohort of the same laboratory (0.63); the cause is upstream MyoArm: its healthy
 ratio is 0.41 (flexion 83~N\,m, extension 34~N\,m at Dewald's posture) against 0.73--0.75 in the
 non-paretic arms of \citet{dewald2001}, about 0.73 in healthy controls~\citep{mccrea2003} and 0.71--0.90 in
 healthy adult norms~\citep{danneskiold2009}, while the weakness factors reproduce Dewald's patients' ratios.
@@ -102,7 +102,7 @@ rotation: MyoArm routes it with a rotation moment arm of 21--35~mm against 5--8~
 10~N\,m at Ellis's posture against 2.7~N\,m in MoBL-ARMS and 3.7--4.3~N\,m of passive torque measured at
 the end of internal rotation in young baseball pitchers~\citep{yoshida2023}, beyond what the weakened
 internal rotators supply. In a separate search for the largest load the model can hold, expressed as a
-fraction of its own maximal abduction torque, halving that passive force raises it from 17 to 29\% and
+fraction of its own maximal abduction torque, halving the long head's passive force raises it from 17 to 29\% and
 removing the synergy to 32\%, and neither change reaches the 50\% the patients held. The Ellis failure is
 therefore mainly a strength and passive-tissue limit of MyoArm at 90$^\circ$ abduction, not evidence against
 the synergy's form.
@@ -130,7 +130,7 @@ its elbow flexors.
 Earlier stroke arm models studied one deficit, or a coupling between two, in isometric or planar
 settings~\citep{kopke2021,sketch2017}, or fitted per-patient impairment factors to a planar six-muscle arm
 compared with patients' hand paths~\citep{asghari2018}; spasticity models cover a single joint, for
-robot-assisted assessment~\citep{yu2025} or for training exoskeleton controllers~\citep{chavarrias2025}.
+robot-assisted assessment of the elbow~\citep{yu2025} or for training knee exoskeleton controllers~\citep{chavarrias2025}.
 In gait, predictive simulation of hemiparesis~\citep{johnson2022} and impairment-based exoskeleton
 assistance~\citep{akbas2019} are established, and exoskeleton controllers have been learned entirely in
 simulation~\citep{luo2024}. Open frameworks now simulate people with assistive devices in
@@ -146,7 +146,7 @@ The patient model is static and covers two instants of one task; the dynamic env
 along a prescribed path with healthy timing. The validation cohorts are small (7 right-arm and 6 left-arm
 patients, scored 14--20 of 20 on the partial FMA), the left-arm comparison has no matched controls, and the
 deficits come from a cohort scored on a different scale (17--56 of 66 on the FMA-UE). Model development was
-not blind to the right-arm comparison (Supplement~S1), and the primary measure was chosen for its large
+not blind to the right-arm comparison (Additional file~1, Table~\ref{tab:s1}), and the primary measure was chosen for its large
 measured difference. The predictions describe groups, not individuals: differences between subjects are
 not tracked. The synergy gain, anchored on one elbow measurement and applied to the forearm and hand as
 well, changes both the size of the effect and the model's errors. The stroke model under-represents the

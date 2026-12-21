@@ -1,0 +1,22 @@
+% Additional file 1 (standalone). Build: pdflatex additional_file_1.tex (twice).
+% The same supplement is appended to main.tex for review; at submission, remove it from main.tex and
+% resolve main.tex's references to Tables S1--S3 with xr-hyper (see review_r3/submission_checklist.md).
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,multirow,array}
+\usepackage[margin=25mm]{geometry}
+\usepackage{hyperref}
+\renewcommand{\thesection}{S\arabic{section}}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\theHtable}{S\arabic{table}}
+\begin{document}
+\noindent{\Large\bfseries Additional file 1: supplementary tables S1--S3}
+
+\medskip\noindent A stroke-impaired musculoskeletal arm, evaluated against drinking kinematics, as an open
+test bench for upper-limb exoskeleton controllers.
+\input{supplement_S1_history}
+\end{document}
