@@ -211,12 +211,13 @@ DEWALD_POSE = {"elv_angle": 0, "shoulder_elv": 80, "elbow_flexion": 90}
 DEWALD_SECONDARY = {"healthy": 0.44, "stroke": 0.85}
 
 
-def secondary_elbow_flexion(m, synergy=None, cocontraction=None, pose=DEWALD_POSE):
+def secondary_elbow_flexion(m, synergy=None, cocontraction=None, pose=DEWALD_POSE, axis="elevation"):
     """Dewald & Beer's test on the model: maximal shoulder abduction (every muscle with an
     abduction moment fully commanded, the others not), the coupled drive clipped at 1 as in the
     excitation stages, chained synergy -> co-contraction, the synergy with posture-dependent
     weights (as in the posture solver); returns the elbow flexion torque then / the subject's own
-    maximal elbow-flexion torque (with the same coupling), and the torques (Nm)."""
+    maximal elbow-flexion torque (with the same coupling), and the torques (Nm). axis: the synergy's
+    trigger axis (PostureSynergy; "anterior" for the review R3 specification curve, decision.md 18)."""
     import mujoco
     from myohemi.controller.drinking import coupling_matrix_for
     from myohemi.impairment.strength import _active_force, _muscles
@@ -238,7 +239,7 @@ def secondary_elbow_flexion(m, synergy=None, cocontraction=None, pose=DEWALD_POS
             if n in pose:
                 d.qpos[m.jnt_qposadr[j]] = np.radians(pose[n])
         mujoco.mj_forward(m, d)
-        C = PostureSynergy(m, synergy).matrix(d)
+        C = PostureSynergy(m, synergy, axis=axis).matrix(d)
     def chain(u, Csyn):
         a = np.clip(u + Csyn[np.ix_(mus, mus)] @ u, 0.0, 1.0)     # synergy stage (order 60)
         return np.clip(a + Ccc[np.ix_(mus, mus)] @ a, 0.0, 1.0)   # then co-contraction (order 70)
@@ -248,6 +249,43 @@ def secondary_elbow_flexion(m, synergy=None, cocontraction=None, pose=DEWALD_POS
     # commanded, through the same coupling (no abduction effort, so no synergy drive)
     tau_elb_max = float(elb @ chain((elb > 0).astype(float), np.zeros_like(C)))
     return tau_elb / tau_elb_max, dict(abduction=tau_abd, elbow=tau_elb, elbow_max=tau_elb_max)
+
+
+def secondary_elbow_flexion_free(m, cocontraction=None, pose=DEWALD_POSE, hold_other=False):
+    """Dewald & Beer's test with every muscle free (review R3 T2, decision.md 18): the voluntary command
+    u in [0, 1] that maximises the shoulder abduction moment, solved as a linear programme, the received
+    drive (I + C_cc) u <= 1, no synergy. hold_other: also hold the shoulder's flexion-extension and
+    rotation moments at 0 ("pure" abduction). Ties among the maximisers are broken by the least total
+    command (second LP). Returns the elbow flexion torque / maximal elbow flexion (as
+    secondary_elbow_flexion) and the torques (Nm) and the commanded muscles."""
+    import mujoco
+    from scipy.optimize import linprog
+    from myohemi.controller.drinking import coupling_matrix_for
+    from myohemi.impairment.strength import _active_force, _muscles
+    from myohemi.impairment.weakness import actions
+    mus = _muscles(m)
+    A, F = actions(m, [pose]), _active_force(m, pose)
+    act = {k: A[k][mus] * F[mus] for k in ("abd", "flex", "introt", "elbow_flexion")}
+    Ccc = coupling_matrix_for(m, cocontraction)
+    M = np.eye(len(mus)) + (np.zeros((len(mus), len(mus))) if Ccc is None else Ccc[np.ix_(mus, mus)])
+    abd, elb = act["abd"] @ M, act["elbow_flexion"] @ M          # per unit command
+    eq = (np.vstack([act["flex"] @ M, act["introt"] @ M]), np.zeros(2)) if hold_other else (None, None)
+    bounds = [(0.0, 1.0)] * len(mus)
+    r1 = linprog(-abd, A_ub=M, b_ub=np.ones(len(mus)), A_eq=eq[0], b_eq=eq[1], bounds=bounds, method="highs")
+    if not r1.success:
+        raise RuntimeError(r1.message)
+    best = -r1.fun
+    r2 = linprog(np.ones(len(mus)), A_ub=np.vstack([M, -abd]), b_ub=np.r_[np.ones(len(mus)), -best * (1 - 1e-9)],
+                 A_eq=eq[0], b_eq=eq[1], bounds=bounds, method="highs")
+    u = r2.x if r2.success else r1.x
+    a = M @ u
+    names = [mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_ACTUATOR, int(i)) for i in mus]
+    chain = lambda v: np.clip(v + (M - np.eye(len(mus))) @ np.clip(v, 0, 1), 0.0, 1.0)
+    tau_elb_max = float(act["elbow_flexion"] @ chain((act["elbow_flexion"] > 0).astype(float)))
+    return float(act["elbow_flexion"] @ a) / tau_elb_max, dict(
+        abduction=float(act["abd"] @ a), elbow=float(act["elbow_flexion"] @ a), elbow_max=tau_elb_max,
+        flexion=float(act["flex"] @ a), rotation=float(act["introt"] @ a),
+        commanded={n: round(float(v), 4) for n, v in zip(names, u) if v > 1e-6})
 
 
 def calibrate_synergy(targets=("elbow_flexor", "forearm_supinator", "wrist_flexor"), k_cc=None, profile="mccrea"):

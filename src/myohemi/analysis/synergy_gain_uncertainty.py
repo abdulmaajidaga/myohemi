@@ -32,17 +32,21 @@ MEASURES = ("shoulder_elv", "elv_angle", "shoulder_rot", "elbow_flexion", "pro_s
             "wrist_up_mm", "neck_flexion")
 
 
-def gain_for(target):
+def gain_for(target, profile=None, axis="elevation"):
     """Synergy gain reproducing a paretic secondary elbow flexion `target` (calibrate_synergy's procedure,
     with the core model's weakness profile and co-contraction), and the fraction reached. The test has a
     ceiling: once the coupled drive is clipped at 1 the fraction stops rising (0.954 on the core model).
-    A target above it returns the smallest gain that reaches the ceiling (the closest the model gets)."""
+    A target above it returns the smallest gain that reaches the ceiling (the closest the model gets).
+    profile: weakness profile ("dewald", "mccrea"; default the core D.WEAKNESS_PROFILE; "none" = the
+    unweakened model, as for Dewald's controls); axis: the synergy's trigger axis (decision.md 18)."""
     from myohemi.impairment.strength import apply_strength, fit_strength
     from myohemi.models.seated import seated_model
     m = seated_model()
-    apply_strength(m, fit_strength(m, profile=D.WEAKNESS_PROFILE)[0])
+    profile = D.WEAKNESS_PROFILE if profile is None else profile
+    if profile != "none":
+        apply_strength(m, fit_strength(m, profile=profile)[0])
     syn, cc = D.DEFICITS["stroke"]["synergy"], D.DEFICITS["stroke"]["cocontraction"]
-    frac = lambda k: C.secondary_elbow_flexion(m, {t: k for t in syn}, cc)[0]
+    frac = lambda k: C.secondary_elbow_flexion(m, {t: k for t in syn}, cc, axis=axis)[0]
     ceiling = frac(3.0)
     if target < ceiling:
         k = brentq(lambda k: frac(k) - target, 0.0, 3.0, xtol=1e-6)

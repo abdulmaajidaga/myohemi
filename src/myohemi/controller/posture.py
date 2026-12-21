@@ -95,8 +95,19 @@ class Posture:
 
     def __init__(self, m, w=1.0, free_wrist=False, weights=None, trunk_passive=True, wrist_passive=False,
                  fixed=None, coupling=None, synergy=None, grasp=None, glass_load=0.0, friction=None, assist=None,
-                 synergy_mode="linear", synergy_params=None, drive_cap=False):
-        """drive_cap: constrain the drive each muscle receives through the coupling chain to at most
+                 synergy_mode="linear", synergy_params=None, drive_cap=False, synergy_axis="elevation",
+                 reserve="core", reserve_eps=0.01, passive_cost="quadratic", moment_arm_scale=None):
+        """Review R3 sensitivities (decision.md 18; defaults = the core model, bit-identical):
+        synergy_axis: trigger axis of the posture-dependent synergy (PostureSynergy(axis=...)):
+        "elevation" (core) or "anterior" (the superseded thorax-anterior axis).
+        reserve: activation cost f(u) = u^2 + w r(u): "core" r = u/(1-u) (slope w at u = 0);
+        "zero_slope" r = u^2/(1-u); "smooth" r = (sqrt(u^2 + eps^2) - eps)/(1-u), eps = reserve_eps.
+        passive_cost: price of the passive trunk / neck moments: "quadratic" (core, c (tau/tau_max)^2,
+        zero slope at 0) or "active" (c f(|tau|/tau_max), as the torque actuator acting that way).
+        moment_arm_scale: {(actuator, joint): factor} on that muscle's moment arm about that joint in
+        the statics (its active and passive moment; its length, hence its force, unchanged).
+
+        drive_cap: constrain the drive each muscle receives through the coupling chain to at most
         1 (Mc u <= 1, muscle rows with off-diagonal coupling), as a constraint of the inner problem
         (decision.md 15 'Received drive <= 1'). The uncapped optimum is computed first; only if it
         violates the cap is the problem re-solved with the constraint, so where the cap is inactive
@@ -172,7 +183,20 @@ class Posture:
         self.synergy = None
         if synergy:
             from myohemi.impairment.synergy import PostureSynergy
-            self.synergy = PostureSynergy(m, synergy)
+            self.synergy = PostureSynergy(m, synergy, axis=synergy_axis)
+        if reserve not in ("core", "zero_slope", "smooth"):
+            raise ValueError(f"reserve must be 'core', 'zero_slope' or 'smooth', not {reserve!r}")
+        if passive_cost not in ("quadratic", "active"):
+            raise ValueError(f"passive_cost must be 'quadratic' or 'active', not {passive_cost!r}")
+        if reserve != "core" and grasp:
+            raise NotImplementedError("reserve variants written for the point-mass glass only")
+        self.reserve, self.reserve_eps, self.passive_cost = reserve, float(reserve_eps), passive_cost
+        self.moment_arm_scale = []                         # (actuator id, dof address, factor)
+        for (act_name, joint), f in (moment_arm_scale or {}).items():
+            i, j = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_ACTUATOR, act_name), jid(joint)
+            if i < 0 or j < 0:
+                raise KeyError(f"moment_arm_scale: unknown actuator or joint {(act_name, joint)!r}")
+            self.moment_arm_scale.append((i, int(m.jnt_dofadr[j]), float(f)))
         if synergy_mode not in ("linear", "saturating"):
             raise ValueError(f"synergy_mode must be 'linear' or 'saturating', not {synergy_mode!r}")
         self.synergy_mode = synergy_mode
@@ -214,12 +238,17 @@ class Posture:
         # act that way, D = sum b_i^2 / c_i (b_i: their torque per unit activation, neutral pose).
         nm = len(self.muscles)
         self._pas_charge = []
+        self._pas_act = []                                 # {sign: (c, tau_max)} (passive_cost="active")
         for j in self.passive_joints:
-            pair = {}
+            pair, act = {}, {}
             for k, (name, (joint, sign)) in enumerate(torque_act.items()):
                 if joint == j:
                     pair[sign] = abs(m.actuator_gear[self.trunk[k], 0]) ** 2 / self.c[nm + k]
+                    act[sign] = (self.c[nm + k], abs(m.actuator_gear[self.trunk[k], 0]))
             self._pas_charge.append(pair)
+            self._pas_act.append(act)
+        if passive_cost == "active" and self.wrist_passive:
+            raise NotImplementedError("passive_cost='active' needs a torque actuator per passive joint (no wrist)")
         self.passive_ind = [self.names.index(n) for n in self.passive_joints]
         self.passive_qadr = np.array([m.jnt_qposadr[jid(n)] for n in self.passive_joints])
         if self.wrist_passive:
@@ -354,6 +383,9 @@ class Posture:
             self._effort_row = self.synergy.weights(d)[self.act] / self.synergy.W
         R = np.zeros((m.nu, m.nv))
         mujoco.mju_sparse2dense(R, d.actuator_moment, d.moment_rownnz, d.moment_rowadr, d.moment_colind)
+        for i, dof, f in self.moment_arm_scale:        # sensitivity: scaled moment arm (active + passive)
+            tau0[dof] -= (1.0 - f) * R[i, dof] * F0[i]
+            R[i, dof] *= f
         d.act[:] = 1.0
         d.ctrl[self.trunk] = 1.0
         mujoco.mj_forward(m, d)
@@ -458,6 +490,8 @@ class Posture:
     def _a_of_s(self, s):
         """argmin_a c f(a) - s a,  f(a) = a^2 + w a/(1-a), on [0, 1): c f'(a) = s, f'(a) = 2a + w/(1-a)^2."""
         w = self.w
+        if self.reserve != "core":
+            return self._a_of_s_variant(s)
         s = s / self.c
         a = np.zeros_like(s)
         on = s > w                                     # f'(0) = w
@@ -471,6 +505,42 @@ class Posture:
                 lo = np.where(up, lo, mid)
             a[on] = 0.5 * (lo + hi)
         return a
+
+    def _df(self, a):
+        """f'(a) of the activation cost (reserve variants; the core f' is inlined in _a_of_s)."""
+        w, e = self.w, self.reserve_eps
+        if self.reserve == "zero_slope":                # r = a^2/(1-a): r' = 1/(1-a)^2 - 1
+            return 2 * a + w * (1.0 / (1 - a) ** 2 - 1.0)
+        if self.reserve == "smooth":                    # r = (sqrt(a^2+e^2) - e)/(1-a)
+            q = np.sqrt(a ** 2 + e ** 2)
+            return 2 * a + w * (a / (q * (1 - a)) + (q - e) / (1 - a) ** 2)
+        return 2 * a + w / (1 - a) ** 2
+
+    def _a_of_s_variant(self, s):
+        """_a_of_s for the reserve variants (f'(0) = 0: every actuator with s > 0 is on)."""
+        s = s / self.c
+        a = np.zeros_like(s)
+        on = s > 0.0
+        if np.any(on):
+            lo, hi = np.zeros(on.sum()), np.full(on.sum(), A_MAX)
+            ss = s[on]
+            for _ in range(60):
+                mid = 0.5 * (lo + hi)
+                up = self._df(mid) > ss
+                hi = np.where(up, mid, hi)
+                lo = np.where(up, lo, mid)
+            a[on] = 0.5 * (lo + hi)
+        return a
+
+    def _f(self, a):
+        """Activation cost per unit weight, f(a) = a^2 + w r(a) (reserve variant of the model)."""
+        w = self.w
+        if self.reserve == "zero_slope":
+            return a ** 2 + w * a ** 2 / (1.0 - a)
+        if self.reserve == "smooth":
+            e = self.reserve_eps
+            return a ** 2 + w * (np.sqrt(a ** 2 + e ** 2) - e) / (1.0 - a)
+        return a ** 2 + w * a / (1.0 - a)
 
     def drive(self, u, x=None):
         """Activations the muscles receive for command u (u + C u; = u without coupling), at
@@ -493,6 +563,8 @@ class Posture:
         return float(self.synergy.weights(self.d)[self.act] @ u / self.synergy.W)
 
     def cost_of(self, a):
+        if self.reserve != "core":
+            return float(np.sum(self.c * self._f(a)))
         return float(np.sum(self.c * (a ** 2 + self.w * a / (1.0 - a))))
 
     def activations(self, x, statics=None):
@@ -710,6 +782,13 @@ class Posture:
             return 0.0
         tau = self.passive_torques(np.array([x[i] for i in self.passive_ind]))
         J = 0.0
+        if self.passive_cost == "active":              # sensitivity: c f(|tau|/tau_max), as the actuator
+            for t, act in zip(tau, self._pas_act):
+                if t != 0.0:
+                    c, tmax = act[1 if t > 0 else -1]
+                    u = abs(t) / tmax
+                    J += c * self._f(min(u, A_MAX)) if u < A_MAX else np.inf
+            return float(J)
         for t, pair in zip(tau, self._pas_charge):
             if t != 0.0:
                 J += t ** 2 / pair[1 if t > 0 else -1]
