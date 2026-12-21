@@ -26,4 +26,82 @@ reserve ≈ 18 min (one stroke trial, smoke test).
 
 ## Items
 
-PENDING: one entry per E/L/R/S, M, P and T item.
+Commits are on `fix-r3`; "D18" = `notes/decision.md` §18 row; AF = Additional file. Numbers were recomputed
+from the named output table, not copied from the review.
+
+### Tier 1
+
+| Item | Status | What was done | Files | Numbers (before → after; source) |
+|---|---|---|---|---|
+| T1 specification curve (M1) | IN PROGRESS | Design D18 "Design T1" (660adec, before any run). Driver over axis × target (0.85/0.41/0.77/0.94) × weakness × neck × wrist × healthy couplings, plus measured-wrist Drink and neck +10°/rim 50 mm; the core configurations reproduce `full_model_drivecap.csv` exactly (max difference 0) and `full_model.csv` to 5.2e-3. Correction before analysis (D18, 3407d84): Drink predictions are trial-invariant, so each configuration runs on first trials (the review's fallback, here exact). Incomplete specifications are skipped and listed, never partly averaged. Git-history facts for the Discussion: see T1 note below. | `analysis/specification_curve.py`, `viz/spec_curve_fig.py` | PENDING |
+| T2 both calibrations (M2) | partly done | (1) Dewald-like free test on the healthy model (D18 "Result T2"): 0.000 (all muscles free), −0.082 (other shoulder moments 0), 0.00–0.19 over the 18 scaled models; never the controls' 0.44, so no healthy-basis recalibration is possible, and both gains are reported side by side. (2) Non-monotone dependence diagnosed (P-8). (3) Table 3 (P-4) added, rows generated. Abstract (P-1) and Conclusions (P-2): PENDING (written last). | `analysis/dewald_free_test.py`, `analysis/gain_dependence.py`, `analysis/stats_tables.py`, `tables/table3_calibration.tex` | Table 3 values from `synergy_gain_uncertainty.csv`, `synergy_excess_matched{,_left}.csv`, `left_replication{,_pooled}_stats.csv` |
+| T3 lean mechanism, optimiser (M4, M5) | partly done | (1) Trunk moment split at the sip, both models (Results "How the trunk is held"). (4) Certification: 25 first-trial Drink optima, 200 feasible perturbations each, none lower; smoothed reserve moves no coordinate > 0.90° (Methods, P-13). (5) Envelope-gradient test with the posture-dependent synergy: `tests/test_r3_options.py`. (6) P-9 written; "solved exactly" no longer in the text; trunk outputs flagged as not validated in the scorecard text and the model card (b6322b8). (2)–(3) cost and TRIlong sensitivities: PENDING. | `analysis/certify_optima.py`, `analysis/lean_mechanism.py` | Healthy forward/lateral 0.79/2.16 N m all passive (18/18 actuators off); stroke lateral 25.0 N m, 16.8 passive (`certify_optima.csv`) |
+| T4 narrow claims (P-3, P-5, P-7, P-10, P-24; M3, M7, M9) | done | Pick elbow: fixed-trunk test on all 18 healthy first trials (17 solved; elbow error −3.5° mean vs −27.6° free trunk); Results and D15 corrected. Ellis: `full_arm` infeasible, locked wrist and no-synergy control reported; drive cap binds there and never at the sip (`drink_max_drive.csv`: 0.71/0.35). EMG at Drink alone reported beside the average (D18). Labelling sensitivity: committed script; 1.7° → 1.5° left-arm maximum, primary −18.83 → −18.97° (right), −11.14 → −11.31° (left). Dynamic: presented as an implementation check; subject 23's fixed-plan runs excluded by the 1 N m criterion (medians 0.5895 → 0.5890, 0.5016 → 0.5008); threshold dependence reported. M3: measure-specific guidance replaces "directions, not magnitudes"; hand-height decomposition. M7: dominance (7/7 dominant right, 5/6 non-dominant left); conclusion limited to direction and systematic errors. | `analysis/check_pick_elbow.py`, `label_sensitivity.py`, `emg_pattern.py --phase drink`, `hand_height_decomposition.py`, `check_drink_drive.py` | sources in the D18 rows named |
+| T5 package (P-6, P-23) | partly done | Demographics from the dataset documentation and Averta 2021 (healthy group summary only; `[AUTHORS]` for individual ages). Reference style: guidelines unreadable (login), `[AUTHORS]` note with the tested switch. AF1 builds alone; AF2 built from `notes/decision.md` (pdflatex, not pandoc, which is not installed; section numbers kept; internal remarks and non-author names removed by a listed set of edits); AF3 builder with FILES.csv, column definitions, superseded folders. Repository: lock file, `gymnasium<1.3`, README Data section, CLAUDE.md numbers, status.md, drafts 1/2/4/5. P-23: Tables 2, S2, S3 generated and `\input`, drift test. AF3 index text-number map: PENDING. | `paper/v2/tools/make_additional_file_{2,3}.py`, `stats_tables.py`, `tests/test_stats_tables.py` | — |
+
+**T1 note, what was not available when the model was shaped** (git history): `full_model.csv` was last changed
+2026-12-01 (698c9a8). The arm-support validation was first committed 2026-12-16 19:59 (aae6f0c), 40 min after
+"linear stays core" (0bf2cd8, 19:19); Ellis 2017 was later used to flag the saturating form as contradicted
+(29e6415) and prompted the drive cap (f65db82, no change in the drinking results). The left-arm plan e4e333d
+(2026-12-17 23:37) precedes the left-arm IK (411a760, 23:54) and analysis (984be75, 2026-12-18).
+
+### Tier 2
+
+| Item | Status | What was done | Files | Numbers |
+|---|---|---|---|---|
+| Prediction interval (M6) | IN PROGRESS | Draws of the synergy gain (0.807–0.985) and the weakness factors (D18 "Design Tier 2"); primary gap with percentile, BCa, Welch and permutation (P-14, done). | `analysis/prediction_interval.py`, `primary_gap_stats.py` | gap 11.4, percentile [0.8, 21.8], Welch [−1.3, 24.1] p 0.073, permutation p 0.051 (`primary_gap_stats.csv`) |
+| Baselines and skill scores (M11) | IN PROGRESS | Uniform weakness as in Kopke et al.; skill against "patients = healthy mean" and "healthy mean − k". | `analysis/baselines_skill.py` | PENDING |
+| Effort on drive, s² (M5) | IN PROGRESS | Switches `effort_on="drive"`, `force_scaling="s2"` (defaults bit-identical). | `analysis/lean_mechanism.py` | PENDING |
+| Positioning (M10) | done | Kopke 2021, Sketch 2017 (planar), MyoAssist 0.1/1.0, metadata confirmed. | `intro.tex`, `discussion.tex`, bib | — |
+
+### Tier 3 (text; each number re-checked)
+
+| Item | Status | Change (source) |
+|---|---|---|
+| P-8 | done | "ranged from −6.3 to −7.4°" → "−7.2 and −6.3° (core −7.4°: not monotonic)", plus the diagnosis (frame effect; `synergy_gain_uncertainty.csv`, `synergy_gain_dependence*.csv`) |
+| P-12 | done | co-contraction gain defined (slope through the origin; recording vs two postures), grid 0.15/0.25/0.35, healthy model 0.23 (first trials) vs 0.25 measured |
+| P-14 | done | BCa, Welch [−1.3, 24.1] (p 0.073), permutation p 0.051, seed range of the lower bound 0.4–1.4° (`primary_gap_stats.csv`) |
+| P-15 | done | Table S1 row: S5/S14 exclusion 2026-11-19, 8 h after an EMG comparison that included them |
+| P-16 | done | Ellis 2007 0.63 = 20.5/32.6 N m in the one arm position with both torques |
+| P-17 | done | head-bias residual +9.5 mm (SD 48.5) added (`sip_hand_height_terms.csv`) |
+| P-18 | done | "within one standard deviation" → "within about 3 mm of the cadaver means", biceps and brachioradialis named (`elbow_moment_arms.csv`) |
+| P-19 | done | glenohumeral centre: SCoRE (Ehrig et al. 2006, Crossref-checked) |
+| P-20 | done | Prange: "3.5 months" and "triceps did not change" removed; `[AUTHORS]` to confirm from the full text |
+| P-21 | done | Yoshida 3.7–4.3 → 3.8–4.3 N m (full text: 3.79 and 4.31 N m) |
+| P-22 | done | healthy 0.00 by construction, with the free test |
+
+### Review findings (verification report and scientific review)
+
+| Item | Status |
+|---|---|
+| E1–E4, E6, E8–E11, L4, L5, L8 | applied by the review (ad9b93a); present in the current text (checked 2026-12-22). E4's wording is replaced by the final abstract (P-1). |
+| E5 / P-5 | done (T4) |
+| L1 / P-9 | done: TRIlong rotation moment 8.0/9.2 N m at the predicted sip vs 2.3 at the measured posture, rotation bias +21.2° (`passive_task_postures.csv`, `full_model.csv`) |
+| L2 / P-10, M8 | done (T4) |
+| L3, R5, M9 / P-3, P-11 | done (T4, D18 "Dynamic paragraph") |
+| L6 / P-12, L7 / P-17, L9, L10 / P-20 | done (Tier 3); L9: the Discussion says "in one subject" |
+| L11 / P-7 | done (T4) |
+| L12 / P-24 | done (T4) |
+| R1 / P-14, R3 | done; Holm p = 0.104 still stated |
+| R2, M3 | done (T4 M3) |
+| R4 / P-22 | done |
+| R6, M7 | done (T4) |
+| R7 / P-6 | done; healthy individual ages: author item |
+| R8 / P-15 | done |
+| S1 / P-18, S2, S3 / P-19, S5, S7 | done (S2 "subject-weighted means", S5 the S4 wrist limit named in Results) |
+| S4 | no change needed; "solved to tolerance" used (P-13) |
+| S6 | left as 4.6 (trial mean), as the review allows |
+| M1 | T1 |
+| M2 | T2 |
+| M4, M5 | T3 and Tier 2 |
+| M6 | Tier 2 |
+| M10, M11 | Tier 2 |
+
+### Corrections to the review
+
+- **Permutation p (verification report).** The review's `independent_stats.py` used scipy's two-sided
+  `permutation_test`, which doubles the smaller one-sided p, and reported "same p" with 84 exact-match
+  failures. The paper's definition (share of all C(25,7) = 480,700 splits with |d| ≥ |d0|) reproduces every
+  value (0 failures; `analysis/review_r3/independent_stats.py`). The two definitions differ by up to 0.061
+  (e.g. Drink chest displacement 0.216 vs 0.155), and agree at the 0.05 level for all 24 measured rows. No
+  paper number changes.
