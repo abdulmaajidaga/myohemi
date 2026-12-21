@@ -3,6 +3,7 @@ Diagnostic (no model change): why the predicted Pick elbow is straighter than me
 
     python -m myohemi.analysis.check_pick_elbow [--jobs 3]   # -> output/diagnostics/pick_elbow_geometry.csv
     python -m myohemi.analysis.check_pick_elbow --fixed-trunk  # -> pick_fixed_trunk_solves.csv (6 solves)
+    python -m myohemi.analysis.check_pick_elbow --fixed-trunk --healthy-first  # -> pick_fixed_trunk_healthy.csv (36)
 
 Uses output/posture/full_model.csv (predictions) and the IK; no posture solves.
 
@@ -208,11 +209,19 @@ def _fixed_trunk_job(a):
                     start_costs=[round(s["cost"], 3) if s["ok"] else None for s in r["per_start"]])
 
 
-def fixed_trunk(jobs=3):
-    args = [(g, t, wk, dg, v) for g, t, wk, dg in FIXED_TRUNK_TRIALS for v in ("upright", "measured")]
+def fixed_trunk(jobs=3, healthy_first=False):
+    """healthy_first: every healthy cohort subject's first trial, healthy model (review R3 E5/T4,
+    decision.md 18) -> pick_fixed_trunk_healthy.csv; default: the three trials of decision.md 15."""
+    trials = FIXED_TRUNK_TRIALS
+    name = "pick_fixed_trunk_solves.csv"
+    if healthy_first:
+        import myohemi.controller.drinking as D
+        trials = [("healthy", t, None, "healthy") for t in D.cohort_trials("healthy", first_only=True)]
+        name = "pick_fixed_trunk_healthy.csv"
+    args = [(g, t, wk, dg, v) for g, t, wk, dg in trials for v in ("upright", "measured")]
     with ProcessPoolExecutor(jobs) as ex:
         T = pd.DataFrame(list(ex.map(_fixed_trunk_job, args)))
-    T.to_csv(os.path.join(OUT, "pick_fixed_trunk_solves.csv"), index=False)
+    T.to_csv(os.path.join(OUT, name), index=False)
     print(T.round(2).to_string())
 
 
@@ -220,9 +229,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--jobs", type=int, default=3)
     ap.add_argument("--fixed-trunk", action="store_true", help="6 Pick solves with the trunk held (slow)")
+    ap.add_argument("--healthy-first", action="store_true", help="with --fixed-trunk: all healthy first trials")
     a = ap.parse_args(argv)
     if a.fixed_trunk:
-        return fixed_trunk(a.jobs)
+        return fixed_trunk(a.jobs, a.healthy_first)
     T = pd.read_csv(os.path.join(get_path("output_dir"), "posture", "full_model.csv"), dtype={"subject": str})
     T["config"] = np.where(T.weakness == "none", "healthy model", "stroke model")
     args = [(grp, t, sub.to_dict("records")) for (grp, t), sub in T.groupby(["group", "trial"])]
