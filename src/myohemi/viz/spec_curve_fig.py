@@ -20,8 +20,8 @@ PANELS = (("shoulder_elv", "shoulder elevation\n(deg)"), ("wrist_up_mm", "wrist 
           ("trunk_lateral", "lateral lean\n(deg)"))
 # indicator rows: (column, non-core level, label)
 ROWS = (("axis", "anterior", "synergy axis: anterior"),
-        ("target", 0.41, "gain: excess (0.41)"), ("target", 0.77, "gain: CI low (0.77)"),
-        ("target", 0.94, "gain: CI high (0.94)"), ("weakness", "mccrea", "weakness: McCrea"),
+        ("target", 0.41, "synergy target: excess 0.41"), ("target", 0.77, "synergy target: 0.77 (CI)"),
+        ("target", 0.94, "synergy target: 0.94 (CI)"), ("weakness", "mccrea", "weakness: McCrea"),
         ("neck", 0.0, "neck held 0°"), ("neck", 10.0, "neck held +10°"), ("wrist", "locked", "wrist locked"),
         ("hsyn", "synergy", "healthy model: synergy"), ("drink", "wrist", "Drink: measured wrist"),
         ("rim", 50.0, "rim 50 mm"))
@@ -42,8 +42,10 @@ def main():
                              gridspec_kw=dict(height_ratios=heights, hspace=0.12))
     for ax, (k, ylab) in zip(axes, PANELS):
         y, lo, hi = O[f"diff_{k}"], O[f"diff_{k}_ci_lo"], O[f"diff_{k}_ci_hi"]
-        ax.vlines(x, lo, hi, color=GREY, lw=0.5, zorder=1)
-        ax.scatter(x[~core], y[~core], s=6, color=INK, lw=0, zorder=2)
+        # with the measured wrist as the Drink target, wrist height is an input, not a prediction: not drawn
+        pred = ~((k == "wrist_up_mm") & _eq(O.drink, "wrist")).to_numpy()
+        ax.vlines(x[pred], lo[pred], hi[pred], color=GREY, lw=0.5, zorder=1)
+        ax.scatter(x[~core & pred], y[~core & pred], s=6, color=INK, lw=0, zorder=2)
         ax.scatter(x[core], y[core], s=22, marker="D", color=STROKE, lw=0, zorder=3)
         m = O[f"meas_diff_{k}"].iloc[0]
         ax.axhline(m, color=INK, lw=0.8, ls="--", zorder=0)

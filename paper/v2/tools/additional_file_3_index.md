@@ -20,7 +20,31 @@ Subjects: healthy 01–23 (18 in the cohort), patients S1–S21 (S-codes; 7 righ
 | Table 2, Additional file 1 Tables S2–S3 | `output/paper/paper_stats.csv` (rows generated from it) |
 | Figures 2–8 | see `numbers.md` |
 
-[TO BE COMPLETED: text-only numbers by section.]
+Numbers given only in the text, by section (paths under `output/`):
+
+| Section | File(s) |
+|---|---|
+| Methods, calibration (effort weight, trunk factor, leave-one-out) | `posture/calib/healthy_first_w*_tf*.csv`, `posture/calib/loo.csv` |
+| Methods, rim height and head | `posture/calib/rim_healthy_first_rim*.csv`, `posture/calib/rim_loo.csv`, `posture/calib/rim_neck_free/` |
+| Methods, co-contraction gain | `posture/calib/cocontraction_grid*.csv`, `emg_audit/cocontraction_task12{,_subjects}.csv` |
+| Methods, certification of the optima | `paper/certify_optima.csv` |
+| Results, measured kinematics | `ik4/ik_report.csv`, `ik4/validation.csv`, `paper/paper_stats.csv` |
+| Results, the healthy model (biases; Pick elbow) | `posture/full_model.csv`, `diagnostics/pick_elbow_geometry.csv`, `diagnostics/pick_fixed_trunk_healthy.csv` |
+| Results, stroke model versus patients | `paper/paper_stats.csv`, `paper/primary_gap_stats.csv`, `paper/hand_height_decomposition{,_summary}.csv`, `posture/full_model.csv` (Pick branches) |
+| Results, dependence on the synergy gain | `paper/synergy_gain_uncertainty.csv`, `paper/synergy_gain_runs.csv`, `paper/synergy_excess_matched{,_left}.csv`, `paper/synergy_gain_dependence{,_subjects}.csv` |
+| Results, left-arm replication | `ik4_left/ik_report.csv`, `posture/left_replication.csv`, `posture/left_replication_stats.csv`, `posture/left_replication_pooled_stats.csv`, `posture/left_replication_healthy_check.csv`, `paper/label_sensitivity{,_summary}.csv` |
+| Results, which deficit does what | `posture/diagnostics/lean_parts.csv`, `posture/diagnostics/lean_parts_split.csv` |
+| Results, how the trunk is held | `paper/certify_optima.csv` (`trunk_*` columns) |
+| Results, passive triceps | `diagnostics/passive_kodek.csv`, `diagnostics/passive_task_postures.csv`, `posture/full_model_triceps_half.csv`, `paper/paper_stats_full_model_triceps_half.csv` |
+| Results, received-drive cap | `posture/full_model_drivecap.csv`, `paper/paper_stats_full_model_drivecap.csv`, `diagnostics/drink_max_drive.csv` |
+| Results, muscle activity | `emg_audit/emg_pattern_model_vs_emg.csv`, `emg_audit/emg_pattern_model_vs_emg_drink.csv` |
+| Results, Ellis 2017 | `bench/validation/ellis2017_fixed_posture.csv`, `diagnostics/drink_max_drive.csv` |
+| Results, Prange 2009 | `bench/validation/prange2009_pick_support.csv` |
+| Results, the bench | `bench/gravity50/`, `bench/gravity100/`, `bench/elbow_extension_assist/`, `bench/gravity50_gain_check/` (`scorecard.csv`) |
+| Results, dynamic environment | `envs/b3_consistency.csv`, `envs/c2_episodes.csv`, `envs/c2_feasible_duration.csv`, `bench/*_dynamic/scorecard.csv` |
+| Discussion, holdable load and elbow strength | `diagnostics/elbow_strength_feasible_load.csv`, `diagnostics/elbow_strength_model.csv`, `diagnostics/elbow_strength_reference.csv`, `diagnostics/elbow_moment_arms.csv` |
+| Discussion, head and hand height | `diagnostics/sip_hand_height_terms.csv`, `diagnostics/sip_hand_height_neck0.csv` |
+| Discussion, passive shoulder rotation | `diagnostics/passive_curve_rotation.csv`, `diagnostics/passive_curve_opensim_compare.csv` |
 
 ## 2. Superseded folders (kept for the development history, Additional file 1, Table S1)
 

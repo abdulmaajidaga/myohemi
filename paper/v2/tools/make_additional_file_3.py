@@ -13,6 +13,8 @@ Contents of paper/v2/upload/additional_file_3.zip:
 from __future__ import annotations
 
 import csv
+import fnmatch
+import re
 import io
 import os
 import subprocess
@@ -32,6 +34,30 @@ def git(*args, binary=False):
     if r.returncode:
         sys.exit(r.stderr.decode())
     return r.stdout if binary else r.stdout.decode()
+
+
+def _expand(tok):
+    """`a{,_b}.csv` -> [a.csv, a_b.csv] (one brace group at a time)."""
+    m = re.search(r"\{([^{}]*)\}", tok)
+    if not m:
+        return [tok]
+    return [x for alt in m.group(1).split(",") for x in _expand(tok[:m.start()] + alt + tok[m.end():])]
+
+
+def check_index_paths(index, files):
+    """Every path the index names in backticks (with or without the output/ prefix; braces, * globs and
+    trailing-slash folders allowed) must match at least one committed file."""
+    missing = []
+    for tok in re.findall(r"`([^`\s]+)`", index):
+        if not (tok.endswith((".csv", ".txt", ".md", ".npz", "/")) and "/" in tok):
+            continue
+        for t in _expand(tok):
+            t = t if t.startswith("output/") else "output/" + t
+            ok = (any(f.startswith(t) for f in files) if t.endswith("/")
+                  else any(fnmatch.fnmatchcase(f, t) for f in files))
+            if not ok:
+                missing.append(t)
+    return missing
 
 
 def main():
@@ -60,7 +86,7 @@ def main():
         index = open(INDEX, encoding="utf-8").read().replace("{COMMIT}", head)
         z.writestr("INDEX.md", index)
         z.writestr("numbers.md", open(NUMBERS, encoding="utf-8").read())
-    missing = [p for p in __import__("re").findall(r"`(output/[^`*]+?\.(?:csv|txt))`", index) if p not in files]
+    missing = check_index_paths(index, files)
     print(f"wrote {OUT}: {len(files)} files ({sum(r['status'] == 'superseded' for r in rows)} superseded), "
           f"{os.path.getsize(OUT) / 1e6:.1f} MB, commit {head}")
     if missing:
