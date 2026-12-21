@@ -66,13 +66,15 @@ def items(names):
         kw = S[name]
         for g in ("healthy", "stroke"):
             wk = D.WEAKNESS_PROFILE if g == "stroke" else None
-            out += [(name, "right", g, "core", t, wk, dict(D.deficits(g), **kw)) for t in D.cohort_trials(g)]
+            # first trial per subject: the Drink prediction is the same in all of a subject's trials
+            # (task-defined target; decision.md 18, 2026-12-22)
+            out += [(name, "right", g, "core", t, wk, dict(D.deficits(g), **kw)) for t in D.cohort_trials(g, first_only=True)]
         if name == "force_s2":                         # left-arm cohort (decision.md 17), both models
             from myohemi.analysis import left_replication as LR
             use, _ = LR.cohort()
             for model, wk, g in (("nodeficit", None, "healthy"), ("core", D.WEAKNESS_PROFILE, "stroke")):
                 out += [(name, "left", "stroke", model, t, wk, dict(D.deficits(g), **kw))
-                        for t in use[use.group == "stroke"].trial]
+                        for t in use[use.group == "stroke"].sort_values("trial").groupby("subject").trial.first()]
     return out
 
 
@@ -114,7 +116,9 @@ def _sm(X, c):
     return X.groupby("subject")[c].mean()
 
 
-def summarise(name, H, S, extra=None):
+def summarise(name, H, S, extra=None, HM=None):
+    """HM: rows carrying the healthy subjects' measured values (all trials; default H)."""
+    HM = H if HM is None else HM
     row = dict(sensitivity=name, n_healthy=len(H), n_stroke=len(S), fail_healthy=int((~H.ok.astype(bool)).sum()),
                fail_stroke=int((~S.ok.astype(bool)).sum()), **(extra or {}))
     for k in MEASURES:
@@ -123,7 +127,7 @@ def summarise(name, H, S, extra=None):
         if k in PRIMARY:
             row[f"diff_{k}_ci_lo"], row[f"diff_{k}_ci_hi"] = _boot_diff(s, h, np.random.default_rng(SEED))
     for k in ERRORS:                                   # healthy model's error on the healthy subjects
-        e = (_sm(H, "pred_" + k) - _sm(H, "meas_" + k))
+        e = (_sm(H, "pred_" + k) - _sm(HM, "meas_" + k))
         row[f"healthy_bias_{k}"], row[f"healthy_rms_{k}"] = e.mean(), float(np.sqrt((e ** 2).mean()))
     return row
 
@@ -140,7 +144,7 @@ def analyse():
     H0, S0 = T[T.group == "healthy"], T[(T.group == "stroke") & (T.weakness != "none")]
     rows = [summarise("core (full_model.csv)", H0, S0, dict(arm="right"))]
     for name, X in R[R.arm == "right"].groupby("sensitivity"):
-        rows.append(summarise(name, X[X.group == "healthy"], X[X.group == "stroke"], dict(arm="right")))
+        rows.append(summarise(name, X[X.group == "healthy"], X[X.group == "stroke"], dict(arm="right"), HM=H0))
     L0 = pd.read_csv(os.path.join(get_path("output_dir"), "posture", "left_replication.csv"), dtype={"subject": str})
     L0 = L0[(L0.phase == "drink") & (L0.group == "stroke")]
     rows.append(summarise("core, left patients no-deficit model", H0, L0[L0.weakness == "none"], dict(arm="left")))
@@ -149,7 +153,7 @@ def analyse():
     for model in ("nodeficit", "core"):
         X = R[(R.sensitivity == "force_s2") & (R.arm == "left") & (R.model == model)]
         if len(X) and len(Hs2):
-            rows.append(summarise(f"force_s2, left patients {model} model", Hs2, X, dict(arm="left")))
+            rows.append(summarise(f"force_s2, left patients {model} model", Hs2, X, dict(arm="left"), HM=H0))
     O = pd.DataFrame(rows)
     O.round(5).to_csv(os.path.join(OUT, "sensitivity_summary.csv"), index=False)
     cols = ["sensitivity", "arm", "fail_healthy", "fail_stroke"] + [f"diff_{k}" for k in PRIMARY] + \

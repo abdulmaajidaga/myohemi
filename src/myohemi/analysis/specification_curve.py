@@ -125,10 +125,14 @@ def run(jobs):
     # Order (decision.md 18): stage 0 = the core and one-factor configurations on all trials; stage 1 = the
     # other configurations on each subject's first trial (with stage 0, the reduced design of the review);
     # stage 2 = the other configurations on the remaining trials (completes the full factorial).
-    first = {g: set(D.cohort_trials(g, first_only=True)) for g in ("stroke", "healthy")}
-    stage = lambda c, t: 0 if n_changed(c) <= 1 else (1 if t in first[c["group"]] else 2)
-    items = [(c, t) for c in configs(gains, hgains) for t in D.cohort_trials(c["group"]) if (label(c), t) not in done]
-    items.sort(key=lambda it: (stage(*it), n_changed(it[0])))
+    # Corrected 2026-12-22 (decision.md 18, before any analysis): the sip target is task-defined, so a
+    # subject's Drink prediction is the same in all of its trials (within-subject range 0 in full_model.csv
+    # and in the 35 subject-configuration pairs run here on all trials). Each configuration is therefore
+    # solved on each subject's first trial only, except the measured-wrist Drink (drink="wrist"), whose
+    # target is the trial's. Subject means, and so every reported statistic, are unchanged.
+    trials = lambda c: D.cohort_trials(c["group"], first_only=c["drink"] != "wrist")
+    items = [(c, t) for c in configs(gains, hgains) for t in trials(c) if (label(c), t) not in done]
+    items.sort(key=lambda it: n_changed(it[0]))
     print(f"{len(items)} solves to run ({len(done)} done)", flush=True)
     with ProcessPoolExecutor(max_workers=jobs, initializer=D._one_thread) as ex, open(RUNS_JSONL, "a") as f:
         futs = [ex.submit(_run_one, it) for it in items]
@@ -166,6 +170,7 @@ def analyse():
             ref = Tr[(Tr.group == g) & ((Tr.weakness.fillna("none") != "none") | (g == "healthy"))]
             core = R[(R.cfg_group == g) & R.apply(lambda r: is_core({k[4:]: r[k] for k in cfg_cols}), axis=1)]
             m, r = core.set_index("trial").sort_index(), ref.set_index("trial").sort_index()
+            r = r.loc[r.index.intersection(m.index)]
             cols = [c for c in r if c.startswith("pred_") and c in m]
             dmax = float(np.nanmax(np.abs(m.loc[r.index, cols].to_numpy(float).round(5) - r[cols].to_numpy(float))))
             print(f"core {g} vs {name}: {len(m)} trials, max |pred difference| = {dmax:.2e}")

@@ -11,8 +11,10 @@ This driver propagates their sampling uncertainty, as fixed in the design before
   The synergy target is drawn from Normal(0.853, (0.94 - 0.77) / (2 * 1.96)).
 * The synergy gain of each draw is recalibrated with the drawn weakness (synergy_gain_uncertainty.gain_for,
   the core procedure; a target above the test's ceiling returns the ceiling's gain).
-* The stroke model (core deficits, the weakness and gain replaced) is re-solved on every stroke cohort trial
-  at Drink (24 x 18 = 432 solves). The healthy model is not affected and is taken from full_model.csv.
+* The stroke model (core deficits, the weakness and gain replaced) is re-solved at Drink on each patient's
+  first trial (24 x 7 = 168 solves; the design's 18 trials give the same subject means, because the
+  task-defined sip makes a subject's Drink prediction the same in every trial; decision.md 18, 2026-12-22).
+  The healthy model is not affected and is taken from full_model.csv.
 * Interval: 2.5 / 97.5 percentiles of the pooled differences over draws x N_BOOT subject bootstraps (both
   groups resampled within group), next to the core's subject-only bootstrap CI (paper_stats).
 
@@ -118,7 +120,7 @@ def run(jobs):
         with open(RUNS) as f:
             done = {(r["draw"], r["trial"]) for r in map(json.loads, f)}
     todo = [(int(r.draw), t, {a: float(r[f"ratio_{a}"]) for a in ACTIONS}, float(r.gain))
-            for _, r in P.iterrows() for t in D.cohort_trials("stroke") if (int(r.draw), t) not in done]
+            for _, r in P.iterrows() for t in D.cohort_trials("stroke", first_only=True) if (int(r.draw), t) not in done]
     print(f"{len(todo)} solves to run ({len(done)} done)", flush=True)
     with ProcessPoolExecutor(max_workers=jobs, initializer=D._one_thread) as ex, open(RUNS, "a") as f:
         futs = [ex.submit(_run_one, it) for it in todo]

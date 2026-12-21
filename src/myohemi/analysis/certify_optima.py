@@ -152,7 +152,9 @@ def main(argv=None):
     ap.add_argument("--jobs", type=int, default=3)
     ap.add_argument("--trials", nargs="*", help="subset (for a quick check)")
     a = ap.parse_args(argv)
-    items = [(g, t) for g in ("healthy", "stroke") for t in D.cohort_trials(g)]
+    # first trial per subject: the Drink target is task-defined, so a subject's trials share one optimum
+    # (within-subject range 0 in full_model.csv; decision.md 18, 2026-12-22)
+    items = [(g, t) for g in ("healthy", "stroke") for t in D.cohort_trials(g, first_only=True)]
     if a.trials:
         items = [it for it in items if it[1] in a.trials]
     with ProcessPoolExecutor(max_workers=a.jobs, initializer=D._one_thread) as ex:

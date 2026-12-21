@@ -2,8 +2,8 @@
 
 (1) Uniform weakness (Kopke-style): every muscle's active peak force x the mean of Dewald & Beer's eight
     sex-pooled ratios (drinking.predict(weakness="uniform")), with the core stroke synergy and co-contraction,
-    and the same weakness without the synergy (co-contraction only). Stroke cohort trials, Drink (2 x 18
-    solves); stroke - healthy differences of subject means, with bootstrap CIs, next to the core.
+    and the same weakness without the synergy (co-contraction only). Each patient's first trial, Drink
+    (2 x 7 solves; the same subject means as all 18 trials, decision.md 18); stroke - healthy differences of subject means, with bootstrap CIs, next to the core.
 (2) Skill scores (no solves): per Drink measure, over the 7 patients (subject means), the squared error of a
     model forecast against two trivial forecasts,
         R1  the healthy subjects' measured mean,
@@ -57,7 +57,9 @@ def run(jobs):
     if os.path.exists(RUNS):
         with open(RUNS) as f:
             done = {(r["baseline"], r["trial"]) for r in map(json.loads, f)}
-    todo = [(n, t, e) for n, e in configs().items() for t in D.cohort_trials("stroke") if (n, t) not in done]
+    # first trials: a subject's Drink prediction is the same in all its trials (decision.md 18, 2026-12-22)
+    todo = [(n, t, e) for n, e in configs().items() for t in D.cohort_trials("stroke", first_only=True)
+            if (n, t) not in done]
     print(f"{len(todo)} solves to run ({len(done)} done)", flush=True)
     os.makedirs(OUT, exist_ok=True)
     with ProcessPoolExecutor(max_workers=jobs, initializer=D._one_thread) as ex, open(RUNS, "a") as f:

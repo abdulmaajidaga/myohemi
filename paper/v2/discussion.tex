@@ -119,8 +119,12 @@ perturbations.
 
 \subsection{How to read a bench result}
 A scorecard reports how the simulated patient re-chooses posture and muscle command when an assistance
-law is applied. Given the validation above, we recommend: (i) trust directions more than magnitudes;
-(ii) prefer Drink results to Pick results; (iii) treat muscle-level changes as qualitative; (iv) check
+law is applied. Given the validation above, we recommend: (i) read the direction, not the size, of
+changes in shoulder elevation and hand height, the two measured differences the model reproduces (in the
+patients largely one observation); read the hand's forward position as wrong (the patients moved it
+forward, the model back), and the sideways lean, axial trunk rotation, plane of elevation, elbow, forearm
+and medial hand position as model behaviour without support in the patients, who showed no difference where the model
+predicts one; (ii) prefer Drink results to Pick results; (iii) treat muscle-level changes as qualitative; (iv) check
 the warnings (failed solves, alternative optima, received drive); (v) compare assistance laws with each other
 on the same model rather than reading absolute cost. Gravity support lowers the stroke model's cost
 (effort plus force reserve) at the sip by 39\% (50\% support) and 65\% (full support) and lets the
