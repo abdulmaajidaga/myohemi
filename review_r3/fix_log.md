@@ -97,6 +97,24 @@ from the named output table, not copied from the review.
 | M6 | Tier 2 |
 | M10, M11 | Tier 2 |
 
+### Errors found in this round (not in the review)
+
+Found by re-deriving Methods and Discussion numbers from the outputs while the long jobs ran
+(2026-12-22 02:10–02:40):
+
+| Where | Before → after | Source |
+|---|---|---|
+| Methods (co-contraction), Discussion (Limitations), Table S1, model card | stroke model's co-contraction gain "median 0.26" → **median 0.19**; "ratio" → "gain" | `full_model.csv`, stroke model's rows only (`calibrate.cocontraction_gains` mixed in the no-deficit model's rows; fixed, 1c9c7a2); D18 row |
+| Discussion (Ellis) | McCrea healthy extension/flexion ratio "about 0.73" → **about 0.74** (0.738) | `diagnostics/elbow_strength_reference.csv` |
+| AF3 index | `posture/calib/rim_neck_free/` was cited for the rim calibration; it is the 2026-11-27 grid replaced on 2026-12-01 (leave-one-out 16 vs the paper's 15 of 18) → labelled superseded | git history of `rim_loo.csv` |
+
+Checked and correct: rim leave-one-out 15/18 and RMS 34.7–38.7 mm; w and trunk factor 17/18; synergy
+normaliser 31.9 N m (anterior 30.4); Pick→Drink time 1.576 s (mean of subject means); seed range of the
+gap's lower bound 0.40–1.36°; head-bias terms (−24.3, neck −35.1, other +1.4, residual +9.5 SD 48.5 mm);
+neck-held first trials −15.9 → +12.2 mm, shoulder +3.5 → +7.4°; elbow strengths (0.41, 83/34 N m; stroke
+0.29; Dewald 0.73–0.75; Danneskiold 0.71–0.90; Ellis 2007 0.63); moment arms vs Murray; holdable load 17 /
+29 / 32 %; TRIlong rotation 10.3 vs 2.7 N m at Ellis's posture; Ellis feasibility thresholds.
+
 ### Corrections to the review
 
 - **Permutation p (verification report).** The review's `independent_stats.py` used scipy's two-sided
