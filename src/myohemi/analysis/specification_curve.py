@@ -176,9 +176,16 @@ def analyse():
             print(f"core {g} vs {name}: {len(m)} trials, max |pred difference| = {dmax:.2e}")
     cfg = R.groupby("config").first()
     by = {k: v for k, v in R.groupby("config")}
-    rows = []
+    rows, skipped = [], []
+    n_subj = {g: len(D.cohort_trials(g, first_only=True)) for g in ("stroke", "healthy")}
 
     def add(spec, s_cfg, h_cfg):
+        # a specification is analysed only when both configurations are complete (every cohort subject);
+        # incomplete ones (a run stopped by the compute budget) are counted, never partially averaged
+        if (s_cfg not in by or h_cfg not in by or by[s_cfg].subject.nunique() < n_subj["stroke"]
+                or by[h_cfg].subject.nunique() < n_subj["healthy"]):
+            skipped.append(spec)
+            return
         S, H = by[s_cfg], by[h_cfg]
         row = dict(spec, n_stroke=len(S), n_healthy=len(H), fail_stroke=int((~S.ok.astype(bool)).sum()),
                    fail_healthy=int((~H.ok.astype(bool)).sum()), stroke_gain=cfg.loc[s_cfg, "cfg_gain"],
@@ -205,6 +212,8 @@ def analyse():
         h_cfg = lab(group="healthy", neck=c["neck"], wrist="held", hsyn="none", drink=c["drink"], rim=c["rim"])
         add(c, s_cfg, h_cfg)
     O = pd.DataFrame(rows)
+    print(f"{len(O)} specifications analysed, {len(skipped)} skipped as incomplete")
+    pd.DataFrame(skipped).to_csv(os.path.join(OUT, "specification_curve_skipped.csv"), index=False)
     O["is_core"] = np.all([O[k].astype(str) == str(v) for k, v in CORE.items()], axis=0)
     O.round(5).to_csv(os.path.join(OUT, "specification_curve.csv"), index=False)
     # factor effects: specifications that differ only in one factor (others fixed), non-core level vs core
@@ -217,10 +226,13 @@ def analyse():
         for lv in F[f].unique():
             if str(lv) == str(CORE[f]):
                 continue
-            alt = F[F[f].astype(str) == str(lv)].set_index(others).loc[base.index]
-            e = dict(factor=f, level=lv, n_pairs=len(base))
+            alt = F[F[f].astype(str) == str(lv)].set_index(others)
+            common = base.index.intersection(alt.index)
+            if not len(common):
+                continue
+            e = dict(factor=f, level=lv, n_pairs=len(common))
             for k in PRIMARY:
-                d = alt[f"diff_{k}"].to_numpy() - base[f"diff_{k}"].to_numpy()
+                d = alt.loc[common, f"diff_{k}"].to_numpy() - base.loc[common, f"diff_{k}"].to_numpy()
                 e[f"mean_change_{k}"], e[f"mean_abs_change_{k}"] = d.mean(), np.abs(d).mean()
                 e[f"max_abs_change_{k}"] = np.abs(d).max()
             eff.append(e)
