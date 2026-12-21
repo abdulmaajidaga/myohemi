@@ -118,7 +118,16 @@ or 100$^\circ$, forearm $\pm40^\circ$), at Drink twelve (elevation 70$^\circ$, e
 and forearm angles, neck 0 or 20$^\circ$), keeping the cheapest solution that meets every constraint. Another
 converged start within 5\% of the best cost and more than 10$^\circ$ away in an arm coordinate is flagged
 as an alternative optimum. The gradient of $J^*$ follows from the
-envelope theorem and was checked against finite differences.
+envelope theorem and was checked against finite differences at generic postures. $J^*$ is only piecewise
+smooth: an actuator turns on only when its marginal benefit exceeds the reserve term's cost at zero
+activation, and at every Drink optimum at least one pair of trunk actuators was entirely off, so the
+optima lie on kinks of the objective, where SLSQP's termination is not a certificate of optimality. We
+therefore checked each Drink optimum (each subject's first trial) in two further ways: none of 200 random
+feasible perturbations of 0.5 and 2$^\circ$ (along the task constraints, projected back onto them) lowered
+the cost, and re-solving with a smoothed reserve term, $w(\sqrt{u_i^2+\varepsilon^2}-\varepsilon)/(1-u_i)$ with
+$\varepsilon=0.01$, moved no coordinate by more than 0.9$^\circ$ (shoulder elevation at most 0.5$^\circ$, hand
+height 2.2~mm; Additional file~2, §18). The solutions are therefore solved to tolerance and locally
+certified, not proven global optima.
 
 \paragraph{Tasks.} At \emph{Pick} the wrist must be at the subject's measured wrist position (chair frame)
 with the glass upright; Pick therefore inherits the subject's strategy and tests little. At \emph{Drink} the
