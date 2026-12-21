@@ -195,10 +195,13 @@ def cocontraction_gains(T=None):
     if T is None:
         T = pd.read_csv(os.path.join(CALIB_DIR, "cocontraction_grid.csv"), dtype={"subject": str})
     k = "k_elbow_flexor_elbow_extensor"
-    S = (T[T.ok].groupby(["group", k, "subject"])
+    # by weakness too: full_model.csv holds the stroke model and the no-deficit model on the same patients
+    # (grouping by group alone mixed them; decision.md 18, 2026-12-22)
+    T = T.assign(weakness=T.weakness.fillna("none")) if "weakness" in T else T.assign(weakness="-")
+    S = (T[T.ok].groupby(["group", "weakness", k, "subject"])
          .apply(lambda g: float(g.pred_a_triceps @ g.pred_a_biceps / (g.pred_a_biceps @ g.pred_a_biceps)) if (g.pred_a_biceps > 0).any() else np.nan)
          .rename("gain").reset_index())
-    out = S.groupby(["group", k]).gain.agg(["mean", "median", "std", "count"])
+    out = S.groupby(["group", "weakness", k]).gain.agg(["mean", "median", "std", "count"])
     print(out.round(3))
     return S, out
 
