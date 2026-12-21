@@ -284,7 +284,7 @@ What B can and cannot claim (notes/design_B.md):
   movement (reserve slack up to ~150 N m, pronation/supination and wrist errors up to 55°/42°); S3
   does not reach the sip. Their effort numbers are not comparable with the others' (see Warnings).
 - All of design A's limitations carry over (postures from A: stroke shoulder ~13° too high at the sip,
-  trunk −18° sideways; muscle-activity changes direction-only).
+  trunk −18° sideways; muscle-activity changes direction-only). Trunk outputs are not validated.
 - Measured artefact (decision.md §16): with gravity support the healthy hold oscillates (shoulder
   commands at ~8 Hz, SD 0.06; the asymmetric activation dynamics rectify it into a +0.036 activation
   bias; hold drift up to 1.84°, below the 2° criterion). Effort changes in the healthy hold under

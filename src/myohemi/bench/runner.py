@@ -447,6 +447,11 @@ Validated scope and known limitations (status of the core model, notes/status.md
   artefact). Lean, hand and deltoid results depend on the synergy gain: also run `--synergy linear-excess`
   and report only changes that agree.
   Healthy model: hand ~24 mm low at the sip. Muscle pattern vs EMG: rank ρ 0.43; forearm activity overshoots.
+- Trunk outputs are NOT validated (lean, axial rotation, chest displacement). At the sip the stroke
+  model leans −18.3° sideways (patients −1.1°) and the healthy model already leans and twists (−6.0° and
+  −10.6° vs −1.2° and −3.2° measured); most of the stroke lean depends on MyoArm's passive triceps force
+  and on the synergy gain (model card). Read a trunk change under a device as a change in this model
+  behaviour, not as a prediction of a patient's trunk compensation.
 - Synergy: linear (core). Under Ellis et al. 2017's abduction loads its biceps drive rises with load
   where the model can hold the posture (only 0–12.5% load at the protocol's elbow 110°), more steeply
   than measured, and the model cannot hold the higher loads; the saturating mode is contradicted by Ellis 2017 and infeasible
