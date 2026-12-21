@@ -231,10 +231,12 @@ python -m myohemi.kinematics.ik_left                        # left arms, mirrore
 python -c "from myohemi.controller.drinking import run_full; run_full()"   # -> output/posture/full_model.csv, ~1.5 h
 python -m myohemi.analysis.left_replication                 # left-arm replication, ~1.5 h (--stats-only: seconds)
 python -m myohemi.analysis.paper_stats                      # -> output/paper/paper_stats.csv
+python -m myohemi.analysis.stats_tables                     # rows of Tables 2, S2, S3 (\input by the paper)
 python -m myohemi.analysis.synergy_gain_uncertainty         # synergy gain, measurement uncertainty
 python -m myohemi.analysis.synergy_excess_matched           # synergy gain, excess-matched (and with --left)
 python -m myohemi.viz.paper_figs                            # figures, tables, paper/v2/numbers.md
-cd paper/v2 && latexmk -pdf main.tex
+cd paper/v2 && latexmk -pdf main.tex && latexmk -pdf additional_file_1.tex
+python paper/v2/tools/make_additional_file_2.py           # decision log as PDF -> paper/v2/upload/
 ```
 
 These overwrite the committed results. A rerun from the raw files on 2026-12-18 changed no number at the

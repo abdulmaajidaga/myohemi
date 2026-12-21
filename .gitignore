@@ -71,3 +71,7 @@ MUJOCO_LOG.TXT
 # partial IK reruns (--subjects)
 output/**/ik_report_subset.csv
 output/**/validation_subset.csv
+
+# --- Paper builds: PDFs and the upload package are generated (paper/v2/tools) ---
+/paper/v2/*.pdf
+/paper/v2/upload/
