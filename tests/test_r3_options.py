@@ -143,3 +143,63 @@ class TestReserveVariants(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestEffortOnDrive(unittest.TestCase):
+    """Tier 2 (4): effort charged on the received activation a = Mc u, u >= 0 kept."""
+
+    @classmethod
+    def setUpClass(cls):
+        from myohemi.impairment.cocontraction import coupling_matrix
+        cls.m = seated_model(glass_mass=0.25)
+        cls.C = coupling_matrix(cls.m, {("elbow_flexor", "elbow_extensor"): 0.25})
+
+    def posture(self, effort_on):
+        return Posture(self.m, w=0.3, coupling=self.C, synergy=SYN, effort_on=effort_on)
+
+    def test_equilibrium_and_bounds(self):
+        P = self.posture("drive")
+        u, cost, res, _ = P.activations(X)
+        self.assertLess(res, 1e-4)        # the reserve slack's optimum (RHO finite): 1.2e-5 N m here
+        a = P.drive(u)
+        self.assertTrue(np.all(u >= 0) and np.all(a < 1))
+        self.assertAlmostEqual(cost, P.cost_of(a), places=4)       # charged on the drive (+ slack cost)
+
+    def test_matches_primal_solver(self):
+        P = self.posture("drive")
+        A0, c0 = P.statics(X)
+        u, cost, _, _ = P.activations(X, (A0, c0))
+        Mi = np.linalg.inv(P.Mc)
+        Ad, c0 = A0 @ Mi, c0.copy()
+        sc = 1.0 / np.linalg.norm(Ad, axis=1)            # row scaling, as the dual (SLSQP fails without)
+        Ad, c0 = Ad * sc[:, None], c0 * sc
+        r = minimize(lambda v: (P.cost_of(v), P.c * P._df(v)), np.full(Ad.shape[1], 0.05), jac=True, method="SLSQP",
+                     constraints=[{"type": "eq", "fun": lambda v: Ad @ v - c0, "jac": lambda v: Ad},
+                                  {"type": "ineq", "fun": lambda v: Mi @ v, "jac": lambda v: Mi}],
+                     bounds=[(0, A_MAX - 1e-3)] * Ad.shape[1], options={"maxiter": 3000, "ftol": 1e-13})
+        self.assertTrue(r.success, r.message)
+        self.assertAlmostEqual(cost, P.cost_of(r.x), places=4)   # differs by the slack's saving only
+
+    def test_costs_more_than_on_the_command(self):
+        self.assertGreater(self.posture("drive").activations(X)[1], self.posture("command").activations(X)[1])
+
+    def test_envelope_gradient(self):
+        P = self.posture("drive")
+        _, g, _ = P.cost_and_grad(X)
+        np.testing.assert_allclose(g, fd_grad(P, X), atol=0.02, rtol=1e-3)
+
+
+class TestForceScaling(unittest.TestCase):
+    def test_s2_by_segment(self):
+        from myohemi.controller.drinking import scale_forces_s2
+        m0, m = seated_model(1.0, 1.0), seated_model(1.0, 1.0)
+        used = scale_forces_s2(m, 1.1, 0.9)
+        ids = {n: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_ACTUATOR, n) for n in ("DELT2", "BIClong", "TRIlong", "PECM1")}
+        self.assertEqual(used["DELT2"], 1.1)
+        self.assertEqual(used["PECM1"], 1.1)
+        self.assertEqual(used["BIClong"], 0.9)
+        self.assertEqual(used["TRIlong"], 0.9)
+        for n, i in ids.items():
+            s = used[n]
+            self.assertAlmostEqual(m.actuator_gainprm[i, 2], m0.actuator_gainprm[i, 2] * s ** 2)
+            self.assertAlmostEqual(m.actuator_biasprm[i, 2], m0.actuator_biasprm[i, 2] * s ** 2)

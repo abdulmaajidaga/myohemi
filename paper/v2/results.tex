@@ -41,9 +41,14 @@ held the hand 24~mm too low at the sip (wrist height bias $-24.3$~mm, RMS 46.7~m
 absolute, whereas the measured ones are changes from rest (Section~\ref{sec:ik}); trunk biases are
 therefore not interpretable, and trunk angles are compared only as group differences. At Pick, where the
 measured wrist position is the target, the elbow was 28$^\circ$ too extended and the plane of elevation
-28$^\circ$ too far forward; the elbow error is geometric: the model's shoulder lies 45--72~mm further
-back than measured, and with the trunk held at the measured angles the elbow matches
-(Additional file~2, §15). Forearm rotation was not reproduced at either instant
+28$^\circ$ too far forward. Most of the elbow error comes from the trunk posture the optimiser chooses:
+the healthy model leans back ($-4.6^\circ$, against $+0.9^\circ$ measured) and moves the chest 33~mm
+backwards (measured 5~mm forwards), so its shoulder lies further back than measured (45--72~mm on average
+in the three model--cohort configurations; per subject 5--78~mm for the healthy model on the healthy
+subjects and up to 111~mm on the patients). With the trunk held at the measured chest angles (changes
+from rest, applied as if each subject sat upright at rest), the healthy model solved 17 of the 18 first
+trials and its elbow error fell to $-3.5^\circ$ on average (median $-2.5^\circ$, range $-14.9$ to
+$+5.8^\circ$), against $-27.6^\circ$ with the trunk free (Additional file~2, §15). Forearm rotation was not reproduced at either instant
 (bias $-44$ to $-48^\circ$), as no hand or glass orientation constrains it.
 
 \subsection{Stroke model versus patients}
@@ -114,8 +119,11 @@ tested on their (dominant) left arm and not part of any test, held the shoulder 
 24~mm lower; with two subjects this cannot be separated from between-subject spread, but a component of
 the left-arm difference may come from the side, the mirroring or the session rather than the stroke.
 And five of the six patients used their non-dominant arm. The different labelling procedures did not
-matter for the primary measure: moving Drink to the frame of peak wrist height changed shoulder elevation
-by a median of 0.0$^\circ$ in every group (at most 1.7$^\circ$ in the left arms). Pooling all 13 patients,
+matter for the primary measure: moving Drink to the frame of peak wrist height between Pick and Place changed a
+trial's shoulder elevation by a median of at most 0.1$^\circ$ in every group (at most 1.5$^\circ$ in the left
+arms; up to 6.6$^\circ$ in one right-arm healthy trial whose label lay 0.7~s from the peak) and moved the
+stroke $-$ healthy difference from $-18.8$ to $-19.0^\circ$ (right arms) and from $-11.1$ to $-11.3^\circ$
+(left arms). Pooling all 13 patients,
 the measured sip differences were $-15.3^\circ$ ([$-23.6$, $-7.4$]) and $-71$~mm, the model's $-8.2^\circ$
 and $-42$~mm (gap $+7.1$ [$-0.3$, $15.2$]$^\circ$); the pooled cohort includes the seven development
 patients and is not independent evidence (Additional file~3).
@@ -157,6 +165,13 @@ correction over the 10 channels) in triceps, flexor digitorum superficialis and 
 the eight channels with a defined model ratio (the clavicular deltoid's fell, 0.61) and were larger in all
 seven: 6.6--7.6 for biceps, triceps and brachioradialis, 9.4--10.4 for the finger muscles, 22 for pronator teres and 214 for
 flexor carpi ulnaris, the latter two with a near-zero healthy-model denominator. The rank correlation between model and EMG ratios was $\rho=0.43$ ($p=0.29$).
+These ratios average the Pick and Drink solves, the comparison's definition since it was first run
+(Additional file~2, §14).
+Pick weighs heavily in that average because the healthy model's drive there is near zero. At Drink alone the
+ratios are smaller (biceps 4.2, triceps 3.4, brachioradialis 5.5, finger muscles 6.2--7.1), pronator teres
+has no healthy-model drive, and of the seven channels with a defined ratio six have the EMG's sign and five
+exceed it: triceps falls just below the EMG's 3.6 ($\rho=0.36$, $p=0.43$). Under either definition
+the model overstates the patients' rise in activity in most channels.
 
 \subsection{Arm-support experiments}
 \label{sec:res-support}
@@ -168,7 +183,14 @@ its unloaded value (patients 1.29); from 25\% load no static equilibrium existed
 patients held the posture up to 50\% load (biceps 2.71 times unloaded). In the sensitivity with the elbow at
 70$^\circ$ the model held up to 25\% (biceps 1.85 and 3.46 times unloaded at 12.5 and 25\%; patients 1.29 and
 2.14). The model thus rises in the measured direction but more steeply, and cannot reach the higher
-loads.
+loads. Every model ratio lies above the range the patients' rounding allows (1.13--1.46 at 12.5\%,
+1.93--2.38 at 25\%). At 110$^\circ$ the received drive reached its cap of 1 at 12.5\% load, so the cap is
+active in this test. With the arm's weight carried about every coordinate the model had no equilibrium at
+the protocol's elbow angle even unloaded (equilibrium residual 1.65~N\,m) and none above 0\% load at
+70$^\circ$. Locking the wrist changed no feasibility but made the rise less steep (biceps 1.51 times
+unloaded at 110$^\circ$, and 1.53 and 2.52 at 70$^\circ$). Without the synergy the biceps drive fell from
+0.12 to 0 under load while brachioradialis stayed near 0.57, so the rise in biceps drive comes from the
+synergy.
 
 \paragraph{Gravity support at Pick \citep{prange2009nnr}.} Under 50\% gravity support of shoulder
 elevation the stroke model's clavicular deltoid, biceps and triceps drive fell to 27, 30 and 14\% of the
@@ -201,20 +223,33 @@ core gain, $-0.029 \pm 0.003$ at the lower one; Additional file~3).
 
 \subsection{The dynamic environment}
 \label{sec:res-dynamic}
-With the path replanned, the cost change in the dynamic hold matched the static bench's under gravity
-support in the five stroke models that could follow the plan (median ratio of changes, dynamic/static,
-0.999 for 50\% and 0.996 for 100\% support, range 0.985--1.013; held posture within 0.003$^\circ$ of the
-static one) and was close under the elbow torque (median 1.08, range 1.03--3.8;
-Additional file~3). The healthy models were run with the path fixed only. With the path fixed at the unassisted plan, gravity support
-gave about half of the static change (healthy 0.59 and 0.50, stroke 0.51 and 0.43): the rest of the static
-benefit comes from the patient model changing its posture. Two of the seven stroke models (S1, S3) could not
-follow the healthy-timed movement even without a device: muscles fell short of the required torques from
-about 0.15~s, received drive exceeded 1, and S3 ended 58.5~mm from the rim. Searching for the shortest
-movement time each model can follow showed that strength does not set the time in 22 of 25 models (all
-feasible at 1.0~s, including two patients measured at 2.3~s). S3 needed 3.25~s (measured 1.56~s). S1's
-path crosses a discontinuity in MyoArm's biceps long-head wrapping (path length jumping 80~mm between
-neighbouring postures; 70--90~mm in the three subjects where it occurs), where no movement time is feasible; outside that stretch S1 needed about 2.25~s,
-in the direction of its measured 4.0~s (Additional file~2, §16). Weakness alone therefore does not predict the patients'
+\emph{Consistency with the static bench.} With the path replanned, the dynamic hold reproduced the
+static bench's cost change under gravity support in the five stroke models that could follow the plan
+(median ratio of changes, dynamic/static, 0.999 for 50\% and 0.996 for 100\% support, range 0.985--1.013;
+held posture within 0.003$^\circ$ of the static one); under the elbow torque it agreed less well (median
+1.08, range 1.03--3.8; Additional file~3). The hold is the static equilibrium tracked through the same
+inner problem, so this agreement verifies the implementation; it is not independent evidence about
+patients. \emph{What movement adds.} The healthy models were run with the path fixed only. With the path
+fixed at the unassisted plan, gravity support gave about half of the static change (healthy 0.59 and 0.50,
+stroke 0.51 and 0.43 for 50 and 100\% support): the rest of the static benefit comes from the patient model
+changing its posture. These medians count only the runs that met the 1~N\,m slack criterion. They leave out
+S1 and S3 (below) and the healthy model of subject~23 (the one in Fig.~\ref{fig:renders}), whose
+slack was 1.035--1.054~N\,m in all three runs and 1.035~N\,m without a device; counting it gives the same
+medians to two decimals. \emph{Timing.} Two of the seven stroke models (S1, S3) could not follow the
+healthy-timed movement even without a device: muscles fell short of the required torques from about
+0.15~s, received drive exceeded 1, and S3 ended 58.5~mm from the rim. The shortest feasible movement time
+was 1.0~s or less in 22 of the 25 models, including two patients measured at 2.3~s, so strength did not set
+their time. The other three were S3, which needed 3.25~s (measured 1.56~s on average, 1.18~s in the
+modelled trial); S1, whose path crosses a discontinuity in MyoArm's biceps long-head wrapping (path length
+jumping 80~mm between neighbouring postures), where no movement time up to 6~s is feasible, and which
+outside that stretch needed about 2.25~s (measured 4.0~s on average, 2.1~s in the modelled trial); and
+subject~23, whose path crosses the same discontinuity (76~mm) and which was feasible at 1.25--1.5~s and
+from 2.0~s but not at 1.0, 1.58 or 1.75~s (Additional file~2, §16). The 1~N\,m criterion was fixed before
+the run and is a thousand times the static solver tolerance ($10^{-3}$~N\,m); no physiological argument
+sets it, so its effect is reported. The 22 models feasible at 1.0~s stayed below $4\times10^{-5}$~N\,m and
+do not depend on it. The other two do: S3 left 1.006~N\,m at 2.5~s, so with a criterion 1\% looser it would
+pass at 2.5~s and still fail at 2.75 and 3.0~s; with the static tolerance S3 would need 6.0~s (0.14~N\,m at
+4.25~s) and subject~23 would have no feasible time up to 6~s. Weakness alone therefore does not predict the patients'
 movement times. Against the measured
 movement, the shoulder elevation path agreed in shape (median $r$ 0.98 healthy, 0.85 stroke; RMS 8.4 and
 17.0$^\circ$), inheriting the static endpoints' errors; the elbow did not (RMS 34--36$^\circ$), because the

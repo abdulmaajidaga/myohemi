@@ -1,0 +1,7 @@
+row,n_trials,median_diff,max_abs_diff,max_trial,max_trial_offset_frames,median_offset_frames,at_label,at_peak
+left healthy,6,0.1262,1.4558,02_12_3,44.0,2.0,,
+left stroke,18,0.0047,0.4203,S20_12_2,-16.0,-1.0,,
+right healthy,52,0.002,6.5872,12_12_3,-141.0,-2.0,,
+right stroke,18,0.03,0.7992,S16_12_2,-34.0,-2.5,,
+"stroke right - healthy right, difference of subject means",18,,,,,,-18.8318,-18.9689
+"stroke left - healthy right, difference of subject means",18,,,,,,-11.1447,-11.3138

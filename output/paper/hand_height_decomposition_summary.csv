@@ -1,0 +1,16 @@
+item,mm,slope_mm_per_deg
+stroke model - healthy model (paper),-46.6321,
+"no-deficit model on patients - healthy model (body, task)",-0.8532,
+deficit effect (stroke - no-deficit model on the patients),-45.7789,
+  of which trunk,-14.8869,
+  of which head,0.0,
+  of which shoulder,-25.6826,
+  of which elbow,-2.0194,
+  of which forearm,-3.19,
+"largest rebuild error (mm, any trial)",0.0,
+"measured: r(shoulder elevation, wrist height), 25 subjects",0.9428,3.4377
+measured: r within healthy,0.9099,2.9437
+measured: r within stroke,0.9366,3.5509
+"model: r(shoulder elevation, wrist height), 25 subjects",0.7373,3.7645
+model: r within healthy,-0.2089,-0.1122
+model: r within stroke,0.3191,2.9872

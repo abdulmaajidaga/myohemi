@@ -100,12 +100,16 @@ def capacity_matrix(m, test_actions=None):
     return P
 
 
-def fit_strength(m, ratios=MCCREA_RATIOS, weight=1e3, bounds=(0.0, 1.0), profile=None):
+def fit_strength(m, ratios=MCCREA_RATIOS, weight=1e3, bounds=(0.0, 1.0), profile=None, override=None):
     """Per-muscle factors on active peak force reproducing `ratios` (or a named `profile`:
-    "mccrea", "dewald"; its ratios and test postures). Returns (f, achieved ratios)."""
+    "mccrea", "dewald"; its ratios and test postures). Returns (f, achieved ratios).
+    override: {action: ratio} replacing the profile's ratios at its test postures (review R3 prediction
+    interval, decision.md 18); None = the profile's own."""
     test_actions = None
     if profile is not None:
         ratios, test_actions = PROFILES[profile]
+    if override is not None:
+        ratios = {k: float(override[k]) for k in ratios}
     P = capacity_matrix(m, test_actions)
     mean = float(np.mean(list(ratios.values())))
     rows, rhs = [], []

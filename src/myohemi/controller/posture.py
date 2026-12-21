@@ -96,7 +96,8 @@ class Posture:
     def __init__(self, m, w=1.0, free_wrist=False, weights=None, trunk_passive=True, wrist_passive=False,
                  fixed=None, coupling=None, synergy=None, grasp=None, glass_load=0.0, friction=None, assist=None,
                  synergy_mode="linear", synergy_params=None, drive_cap=False, synergy_axis="elevation",
-                 reserve="core", reserve_eps=0.01, passive_cost="quadratic", moment_arm_scale=None):
+                 reserve="core", reserve_eps=0.01, passive_cost="quadratic", moment_arm_scale=None,
+                 effort_on="command"):
         """Review R3 sensitivities (decision.md 18; defaults = the core model, bit-identical):
         synergy_axis: trigger axis of the posture-dependent synergy (PostureSynergy(axis=...)):
         "elevation" (core) or "anterior" (the superseded thorax-anterior axis).
@@ -106,6 +107,8 @@ class Posture:
         zero slope at 0) or "active" (c f(|tau|/tau_max), as the torque actuator acting that way).
         moment_arm_scale: {(actuator, joint): factor} on that muscle's moment arm about that joint in
         the statics (its active and passive moment; its length, hence its force, unchanged).
+        effort_on: "command" (core: effort charged on the voluntary command u) or "drive" (charged on the
+        activation each muscle receives, a = Mc u, with u >= 0 kept as a constraint; _inner_drive).
 
         drive_cap: constrain the drive each muscle receives through the coupling chain to at most
         1 (Mc u <= 1, muscle rows with off-diagonal coupling), as a constraint of the inner problem
@@ -191,6 +194,11 @@ class Posture:
         if reserve != "core" and grasp:
             raise NotImplementedError("reserve variants written for the point-mass glass only")
         self.reserve, self.reserve_eps, self.passive_cost = reserve, float(reserve_eps), passive_cost
+        if effort_on not in ("command", "drive"):
+            raise ValueError(f"effort_on must be 'command' or 'drive', not {effort_on!r}")
+        if effort_on == "drive" and (grasp or synergy_mode != "linear"):
+            raise NotImplementedError("effort_on='drive' written for the linear synergy and the point-mass glass")
+        self.effort_on, self._nu, self._Mi = effort_on, None, None
         self.moment_arm_scale = []                         # (actuator id, dof address, factor)
         for (act_name, joint), f in (moment_arm_scale or {}).items():
             i, j = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_ACTUATOR, act_name), jid(joint)
@@ -637,6 +645,8 @@ class Posture:
         e.g. the previous control step's in the dynamic environment, envs.patient_controller);
         None (default) = zeros, bit-identical to the code without this option. Point-mass glass
         only (the grip path keeps its own warm start)."""
+        if self.effort_on == "drive":
+            return self._inner_drive(A0, c0)
         # Row scaling: equations range from ~0.3 Nm (wrist) to ~300 Nm (trunk); dividing
         # each by its row norm gives the same solution set and a well-conditioned dual.
         scale = 1.0 / np.maximum(np.linalg.norm(A0, axis=1), 1e-12)
@@ -692,6 +702,40 @@ class Posture:
             if drv.max() > 1.0:                        # uncapped optimum infeasible for the cap
                 return self._inner_capped(A, c, A0, c0, scale, rho, r.x)
         return a, self.cost_of(a) + EPS_CONTACT * float(self.beta @ self.beta) + float(rho @ sl ** 2), res, lam
+
+    def _inner_drive(self, A0, c0):
+        """Inner problem with the effort charged on the received activation a = Mc u (review R3 Tier 2,
+        decision.md 18): min sum c f(a) + slack s.t. (A0 Mc^-1) a + s = c0, Mc^-1 a >= 0 (the command u
+        stays non-negative). Dual in (lambda, nu >= 0): a = a_of_s(A^T lambda + Mc^-T nu). a < 1 holds
+        by f's barrier, so the drive cap never binds. Returns the command u = Mc^-1 a (as _inner)."""
+        Mi = np.linalg.inv(self.Mc)
+        Ad0 = A0 @ Mi
+        scale = 1.0 / np.maximum(np.linalg.norm(Ad0, axis=1), 1e-12)
+        A, c = Ad0 * scale[:, None], c0 * scale
+        rho = RHO / scale ** 2
+        ne, na = len(c), len(self.act)
+
+        def primal(y):
+            return self._a_of_s(A.T @ y[:ne] + Mi.T @ y[ne:])
+
+        def neg_dual(y):
+            lam, nu = y[:ne], y[ne:]
+            a = primal(y)
+            sl = lam / (2 * rho)
+            D = self.cost_of(a) + rho @ sl ** 2 - lam @ (A @ a + sl - c) - nu @ (Mi @ a)
+            return -D, np.r_[A @ a + sl - c, Mi @ a]
+        r = minimize(neg_dual, np.zeros(ne + na), jac=True, method="L-BFGS-B",
+                     bounds=[(None, None)] * ne + [(0.0, None)] * na,
+                     options={"maxiter": 20000, "maxcor": 30, "gtol": 1e-10, "ftol": 1e-15})
+        a = primal(r.x)
+        lam, nu = r.x[:ne], r.x[ne:]
+        u = np.maximum(Mi @ a, 0.0)
+        sl = lam / (2 * rho)
+        self.beta, self._mu, self._nu, self._Mi = np.zeros(0), None, nu.copy(), Mi
+        nm = len(self.muscles)
+        self.cap_info = dict(active=0, max_drive_uncapped=float(a[:nm].max()), max_drive=float(a[:nm].max()),
+                             cap_violation=0.0, cap_ok=True)
+        return u, self.cost_of(a) + float(rho @ sl ** 2), float(np.linalg.norm(c0 - A0 @ u)), lam * scale
 
     CAP_TOL = 1e-6              # received drive may exceed 1 by at most this at the capped optimum
 
@@ -807,12 +851,20 @@ class Posture:
             rows = self._cap_rows
             Mr = self.Mc[rows].copy()
         g = np.zeros(len(x))
+        drive = self.effort_on == "drive"
+        if drive:                                      # primal = received activation (see _inner_drive)
+            Mi, nu = self._Mi, self._nu
+            Ad, ar = A @ Mi, self.Mc @ a
         for k in range(len(x)):
             if self.lo[k] == self.hi[k]:               # held coordinate: never moves
                 continue
             xp = x.copy()
             xp[k] += h
             Ap, cp = self.statics(xp)
+            if drive:                                  # Lagrangian at fixed (a, lambda, nu)
+                Mip = np.linalg.inv(self.Mc)
+                g[k] = (-lam @ ((Ap @ Mip - Ad) @ ar - (cp - c)) - nu @ ((Mip - Mi) @ ar)) / h
+                continue
             g[k] = -lam @ ((Ap - A) @ z - (cp - c)) / h
             if mu is not None:                         # + mu^T dMr/dx u (Lagrangian of the cap)
                 g[k] += mu @ ((self.Mc[rows] - Mr) @ a) / h

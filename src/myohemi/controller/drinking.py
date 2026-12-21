@@ -178,12 +178,39 @@ def trial_tasks(group, trial, source=None):
     return dict(s_upper=r.s_upper, s_fore=r.s_fore, phases=out)
 
 
+def scale_forces_s2(m, s_upper, s_fore):
+    """Review R3 sensitivity (decision.md 18): each muscle's peak force (active gainprm[2] and passive
+    biasprm[2]) x s^2, s = s_fore if the muscle's path ends on the forearm or hand (ulna / radius subtree),
+    else s_upper. Returns {actuator name: s used}."""
+    from myohemi.impairment.strength import _muscles
+    fore = {mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, n) for n in ("ulna", "radius")} - {-1}
+
+    def in_fore(b):
+        while b > 0:
+            if b in fore:
+                return True
+            b = m.body_parentid[b]
+        return False
+    used = {}
+    for i in _muscles(m):
+        t = m.actuator_trnid[i, 0]
+        sites = [m.wrap_objid[k] for k in range(m.tendon_adr[t], m.tendon_adr[t] + m.tendon_num[t])
+                 if m.wrap_type[k] == mujoco.mjtWrap.mjWRAP_SITE]
+        s = s_fore if in_fore(m.site_bodyid[sites[-1]]) else s_upper
+        if m.actuator_gainprm[i, 2] <= 0 or m.actuator_biasprm[i, 2] <= 0:
+            raise ValueError("scale_forces_s2 needs explicit peak forces")
+        m.actuator_gainprm[i, 2] *= s ** 2
+        m.actuator_biasprm[i, 2] *= s ** 2
+        used[mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_ACTUATOR, i)] = s
+    return used
+
+
 def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", starts=None, trunk_factor=1.0,
             weakness=None, rim_height=None, free_wrist=None, wrist_passive=False, neck_deg=NECK_CORE,
             cocontraction=None, synergy=None, hold_wrist=True, grip=None, grip_wrist=None, fix=None,
             assist=None, synergy_mode="linear", synergy_params=None, drive_cap=None,
             passive_scale=None, synergy_axis="elevation", reserve="core", reserve_eps=0.01,
-            passive_cost="quadratic", moment_arm_scale=None):
+            passive_cost="quadratic", moment_arm_scale=None, effort_on="command", force_scaling=None):
     """Solve the seated model for one phase from each start; keep the lowest-cost
     solution that meets all constraints. Return predicted measures.
 
@@ -208,8 +235,10 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
     (Posture(drive_cap=...), decision.md 15); None (default) = on wherever it is implemented
     (linear synergy, point-mass glass), off otherwise (saturating mode, grip: drive reported, not capped).
 
-    synergy_axis, reserve, reserve_eps, passive_cost, moment_arm_scale: review R3 sensitivities,
-    passed to Posture (decision.md 18); the defaults are the core model.
+    synergy_axis, reserve, reserve_eps, passive_cost, moment_arm_scale, effort_on: review R3
+    sensitivities, passed to Posture (decision.md 18); the defaults are the core model. force_scaling:
+    None (core: peak forces not scaled) or "s2" (each muscle's active and passive peak force x s^2, s the
+    scale of the segment its path ends on; scale_forces_s2).
 
     passive_scale: {muscle actuator: factor} on its passive force (biasprm[7], MuJoCo's fpmax;
     the active force does not use it); sensitivity analysis only (EXTENSIONS "triceps_passive_half",
@@ -225,6 +254,10 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
     rim = rim_height if phase == "drink" else None
     m = seated_model(task["s_upper"], task["s_fore"], glass_mass=0.0 if grip else glass, trunk_strength=trunk_strength,
                      neck=rim is not None)
+    if force_scaling == "s2":                      # sensitivity (decision.md 18): peak force ~ s^2
+        scale_forces_s2(m, task["s_upper"], task["s_fore"])
+    elif force_scaling is not None:
+        raise ValueError(f"unknown force_scaling {force_scaling!r}")
     for name, f in (passive_scale or {}).items():   # sensitivity: scaled passive muscle force
         i = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_ACTUATOR, name)
         if i < 0:
@@ -233,6 +266,12 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
     if weakness in ("mccrea", "dewald"):           # per-muscle active strength fitted on this model
         from myohemi.impairment.strength import apply_strength, fit_strength
         apply_strength(m, fit_strength(m, profile=weakness)[0])
+    elif weakness == "uniform":                    # review R3 baseline (decision.md 18): every muscle x
+        from myohemi.impairment.strength import DEWALD_RATIOS, apply_strength, _muscles   # Dewald's mean
+        apply_strength(m, np.full(len(_muscles(m)), float(np.mean(list(DEWALD_RATIOS.values())))))
+    elif isinstance(weakness, dict):               # review R3 prediction interval: Dewald's test, drawn ratios
+        from myohemi.impairment.strength import apply_strength, fit_strength
+        apply_strength(m, fit_strength(m, profile="dewald", override=weakness)[0])
     elif weakness is not None:
         raise ValueError(f"unknown weakness {weakness!r}")
     if free_wrist is None:
@@ -259,7 +298,7 @@ def predict(task, phase, w, glass_drink, trunk_strength=None, effort="pcsa", sta
                 synergy_mode=synergy_mode, synergy_params=synergy_params,
                 drive_cap=(synergy_mode == "linear" and not grip) if drive_cap is None else drive_cap,
                 synergy_axis=synergy_axis, reserve=reserve, reserve_eps=reserve_eps, passive_cost=passive_cost,
-                moment_arm_scale=moment_arm_scale, **grasp_kw)
+                moment_arm_scale=moment_arm_scale, effort_on=effort_on, **grasp_kw)
     ph = task["phases"][phase]
     best = None
     seen = set()

@@ -2,6 +2,7 @@
 Muscle-activity pattern: model vs MHH EMG, stroke vs healthy (decision.md 14).
 
     python -m myohemi.analysis.emg_pattern      # -> output/emg_audit/emg_pattern_model_vs_emg.csv
+    python -m myohemi.analysis.emg_pattern --phase drink   # -> emg_pattern_model_vs_emg_drink.csv
 
 Measured: task 12 (drinking), each subject's envelope per channel normalised to that
 subject's peak over all 30 tasks (``data.emg``), averaged over the middle 30-70 % of the
@@ -16,6 +17,9 @@ model counterpart.
 Both are fractions of a maximum, but of different maxima (model: the muscle's maximal
 activation; EMG: the subject's largest envelope in the protocol), so the comparison is
 on the pattern: which channels rise in stroke, and by how much relative to healthy.
+
+--phase drink | pick (review R3 L12/P-24, decision.md 18): the model side from that phase's solves only
+(default: the mean of Pick and Drink, as above); the measured side is unchanged.
 """
 from __future__ import annotations
 
@@ -54,17 +58,19 @@ def measured(task=12):
     return T.groupby(["group", "subject"]).mean().reset_index()
 
 
-def modelled(path=None):
+def modelled(path=None, phase=None):
     path = path or os.path.join(get_path("output_dir"), "posture", "full_model.csv")
     T = pd.read_csv(path, dtype={"subject": str})
     T = T[T.ok & ((T.group == "healthy") | (T.weakness != "none"))]          # full model per group
+    if phase is not None:                                                    # one phase's solves only
+        T = T[T.phase == phase]
     cols = {f"pred_a_{k}": v for k, v in MODEL_TO_EMG.items() if f"pred_a_{k}" in T}
     S = T.groupby(["group", "subject"])[list(cols)].mean().rename(columns=cols)
     return S.reset_index()
 
 
-def compare(task=12):
-    E, M = measured(task), modelled()
+def compare(task=12, phase=None):
+    E, M = measured(task), modelled(phase=phase)
     rows = []
     for ch in MODEL_TO_EMG.values():
         r = dict(channel=ch)
@@ -82,12 +88,17 @@ def compare(task=12):
     return C, rho
 
 
-def main():
-    C, rho = compare()
+def main(argv=None):
+    import argparse
+    ap = argparse.ArgumentParser(description="Muscle-activity pattern: model vs MHH EMG")
+    ap.add_argument("--phase", choices=("drink", "pick"), help="model side from one phase (default: Pick+Drink mean)")
+    a = ap.parse_args(argv)
+    C, rho = compare(phase=a.phase)
     pd.set_option("display.width", 250)
     print(C.round(3).to_string(index=False))
     print(f"\nrank correlation of the stroke/healthy ratios across channels: rho {rho.statistic:.2f}, p {rho.pvalue:.3f}")
-    out = os.path.join(get_path("output_dir"), "emg_audit", "emg_pattern_model_vs_emg.csv")
+    out = os.path.join(get_path("output_dir"), "emg_audit",
+                       "emg_pattern_model_vs_emg" + (f"_{a.phase}" if a.phase else "") + ".csv")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     C.round(4).to_csv(out, index=False)
 

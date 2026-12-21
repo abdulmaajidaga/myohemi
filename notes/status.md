@@ -86,7 +86,9 @@ direction but reproduce under half of the shoulder drop, and add a sideways lean
   probably too high, no human reference read. Halving it (sensitivity) halves the lean and the cost.
   Not changed. Full-cohort sensitivity run: `full_model_triceps_half.csv` (pending).
 - **Pick elbow** (30° vs 58°): geometric, the model's shoulder 45–72 mm too far back (trunk lean chosen
-  by the cost, rhythm retraction, no protraction). With the trunk at its measured angle the elbow matches.
+  by the cost, rhythm retraction, no protraction). With the trunk held at the measured chest angles the
+  healthy model's elbow error falls from −27.6° to −3.5° on average (17/18 first trials solved; per subject
+  −14.9 to +5.8°; decision.md 15, 2026-12-22).
 - **Bench Pick results jump between branches** (up to 42° arm change for a 2 N m elbow torque); Drink
   stays within 4°. The guide warns.
 

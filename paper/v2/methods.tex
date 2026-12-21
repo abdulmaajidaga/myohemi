@@ -15,8 +15,11 @@ score (FMA Part C, hand, plus shoulder anteversion, shoulder abduction and elbow
 dataset's patient information file), not the 66-point FMA-UE; our patients scored 16--20
 of 20 (mean 18.7). Two right-arm patients whose strokes occurred at birth and at age 4.7 years were
 excluded before any model was compared with the patients, because a developing brain reorganises differently from an adult's (Additional file~2, §10). The cohort is 7 chronic stroke patients (4 men, 3 women, aged
-36.7--67.2 years, 2.3--8.5 years after stroke, from the same file; 18 trials) and 18 healthy adults
-(52 trials). In each trial the frames at which the
+36.7--67.2 years, 2.3--8.5 years after stroke, from the same file; all tested on their dominant arm; 18 trials) and 18 healthy adults
+(52 trials). The 18 are the right-handed members of the dataset's healthy group (20 adults, 12 men and 8
+women, aged $46.8\pm15.3$ years, 18 right-handed;~\citealp{averta2021ulimb}); we found no individual
+ages or sexes for them, so these figures include the two left-handed subjects. [AUTHORS: give the age and
+sex of the 18 analysed healthy subjects if the MHH records hold them.] In each trial the frames at which the
 hand reaches the glass (\emph{Pick}), at which the glass is at the mouth (\emph{Drink}) and at which it is
 back on the table (\emph{Place}) were labelled by hand; Place is used only to delimit the trial.
 Measured values at an instant are means over $\pm$5 frames ($\pm$25~ms) around its label. Surface EMG of 12 muscles was recorded in separate takes of the same tasks~\citep{averta2021ulimb},
@@ -217,7 +220,12 @@ small or zero denominators.
 adduction, with the elbow at 110$^\circ$ of flexion (the start posture of their reach) and the forearm
 horizontal (our assumption; not stated), as the abduction load rose from 0 to 50\% of the maximal abduction
 torque in steps of 12.5\%. We compare with the patient medians reported in their text; their EMG is
-normalised to the largest value in their protocol, so ratios to the unloaded value are compared. The trunk is held in the model. An elbow of 70$^\circ$, an earlier reading of the protocol made
+normalised to the largest value in their protocol, so ratios to the unloaded value are compared. Their
+medians are printed to two decimals over an unloaded value of 0.07, so rounding alone makes each ratio
+uncertain by about $\pm$13\% (1.29 could be 1.13--1.46). The load was applied as an abduction torque about
+shoulder elevation that the muscles must supply, with gravity about the other arm coordinates carried by the
+muscles. A second reading, in which the robot carries the arm's weight about every arm coordinate, and a
+locked rather than held wrist were also run (Additional file~3). The trunk is held in the model. An elbow of 70$^\circ$, an earlier reading of the protocol made
 before the full text was checked, is kept as a sensitivity (Additional file~2, §15). (ii) \citet{prange2009nnr}: shoulder
 muscle activity during reaching with and without gravity support. Their support level is not reported, so
 we simulated 0, 50 and 100\% support and compare the direction and size of the change with theirs; we
@@ -225,7 +233,9 @@ simulate the nearest instant of our task, Pick with the measured wrist target an
 
 \paragraph{Replication on the left arms.} \label{sec:replication-methods}
 The dataset's 30 left-arm trials (6 patients after excluding two perinatal strokes, plus 2 left-handed
-healthy subjects) were not used in development. Before any of them was labelled or compared, an analysis
+healthy subjects) were not used in development. The six patients (5 men, 1 woman, aged 38.4--67.6 years,
+3.4--10.1 years after stroke, partial FMA 14--20 of 20, mean 17.5) were tested on the impaired left arm,
+which was the non-dominant arm in five of them. Before any of them was labelled or compared, an analysis
 plan was written and time-stamped in the project's version control (Additional file~2, §17; no public registry; an earlier
 data-quality audit had read their markers and their EMG had been inspected, but no left-arm kinematic
 outcome had been computed): mirror the
