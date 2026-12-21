@@ -143,16 +143,25 @@ def analyse():
     T = T[T.phase == "drink"]
     H0, S0 = T[T.group == "healthy"], T[(T.group == "stroke") & (T.weakness != "none")]
     rows = [summarise("core (full_model.csv)", H0, S0, dict(arm="right"))]
+    # a sensitivity is summarised only when every cohort subject of both groups is solved (a run stopped by
+    # the compute budget is reported as incomplete, never partly averaged)
+    n_subj = {g: len(D.cohort_trials(g, first_only=True)) for g in ("healthy", "stroke")}
     for name, X in R[R.arm == "right"].groupby("sensitivity"):
+        n = {g: X[X.group == g].subject.nunique() for g in n_subj}
+        if any(n[g] < n_subj[g] for g in n_subj):
+            print(f"{name}: incomplete ({n['healthy']}/{n_subj['healthy']} healthy, "
+                  f"{n['stroke']}/{n_subj['stroke']} stroke), not summarised")
+            continue
         rows.append(summarise(name, X[X.group == "healthy"], X[X.group == "stroke"], dict(arm="right"), HM=H0))
     L0 = pd.read_csv(os.path.join(get_path("output_dir"), "posture", "left_replication.csv"), dtype={"subject": str})
     L0 = L0[(L0.phase == "drink") & (L0.group == "stroke")]
     rows.append(summarise("core, left patients no-deficit model", H0, L0[L0.weakness == "none"], dict(arm="left")))
     rows.append(summarise("core, left patients stroke model", H0, L0[L0.weakness != "none"], dict(arm="left")))
     Hs2 = R[(R.sensitivity == "force_s2") & (R.arm == "right") & (R.group == "healthy")]
+    n_left = len(L0[L0.weakness != "none"].subject.unique())
     for model in ("nodeficit", "core"):
         X = R[(R.sensitivity == "force_s2") & (R.arm == "left") & (R.model == model)]
-        if len(X) and len(Hs2):
+        if X.subject.nunique() == n_left and Hs2.subject.nunique() == n_subj["healthy"]:
             rows.append(summarise(f"force_s2, left patients {model} model", Hs2, X, dict(arm="left"), HM=H0))
     O = pd.DataFrame(rows)
     O.round(5).to_csv(os.path.join(OUT, "sensitivity_summary.csv"), index=False)
