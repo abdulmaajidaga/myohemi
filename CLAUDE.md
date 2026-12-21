@@ -71,11 +71,12 @@ reproducibility — do not install into it or upgrade it. Rendering works with
   the manuscript are trial counts. Never quote them as participants.
 
 ## Verifying a change
-`OMP_NUM_THREADS=1 python -m unittest discover tests` (~20 s; without the thread
-limit BLAS oversubscribes and it takes ~50 s; `MYOHEMI_SLOW=1` adds the posture
-solver's trunk-compensation check, ~30 s more). For anything touching the IK, rerun
+`OMP_NUM_THREADS=1 python -m unittest discover tests` (~42 s on an idle machine,
+measured 2026-12-21 with 152 tests; 173 s with `MYOHEMI_SLOW=1`, which adds the posture
+solver's trunk-compensation check; without the thread limit BLAS oversubscribes). For anything touching the IK, rerun
 `python -m myohemi.kinematics.ik` (~4 min) and `python -m myohemi.analysis.validate_ik`,
 and compare `output/ik4/ik_report.csv` and `validation.csv` with the committed
 versions across all trials, not just one. Current reference: marker RMS 5.2 mm
-healthy / 4.4 mm stroke (subject means, 70 trials); agreement with stage 3 r = 1.00 trunk
-and elbow, 0.99 shoulder elevation.
+healthy / 4.4 mm stroke (subject means, 70 trials); agreement with stage 3, mean r of
+subject means, 0.98–1.00 trunk and elbow, shoulder elevation 0.98 healthy / 0.95 stroke
+(paper Table 1).

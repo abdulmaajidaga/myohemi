@@ -17,7 +17,9 @@ dependencies = [
     "pyyaml",
     "matplotlib",
     "threadpoolctl",    # one BLAS thread per worker (controller.drinking._one_thread; bench, posture runs)
+    "gymnasium<1.3",    # envs/drink_env.py (the dynamic environment); the bound is myosuite 3.1's
 ]
+# Exact versions of the environment that produced the paper: requirements-lock.txt
 
 [project.optional-dependencies]
 dev = ["pytest"]   # optional: the tests are plain unittest (python -m unittest discover tests)

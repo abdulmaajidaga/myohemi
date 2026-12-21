@@ -21,9 +21,9 @@ no severity tied to the Fugl-Meyer score. That gap is the contribution, built on
 MyoSuite's own extension points rather than beside them.
 
 The motion-capture pipeline (raw markers → model-free joint angles → IK on MyoArm)
-exists to turn the patient data into validation targets. A benchmark for
-exoskeleton control is the natural next project once the arm is validated; it is
-out of scope here.
+exists to turn the patient data into validation targets. The validated arm is
+released as a quasi-static and a dynamic test bench for upper-limb exoskeleton
+assistance laws (see Scope below).
 
 ### Data
 
@@ -65,9 +65,9 @@ folder names are dominant / tested limb (confirmed against the protocol paper).
 | `kinematics/ik.py` | Stage 4. IK on MyoSuite's MyoArm, scaled and calibrated per subject. 70 trials (cohort), marker RMS 5.2 mm healthy / 4.4 mm stroke; agrees with stage 3 at r = 0.98–1.00 (trunk, elbow) and 0.98 healthy / 0.95 stroke (shoulder elevation), means of subject r (`output/ik4/validation.csv`; paper Table 1). |
 | `viz/replay.py` | Renders the IK motion on MyoArm (MP4 or live MuJoCo viewer). |
 | `paper/` | `paper/main.tex`: the trunk-IK manuscript **rejected from Journal of Biomechanics**; every number in it came from the old pipeline (below). The current manuscript is `paper/v2/`. |
-| `impairment/weakness.py` | Phase 1, mechanism 1 of 4. Group-specific weakness as muscle loss (peak force) or reduced neural drive (activation ceiling, a MyoSuite excitation stage); muscle groups derived from each model's moment arms. Works on the vendored MyoArm and MyoSuite 3.1's own arm env. |
+| `impairment/weakness.py` | Phase 1, mechanism 1 of 4. Group-specific weakness as muscle loss (peak force) or reduced neural drive (activation ceiling, a MyoSuite excitation stage); muscle groups derived from each model's moment arms. Works on the upstream myo_sim MyoArm and MyoSuite 3.1's own arm env. |
 | `impairment/cocontraction.py` | Phase 1, mechanism 2 of 4. Antagonist co-activation proportional to agonist drive, plus a tonic floor, as a MyoSuite excitation stage. |
-| `data/emg.py`, `analysis/cocontraction_emg.py` | EMG reader, quality audit, all-task normalisation; co-contraction measured per subject (elbow CCI 0.40 healthy vs 0.74 stroke, p = 0.010). |
+| `data/emg.py`, `analysis/cocontraction_emg.py` | EMG reader, quality audit, all-task normalisation; co-contraction measured per subject. The paper's measure is the elbow co-contraction gain, the slope of triceps on biceps activity: median 0.25 in 14 healthy subjects vs 0.70 in the 7 patients (p = 0.002; `output/emg_audit/cocontraction_task12.csv`). The Falconer–Winter index (CCI 0.40 vs 0.74, p = 0.010) is the second, unused measure in the same table. |
 | `impairment/synergy.py` | Phase 1, mechanism 3 of 4. Flexor synergy: shoulder-abduction effort (torque-weighted command) recruits elbow, forearm, wrist and finger flexors; external rotation included, off by default. Shares the coupling stage with co-contraction. |
 | `impairment/spasticity.py` | Phase 1, mechanism 4 of 4. Spasticity: delayed TSRT stretch reflex (length + velocity threshold set as a joint angle) on the elbow flexors, as a MyoSuite env-aware stage; parameters still to set from literature. |
 | `models/seated.py` | Controller step 2: seated MyoArm (pelvis fixed, trunk joints at L5 with direction-specific torque actuators from Danneskiold-Samsøe 2009 / Pan 2025, head mass to de Leva 1996, optional glass and left arm), same per-subject scaling as the IK. |
@@ -108,11 +108,14 @@ folder names are dominant / tested limb (confirmed against the protocol paper).
 
 ## Roadmap
 
-**Scope: one paper — a stroke-compliant arm.** Build a MyoSuite arm whose deficits
-are anchored in the stroke literature, and show that it moves like the MHH patients.
-The project stops there. An exoskeleton/controller benchmark built on that arm is
-future work: it needs the validated arm first, and a benchmark without it would be
-a toy. Literature and the evidence behind each step: [`notes/literature_review.md`](notes/literature_review.md).
+**Scope.** A MyoSuite arm whose stroke deficits come from the literature, judged against the MHH
+patients' drinking kinematics, and released as a quasi-static and a dynamic test bench for
+upper-limb exoskeleton assistance laws. What the model reproduces and what it does not is in
+[`docs/MODEL_CARD.md`](docs/MODEL_CARD.md) and in the paper's Results. Read a bench result by measure
+(paper §4, "How to read a bench result"): the direction, not the size, of changes in shoulder elevation
+and hand height; the hand's forward position as wrong; the sideways lean, axial trunk rotation, plane of
+elevation, elbow, forearm and medial hand position as model behaviour without support in the patients;
+muscle-level changes as qualitative. Literature and the evidence behind each step: [`notes/literature_review.md`](notes/literature_review.md).
 How stroke is modelled at the neuromusculoskeletal level, in plain terms:
 [`notes/modelling_approach.md`](notes/modelling_approach.md).
 
@@ -173,9 +176,10 @@ arm above; the motion-capture pipeline (stages 1–4) is its methods for turning
 MHH data into validation targets. **Target:** *Journal of NeuroEngineering and
 Rehabilitation*, *IEEE TNSRE*, or *PLoS Computational Biology*.
 
-The draft is `paper/v2/` (JNER format; compile with `latexmk -pdf main.tex`). Its numbers, citations,
-consistency and novelty claims were audited on 2026-12-18 (`notes/audit_*_2026-12-18.md`), and a rerun
-from the raw files reproduced the numbers. Still open, for the authors:
+The draft is `paper/v2/` (JNER format; compile with `latexmk -pdf main.tex`). An independent verification
+(`review_r3/`, 2026-12-21) reproduced the statistics exactly and corrected ten local errors; see
+`review_r3/verification_report.md`. The fixes that followed are logged in `review_r3/fix_log.md`.
+Still open, for the authors:
 - [ ] Authors, affiliations, ethics statement, funding, competing interests.
 - [ ] Release the code (repository URL) and the processed data (Zenodo DOI), then fill in the links.
 
@@ -262,8 +266,8 @@ to interpret results: [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md).
 python -m unittest discover tests     # or, after pip install -e .[dev]: pytest tests
 ```
 
-About 1 min (`OMP_NUM_THREADS=1` helps; `MYOHEMI_SLOW=1` adds slow solver checks, several
-minutes). Covers the model (behaves exactly like upstream myo_sim), the cohort, the lab frame,
+About 42 s with `OMP_NUM_THREADS=1` (without it BLAS oversubscribes); `MYOHEMI_SLOW=1` adds the
+posture solver's trunk-compensation check, about 3 min in all (measured 2026-12-21). Covers the model (behaves exactly like upstream myo_sim), the cohort, the lab frame,
 the marker-name rules, the model-free angles and the IK on subject S16. Tests that
 need `data/kinematic/` are skipped without it.
 
@@ -294,11 +298,44 @@ data/               source mocap (gitignored) + phase_indices/ (tracked)
 output/             generated results; small tables tracked, per-frame files not
 ```
 
+## Getting the data
+
+The raw data are not in this repository. They are the MHH (Hannover Medical School) part of the
+U-Limb dataset (Averta et al., 2021, GigaScience 10(6)), on Harvard Dataverse:
+[doi:10.7910/DVN/FU3QZ9](https://doi.org/10.7910/DVN/FU3QZ9).
+[AUTHORS: confirm which Dataverse files hold the MHH kinematics and EMG CSVs used here, and whether they
+need any conversion to the layout below.]
+
+Expected layout (paths in `config/settings.yaml`):
+
+```
+data/kinematic/healthy/<subject>_<task>_<trial>.csv     e.g. 01_12_1.csv; 52 right-arm drinking trials (task 12)
+data/kinematic/stroke/S<n>_<task>_<trial>.csv           e.g. S16_12_1.csv; 24 right-arm trials, 9 patients
+data/emg/{healthy,stroke}/<subject>_<task>_<trial>.csv  2 kHz EMG, 12 muscles (data/emg.py)
+data/Patients_details_MHH_extended.docx                 patient details (FMA, age, time since stroke)
+data/phase_indices/*.json                               hand-labelled Pick/Drink/Place frames (tracked in git)
+```
+
+Set aside (not read by the core pipeline; kept in subfolders so the top level is the cohort):
+
+- `data/kinematic/stroke/don't focus rn/`: the left-arm stroke trials (`dl = right, tl = left`,
+  `dl = left, tl = left`; `dl`/`tl` = dominant/tested limb), used only, mirrored, by the left-arm
+  replication (`kinematics/ik_left.py`), and the right-arm trials of left-dominant patients
+  (`dl = left, tl = right`);
+- `data/kinematic/healthy/tl = left/`: left-arm healthy trials;
+- `corrupted …/` and `outlier/` folders: right-arm trials with damaged or implausible marker data
+  (`notes/decision.md`).
+
+S5 and S14 (childhood and perinatal strokes) are top-level but excluded from the cohort by
+`data/audit.COHORT_EXCLUDED`; use `audit.in_cohort`. `analysis/neck_parameters.py` (the derivation of
+the neck constants already in `models/seated.py`) also reads third-party neck data
+(`data/neck stiffness/`, `data/neck_model/`; sources in its header); nothing else needs them.
+Without `data/`, the tests that need it are skipped and the rest pass.
+
 ## A note on the data
 
 `data/kinematic/{healthy,stroke}` is 82 MB of source motion capture and is the
 only irreplaceable asset here, together with `data/phase_indices/`: the
 hand-clicked Pick / Drink / Place frames for each trial, which no code can
-regenerate (they are tracked in git; the mocap is not). The same mocap files are
-tracked in the archived fork repo, so a copy exists remotely, but **keep an
-independent backup**: that is the single point of failure in this project.
+regenerate (they are tracked in git; the mocap is not). Keep an independent backup
+of `data/`.

@@ -1,4 +1,6 @@
-# Status (2026-12-19)
+# Status (2026-12-19; stale entries corrected 2026-12-22)
+
+Review R3 fixes (2026-12-21/22): `review_r3/fix_log.md`.
 
 One page: where the project stands, what is open, what is parked. Evidence and every decision:
 [`decision.md`](decision.md). Plan of the current autonomous run: [`plan_autonomous_2026-12-17.md`](plan_autonomous_2026-12-17.md).
@@ -82,9 +84,10 @@ direction but reproduce under half of the shoulder drop, and add a sideways lean
 
 ## Diagnostics this run (2026-12-17)
 
-- **Passive triceps (MyoArm)** gives ≈ 5 N m at the elbow at the sip, against a gravity moment < 0.5 N m;
-  probably too high, no human reference read. Halving it (sensitivity) halves the lean and the cost.
-  Not changed. Full-cohort sensitivity run: `full_model_triceps_half.csv` (pending).
+- **Passive triceps (MyoArm)** gives ≈ 5 N m at the elbow at the sip, against a gravity moment < 0.5 N m.
+  Since checked against a human reference (Kodek & Munih 2003: plausible at the sip's shoulder elevation,
+  ≈1.8× too high above horizontal) and run as a full-cohort ×0.5 sensitivity
+  (`full_model_triceps_half.csv`; item under "Done" above and "Parked" below). Core not changed.
 - **Pick elbow** (30° vs 58°): geometric, the model's shoulder 45–72 mm too far back (trunk lean chosen
   by the cost, rhythm retraction, no protraction). With the trunk held at the measured chest angles the
   healthy model's elbow error falls from −27.6° to −3.5° on average (17/18 first trials solved; per subject
@@ -97,7 +100,8 @@ direction but reproduce under half of the shoulder drop, and add a sideways lean
 1. Drink: shoulder too high and spurious lean. Candidate causes, none adopted (each would be fitted to
    the validation data): synergy form, MyoArm's passive triceps, a static cost's indifference to trunk
    uprightness.
-2. Healthy Drink hand 24 mm low (unexplained).
+2. Healthy Drink hand too low at the sip: explained, not fixed (the free neck bows the head; item under
+   "Not reached" above and the paper's Discussion). No head angle is chosen by fit.
 3. Elbow extension/flexion strength ratio 0.29 vs Ellis's patients 0.63.
 4. Stroke elbow co-contraction 0.25 in the model vs 0.70 in the EMG.
 5. Muscle-level outputs overstated (static optimisation).
