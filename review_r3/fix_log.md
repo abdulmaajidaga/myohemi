@@ -100,7 +100,7 @@ from the named output table, not copied from the review.
 ### Errors found in this round (not in the review)
 
 Found by re-deriving Methods and Discussion numbers from the outputs while the long jobs ran
-(2026-12-22 02:10–02:40):
+(2026-12-22 02:05–02:15):
 
 | Where | Before → after | Source |
 |---|---|---|
