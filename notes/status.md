@@ -78,7 +78,7 @@ direction but reproduce under half of the shoulder drop, and add a sideways lean
 & Beer's weakness pattern: uniform weakness with the core synergy raises the shoulder (+18.9°); with the
 weakness ratios and synergy target drawn within their published uncertainty it is negative in 10 of 22
 draws (95% PI [−8.8, +59.3]°, excluding the measured −18.8°; a high-arm optimum whenever the drawn
-internal-rotation ratio is ≤ 0.42). The lower hand survives (21 of 22 draws); the lean is present in all.
+internal-rotation ratio is ≤ 0.42). The lower hand survives (21 of 22 draws); the lean is present in all. Structural choices (specification curve, 193 sip specifications): shoulder lower in 125; in 45 of 49 with Dewald weakness and the elevation trigger, but never by more than 9.8°; reversed by the thorax-anterior trigger or McCrea weakness alone; every specification reaching the measured drop has McCrea weakness, under which 37% of stroke solves fail.
 The lean depends on the long head of triceps' shoulder-rotation moment arm (scaled to MoBL-ARMS: lean gone,
 healthy fit broken) and partly on the static cost's price of passive moments (−7.1°); the reserve's slope
 and the synergy's free drive do not cause it. Outputs: `output/paper/{prediction_interval,baselines_summary,

@@ -60,7 +60,7 @@ from the patients' targets or segment lengths.
 
 With weakness and the synergy, the model lowered the shoulder at the sip by 7.4$^\circ$
 ([$-9.2$, $-5.7$]; measured $-18.8^\circ$) and the hand by 47~mm ([$-55.7$, $-36.4$]; measured
-$-77$~mm): the direction of both changes was reproduced. The size was not reproduced for the shoulder,
+$-77$~mm): the core model reproduced the direction of both changes (its robustness is reported below). The size was not reproduced for the shoulder,
 the primary measure, but the evidence is marginal: the gap of 11.4$^\circ$ has a bootstrap interval that
 just excludes zero ([0.8, 21.8]$^\circ$, the same with BCa), whereas a Welch interval on the subjects'
 residuals includes it ([$-1.3$, $24.1$]$^\circ$, $p=0.073$; permutation $p=0.051$). For the hand the gap's interval includes zero
@@ -185,6 +185,25 @@ gave small differences of either sign ($-8.7$ to $+8.0^\circ$). The hand was low
 model's in 21 of the 22 draws (interval $-67.7$ to $+77.9$~mm; measured $-77.3$~mm), and the lean was
 negative in all 22 (interval $-21.7$ to $-1.8^\circ$; measured $+0.1^\circ$).
 
+
+\paragraph{Structural choices.} Across the 193 specifications with the task-defined sip that combine the
+structural choices made with the comparison visible (Figure~\ref{fig:speccurve}; Additional file~1,
+Tables~\ref{tab:s4}--\ref{tab:s5}), the stroke $-$ healthy shoulder difference was below zero in 125 (95\%
+CI below zero in 75), with a median of $-3.5^\circ$ (range $-67.7$ to $+30.7^\circ$); the hand was lower
+in 163 (median $-25.3$~mm) and the lean was negative in 165. Two choices decided the shoulder's sign. With
+Dewald and Beer's weakness and the elevation-axis trigger, the core's choices, the shoulder fell in 45 of 49
+specifications, but by at most $9.8^\circ$ (median $-5.0^\circ$); with the superseded thorax-anterior
+trigger it fell in 18 of the 48 specifications with Dewald and Beer's weakness (median $+3.7^\circ$), and changed alone from the core, the
+anterior trigger and McCrea et al.'s weakness raised the shoulder by 14.3 and 15.4$^\circ$. All 26
+specifications at or beyond the measured $-18.8^\circ$ used McCrea et al.'s weakness, under which the
+stroke model often could not hold the sip: 125 of its 336 solves failed the constraint check (the sip not
+reached in 106), against none with Dewald and Beer's weakness and none of the healthy model's 428. As
+designed, failed solves stay in the means; over the 127 specifications in which every solve passed, the
+shoulder fell in 77 and two reached the measured difference (these subsets were defined after the results
+were seen). Holding the neck at 0 or $+10^\circ$, or locking the wrist, kept the core's signs but roughly
+halved its hand difference ($-28.3$, $-25.1$ and $-26.5$~mm, against $-46.6$~mm). With the measured wrist
+as the Drink target, which is not a prediction, the shoulder difference was $-15.6^\circ$ ([$-31.8$,
+$-0.7$]): placed at the patients' own hand positions, the model's arm comes close to their shoulder drop.
 \paragraph{How the trunk is held.} At the sip of each subject's first trial, the healthy model held the
 gravity moments on the trunk's forward and sideways bending axes (0.79 and 2.16~N\,m) by passive trunk
 stiffness alone: both actuators of each pair were off in all 18 subjects, and only axial rotation was held
@@ -391,7 +410,8 @@ beyond two of the stroke models.
   \caption{Specification curve. Stroke model $-$ healthy model difference at the sip (subject means; grey
   bars: 95\% bootstrap CI, subject sampling only) for every analysed combination of the structural choices
   made during development (Additional file~1, Table~\ref{tab:s1}), sorted by the shoulder difference.
-  Diamond: core model; dashed line: measured difference. Bottom: the choices in which each specification
+  Diamond: core model; hollow: a specification with at least one failed solve (kept in the mean); dashed
+  line: measured difference. Bottom: the choices in which each specification
   differs from the core. Wrist height is not drawn for the specification whose Drink target is the measured
   wrist (an input there). Each choice alone and its average effect: Additional file~1,
   Tables~\ref{tab:s4}--\ref{tab:s5}.}

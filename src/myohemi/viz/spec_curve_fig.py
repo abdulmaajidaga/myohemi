@@ -37,6 +37,7 @@ def main():
     O = O.sort_values("diff_shoulder_elv").reset_index(drop=True)
     x = np.arange(len(O))
     core = O.is_core.astype(bool).to_numpy()
+    failed = ((O.fail_stroke > 0) | (O.fail_healthy > 0)).to_numpy()     # kept in the mean, drawn hollow
     heights = [1.0, 1.0, 1.0, 1.35]
     fig, axes = plt.subplots(4, 1, figsize=(WIDTH, 150 * MM), sharex=True,
                              gridspec_kw=dict(height_ratios=heights, hspace=0.12))
@@ -45,7 +46,9 @@ def main():
         # with the measured wrist as the Drink target, wrist height is an input, not a prediction: not drawn
         pred = ~((k == "wrist_up_mm") & _eq(O.drink, "wrist")).to_numpy()
         ax.vlines(x[pred], lo[pred], hi[pred], color=GREY, lw=0.5, zorder=1)
-        ax.scatter(x[~core & pred], y[~core & pred], s=6, color=INK, lw=0, zorder=2)
+        ax.scatter(x[~core & pred & ~failed], y[~core & pred & ~failed], s=6, color=INK, lw=0, zorder=2)
+        ax.scatter(x[~core & pred & failed], y[~core & pred & failed], s=7, facecolors="white", edgecolors=INK,
+                   lw=0.5, zorder=2)
         ax.scatter(x[core], y[core], s=22, marker="D", color=STROKE, lw=0, zorder=3)
         m = O[f"meas_diff_{k}"].iloc[0]
         ax.axhline(m, color=INK, lw=0.8, ls="--", zorder=0)
@@ -62,7 +65,8 @@ def main():
     ax.set_ylim(len(ROWS) - 0.5, -0.5)
     ax.tick_params(axis="y", length=0)
     ax.spines["left"].set_visible(False)
-    ax.set_xlabel(f"specification ({len(O)}; sorted by the shoulder difference; core model: diamond)")
+    ax.set_xlabel(f"specification ({len(O)}; sorted by the shoulder difference; core model: diamond; "
+                  f"hollow: a failed solve)")
     ax.set_xlim(-1, len(O))
     axes[0].set_title("Stroke model − healthy model at the sip (subject means; bars: 95% bootstrap CI)",
                       loc="left")

@@ -1,0 +1,13 @@
+subset,measure,n,negative,ci_excludes_0_negative,at_or_beyond_measured,median,min,max,ci_includes_0
+all,shoulder_elv,193,125,75,26.0,-3.52302,-67.67411,30.65554,
+all,wrist_up_mm,193,163,130,46.0,-25.34631,-130.20482,51.78711,
+all,trunk_lateral,193,165,130,,-9.36275,-30.09955,16.60394,49.0
+every_solve_ok,shoulder_elv,127,77,61,2.0,-2.34659,-28.64224,30.65554,
+every_solve_ok,wrist_up_mm,127,106,82,10.0,-20.2922,-111.28052,37.30892,
+every_solve_ok,trunk_lateral,127,111,90,,-6.56702,-21.35715,10.37324,25.0
+dewald,shoulder_elv,97,63,51,0.0,-2.7917,-9.77816,30.65554,
+dewald,wrist_up_mm,97,77,59,0.0,-16.10471,-71.2809,37.30892,
+dewald,trunk_lateral,97,82,68,,-5.22824,-18.78697,10.37324,17.0
+dewald_elevation,shoulder_elv,49,45,38,0.0,-5.04555,-9.77816,2.66248,
+dewald_elevation,wrist_up_mm,49,42,38,0.0,-19.44404,-50.67775,17.95475,
+dewald_elevation,trunk_lateral,49,43,39,,-7.5613,-18.78697,10.37324,5.0

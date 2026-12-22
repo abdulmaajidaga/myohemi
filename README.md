@@ -113,7 +113,8 @@ patients' drinking kinematics, and released as a quasi-static and a dynamic test
 upper-limb exoskeleton assistance laws. What the model reproduces and what it does not is in
 [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md) and in the paper's Results. Read a bench result by measure
 (paper §4, "How to read a bench result"): the direction, not the size, of changes in shoulder elevation
-and hand height; the hand's forward position as wrong; the sideways lean, axial trunk rotation, plane of
+and hand height, and only where it survives the uniform-weakness mode (`--synergy linear-uniform`: the
+stroke model's own shoulder direction depends on the weakness pattern); the hand's forward position as wrong; the sideways lean, axial trunk rotation, plane of
 elevation, elbow, forearm and medial hand position as model behaviour without support in the patients;
 muscle-level changes as qualitative. Literature and the evidence behind each step: [`notes/literature_review.md`](notes/literature_review.md).
 How stroke is modelled at the neuromusculoskeletal level, in plain terms:
@@ -242,6 +243,32 @@ python paper/v2/tools/make_additional_file_2.py           # decision log as PDF 
 These overwrite the committed results. A rerun from the raw files on 2026-12-18 changed no number at the
 paper's precision (`notes/audit_reproduction_2026-12-18.md`). The other results name their output file in
 the paper text.
+
+The robustness analyses of the paper (review R3, decision.md §18; all outside the core model, which they
+reproduce exactly). Times measured on 2026-12-22 on 8 cores / 16 threads with other jobs running, given as
+wall time × workers; a Drink solve takes about 7–14 min of one worker. The solve drivers write a run store
+(`*_runs.jsonl`) and resume from it when restarted; `analyse` only reads it (seconds).
+
+```bash
+export OMP_NUM_THREADS=1
+python -m myohemi.analysis.specification_curve run --jobs 10      # 1157 solves, ≈ 80 worker-hours
+python -m myohemi.analysis.specification_curve analyse            # -> specification_curve*.csv
+python -m myohemi.viz.spec_curve_fig                              # -> paper/v2/figures/fig9_specification_curve.pdf
+python -m myohemi.analysis.prediction_interval run --jobs 5       # 24 draws × 7 patients, ≈ 25 worker-hours
+python -m myohemi.analysis.prediction_interval analyse            # -> prediction_interval*.csv
+python -m myohemi.analysis.review_r3.branch_check                 # 13 min × 3 workers
+python -m myohemi.analysis.baselines_skill run --jobs 1           # uniform weakness, 2.4 h × 1 worker
+python -m myohemi.analysis.baselines_skill analyse                # -> baselines_summary.csv, skill_scores.csv
+python -m myohemi.analysis.baselines_skill dewald_check           # -> baselines_dewald_test.csv
+python -m myohemi.analysis.lean_mechanism run --jobs 3            # 5 sensitivities, ≈ 14 worker-hours
+python -m myohemi.analysis.lean_mechanism analyse                 # -> sensitivity_runs.csv, sensitivity_summary.csv
+python -m myohemi.analysis.certify_optima --jobs 3                # 67 min × 3 workers
+python -m myohemi.analysis.check_pick_elbow --fixed-trunk --healthy-first   # 12 min
+python -m myohemi.analysis.dewald_free_test                       # 21 s
+python -m myohemi.analysis.gain_dependence                        # 20 s (reads the specification curve)
+python -m myohemi.analysis.primary_gap_stats                      # 3 s
+python -m myohemi.analysis.stats_tables                           # also writes Table 4's rows
+```
 
 ## Using the test bench
 

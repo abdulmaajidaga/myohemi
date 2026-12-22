@@ -247,18 +247,28 @@ def analyse():
     F = O[O.drink == "sip"]
     E = factor_effects(O)
     E.round(5).to_csv(os.path.join(OUT, "specification_curve_factors.csv"), index=False)
-    pred = F
-    summ = {}
-    for k in ("shoulder_elv", "wrist_up_mm"):
-        summ[k] = dict(n=len(pred), negative=int((pred[f"diff_{k}"] < 0).sum()),
-                       ci_excludes_0_negative=int((pred[f"diff_{k}_ci_hi"] < 0).sum()),
-                       median=float(pred[f"diff_{k}"].median()), min=float(pred[f"diff_{k}"].min()),
-                       max=float(pred[f"diff_{k}"].max()))
-    k = "trunk_lateral"
-    summ[k] = dict(n=len(pred), median=float(pred[f"diff_{k}"].median()), min=float(pred[f"diff_{k}"].min()),
-                   max=float(pred[f"diff_{k}"].max()), ci_includes_0=int(((pred[f"diff_{k}_ci_lo"] <= 0) &
-                                                                           (pred[f"diff_{k}_ci_hi"] >= 0)).sum()))
-    S = pd.DataFrame([dict(measure=m, **v) for m, v in summ.items()])
+    # readouts of the design (subset "all": every analysed sip specification, failed solves kept and flagged),
+    # plus subsets added after the run was seen (2026-12-22; decision.md 18 result row), reported as such:
+    # specifications in which every solve passed the constraint check, Dewald weakness, and Dewald weakness with
+    # the elevation-axis trigger (the core's structure)
+    subsets = {"all": F, "every_solve_ok": F[(F.fail_stroke == 0) & (F.fail_healthy == 0)],
+               "dewald": F[F.weakness == "dewald"],
+               "dewald_elevation": F[(F.weakness == "dewald") & (F.axis == "elevation")]}
+    rows = []
+    for sub, pred in subsets.items():
+        for k in ("shoulder_elv", "wrist_up_mm"):
+            rows.append(dict(subset=sub, measure=k, n=len(pred), negative=int((pred[f"diff_{k}"] < 0).sum()),
+                             ci_excludes_0_negative=int((pred[f"diff_{k}_ci_hi"] < 0).sum()),
+                             at_or_beyond_measured=int((pred[f"diff_{k}"] <= pred[f"meas_diff_{k}"]).sum()),
+                             median=float(pred[f"diff_{k}"].median()), min=float(pred[f"diff_{k}"].min()),
+                             max=float(pred[f"diff_{k}"].max())))
+        k = "trunk_lateral"
+        rows.append(dict(subset=sub, measure=k, n=len(pred), negative=int((pred[f"diff_{k}"] < 0).sum()),
+                         ci_excludes_0_negative=int((pred[f"diff_{k}_ci_hi"] < 0).sum()),
+                         median=float(pred[f"diff_{k}"].median()), min=float(pred[f"diff_{k}"].min()),
+                         max=float(pred[f"diff_{k}"].max()),
+                         ci_includes_0=int(((pred[f"diff_{k}_ci_lo"] <= 0) & (pred[f"diff_{k}_ci_hi"] >= 0)).sum())))
+    S = pd.DataFrame(rows)
     S.round(5).to_csv(os.path.join(OUT, "specification_curve_summary.csv"), index=False)
     with pd.option_context("display.width", 220, "display.max_columns", 40):
         print(S.round(2).to_string(index=False))
