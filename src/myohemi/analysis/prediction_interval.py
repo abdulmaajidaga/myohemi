@@ -144,6 +144,14 @@ def analyse():
     T = T[T.phase == "drink"]
     H, S0 = T[T.group == "healthy"], T[(T.group == "stroke") & (T.weakness != "none")]
     rng = np.random.default_rng(SEED + 1)
+    # a draw enters only when every patient was solved and every solve is ok: an unfinished draw (compute
+    # budget) or one with a failed solve is counted and reported, never averaged over fewer patients
+    n_subj = S0.subject.nunique()
+    by_draw = R.groupby("draw").agg(n=("subject", "nunique"), ok=("ok", lambda v: bool(np.all(v.astype(bool)))))
+    complete = by_draw[(by_draw.n == n_subj) & by_draw.ok].index
+    n_unfinished = int((by_draw.n < n_subj).sum())
+    n_failed_draws = int(((by_draw.n == n_subj) & ~by_draw.ok).sum())
+    print(f"draws: {len(complete)} complete, {n_unfinished} unfinished, {n_failed_draws} with a failed solve")
     rows = []
     for k in MEASURES:
         pc = "pred_" + k
@@ -151,7 +159,7 @@ def analyse():
         s0 = S0.groupby("subject")[pc].mean().to_numpy()
         lo0, hi0 = _boot_diff(s0, h, np.random.default_rng(STATS_SEED))
         pooled, per_draw = [], []
-        for d, X in R[R.ok.astype(bool)].groupby("draw"):
+        for d, X in R[R.draw.isin(complete)].groupby("draw"):
             s = X.groupby("subject")[pc].mean().to_numpy()
             ia = rng.integers(0, len(s), (N_BOOT, len(s)))
             ib = rng.integers(0, len(h), (N_BOOT, len(h)))
@@ -165,6 +173,7 @@ def analyse():
                          pi_lo=np.percentile(pooled, 2.5), pi_hi=np.percentile(pooled, 97.5)))
     O = pd.DataFrame(rows)
     O["n_solves"], O["n_failed"] = len(R), int((~R.ok.astype(bool)).sum())
+    O["draws_unfinished"], O["draws_with_failed_solve"] = n_unfinished, n_failed_draws
     O.round(5).to_csv(os.path.join(OUT, "prediction_interval.csv"), index=False)
     with pd.option_context("display.width", 250, "display.max_columns", 30):
         print(O.round(2).to_string(index=False))
