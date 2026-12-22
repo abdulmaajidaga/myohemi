@@ -249,13 +249,16 @@ and Beer's controls, gain 0.46). Two alternatives were run one at a time: the me
 target (on all trials, since that target is the trial's; its wrist height is then an input) and the neck
 at $+10^\circ$ with the 50~mm rim of that calibration. Each stroke configuration was paired with each
 healthy configuration of the same neck, wrist and rim (and axis, when the healthy model has a synergy):
-194 specifications, each giving the stroke $-$ healthy differences with their bootstrap intervals. (ii) A \emph{prediction interval} propagates the
+194 specifications, each giving the stroke $-$ healthy differences with their bootstrap intervals; a solve
+that missed the equilibrium tolerance was kept and counted. (ii) A \emph{prediction interval} propagates the
 uncertainty of the numbers taken from Dewald and Beer: in each of 24 Monte-Carlo draws, each sex's
 paretic and non-paretic mean torque was drawn from a normal distribution with the reported mean and
 standard error ($n=4$ per sex) and the eight ratios recomputed, the synergy target was drawn from a normal
 distribution matching its 95\% interval, and the gain was recalibrated with the drawn weakness. The
 stroke model was re-solved for every draw; the interval is the 2.5th--97.5th percentile of the stroke $-$
-healthy difference pooled over the draws and 1000 subject bootstraps per draw. (iii) \emph{Baselines}:
+healthy difference pooled over the draws and 1000 subject bootstraps per draw. A draw in which a solve
+missed the equilibrium tolerance was left out of this interval and reported, with a second interval over
+every finished draw (this rule was set during the run, before any failed solve had been seen). (iii) \emph{Baselines}:
 uniform weakness, every muscle's active peak force multiplied by 0.509 (the mean of the eight ratios), as
 in \citet{kopke2021}, with and without the core synergy; and \emph{skill scores},
 $1-\mathrm{SSE}_\mathrm{model}/\mathrm{SSE}_\mathrm{ref}$ over the seven patients' subject means for each
