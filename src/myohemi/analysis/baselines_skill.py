@@ -17,6 +17,7 @@
 
     OMP_NUM_THREADS=1 python -m myohemi.analysis.baselines_skill run [--jobs 4]   # resumable
     python -m myohemi.analysis.baselines_skill analyse
+    python -m myohemi.analysis.baselines_skill dewald_check    # the uniform model on Dewald's test (no solves)
 """
 from __future__ import annotations
 
@@ -133,12 +134,40 @@ def analyse():
     return B, K
 
 
+def dewald_check():
+    """Dewald & Beer's secondary-elbow-flexion test (calibrate.secondary_elbow_flexion, the core calibration's
+    test, reference seated model) with the core weakness and with uniform weakness: the score at the core gain
+    and the gain that would reproduce the core target. Shows whether the uniform baseline's synergy is
+    calibrated as the core's (no solves; written to baselines_dewald_test.csv)."""
+    from scipy.optimize import brentq
+    from myohemi.controller import calibrate as C
+    from myohemi.impairment.strength import DEWALD_RATIOS, _muscles, apply_strength, fit_strength
+    from myohemi.models.seated import seated_model
+    syn, cc = D.DEFICITS["stroke"]["synergy"], D.DEFICITS["stroke"]["cocontraction"]
+    g_core = float(np.unique(list(syn.values()))[0])
+    target = C.DEWALD_SECONDARY["stroke"]
+    rows = []
+    for w in ("dewald", "uniform"):
+        m = seated_model()
+        if w == "dewald":
+            apply_strength(m, fit_strength(m, profile="dewald")[0])
+        else:
+            apply_strength(m, np.full(len(_muscles(m)), float(np.mean(list(DEWALD_RATIOS.values())))))
+        frac = lambda k: C.secondary_elbow_flexion(m, {t: k for t in syn}, cc)[0]
+        rows.append(dict(weakness=w, target=target, core_gain=g_core, score_at_core_gain=frac(g_core),
+                         gain_for_target=brentq(lambda k: frac(k) - target, 0.0, 3.0, xtol=1e-6)))
+    O = pd.DataFrame(rows)
+    O.round(5).to_csv(os.path.join(OUT, "baselines_dewald_test.csv"), index=False)
+    print(O.round(3).to_string(index=False))
+    return O
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("what", choices=("run", "analyse"))
+    ap.add_argument("what", choices=("run", "analyse", "dewald_check"))
     ap.add_argument("--jobs", type=int, default=4)
     a = ap.parse_args(argv)
-    run(a.jobs) if a.what == "run" else analyse()
+    {"run": lambda: run(a.jobs), "analyse": analyse, "dewald_check": dewald_check}[a.what]()
 
 
 if __name__ == "__main__":
