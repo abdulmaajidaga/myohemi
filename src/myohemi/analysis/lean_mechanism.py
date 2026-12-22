@@ -143,6 +143,12 @@ def analyse():
     T = T[T.phase == "drink"]
     H0, S0 = T[T.group == "healthy"], T[(T.group == "stroke") & (T.weakness != "none")]
     rows = [summarise("core (full_model.csv)", H0, S0, dict(arm="right"))]
+    # the existing full-cohort sensitivity (decision.md 15), summarised the same way for the robustness table
+    Tt = pd.read_csv(os.path.join(get_path("output_dir"), "posture", "full_model_triceps_half.csv"),
+                     dtype={"subject": str})
+    Tt = Tt[Tt.phase == "drink"]
+    rows.append(summarise("triceps_passive_half (full_model_triceps_half.csv)", Tt[Tt.group == "healthy"],
+                          Tt[(Tt.group == "stroke") & (Tt.weakness != "none")], dict(arm="right"), HM=H0))
     # a sensitivity is summarised only when every cohort subject of both groups is solved (a run stopped by
     # the compute budget is reported as incomplete, never partly averaged)
     n_subj = {g: len(D.cohort_trials(g, first_only=True)) for g in ("healthy", "stroke")}
