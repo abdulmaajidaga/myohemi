@@ -93,7 +93,8 @@ flexion and deviation limits (S12), three at the flexion limit only (S4, S13, S1
 elbow at 42--58$^\circ$ (S11; Additional file~2, §15). Pick differences should not be read as model predictions.
 
 \paragraph{Dependence on the synergy gain.} These results are stable within the uncertainty of the
-synergy measurement, but depend strongly on which quantity the synergy is calibrated to. At the gains that
+synergy measurement alone (the weakness ratios' uncertainty is added below), but depend strongly on which
+quantity the synergy is calibrated to. At the gains that
 reproduce the ends of Dewald and Beer's interval (0.807 and 0.985), the stroke $-$ healthy shoulder difference
 was $-7.2$ and $-6.3^\circ$ (core $-7.4^\circ$: the shoulder's response to the gain is not monotonic), the
 hand's $-40$ and $-51$~mm and the lateral lean $-9.9$ and $-14.6^\circ$ (Additional file~3). The shoulder's response is not monotonic because elevation is measured against a thorax that leans further as the gain rises: from gain 0.807 to 0.985 every patient leaned further away from the arm (mean $-15.8$ to $-20.6^\circ$ at each patient's first trial) and the humerus's angle to the vertical rose (77.8 to 81.2$^\circ$, in 6 of the 7 patients), so the elevation relative to the thorax changed little and in either direction (65.8, 65.5 and 66.7$^\circ$; rising in 2 patients, falling in 2, non-monotonic in 3). The abduction effort that triggers the synergy fell and the cost rose with the gain in all 7 patients, and no recorded muscle's drive exceeded 0.69, so the pattern needs neither a change of solution branch nor a saturating drive (Additional file~3). Matching instead their stroke $-$ control excess (gain 0.430) removed most of the model's errors and most of its
@@ -102,8 +103,8 @@ agreement: the lateral lean fell to $-0.2^\circ$ (measured $+0.1^\circ$), the ax
 shoulder difference also fell, to $-3.1^\circ$ (measured $-18.8^\circ$), and the hand's to $-9$~mm
 (measured $-77$~mm); the left-arm patients (next paragraph) gave
 the same pattern, with a lean of $+0.1^\circ$, a shoulder difference of $-6.7^\circ$ (of which $-3.6^\circ$ without any
-deficit) and a hand difference of $-5$~mm (Additional file~3). The directions of the shoulder and hand changes survive; their size, and the
-compensations that accompany them, do not. We kept the gain matched to the patients' total as the core
+deficit) and a hand difference of $-5$~mm (Additional file~3). Between the two calibrations the directions of the shoulder and hand changes survive; their size, and
+the compensations that accompany them, do not. We kept the gain matched to the patients' total as the core
 model because it had been fixed before this analysis; choosing between the two by their fit to the
 patients would tune the model to its validation data.
 
@@ -167,6 +168,22 @@ known, the model adds nothing for the shoulder and little for the hand. Its raw 
 0.75 against the healthy mean, the hand's helped by the healthy model's own low hand (no-deficit model
 0.41). For the lateral lean ($-34$), axial rotation ($-4.5$), elbow flexion ($-1.9$) and the hand's medial
 ($-1.4$) and forward ($-0.37$) positions the model did worse than the healthy mean.
+
+\paragraph{Uncertainty of the deficit parameters.} Within the published uncertainty of Dewald and Beer's
+strength ratios and synergy measurement, the direction of the shoulder result did not hold. In 22 of the
+24 draws every solve passed the constraint check (two draws had one failed solve each). In these 22 the
+stroke $-$ healthy shoulder difference was negative in 10 (mean $+9.9^\circ$, range $-8.7$ to
+$+59.4^\circ$), and the 95\% prediction interval, $-8.8$ to $+59.3^\circ$ ($-8.7$ to $+59.0^\circ$ over
+all 24 draws), excludes the measured $-18.8^\circ$: no draw reproduced the patients' shoulder drop
+(Table~\ref{tab:robust}). Five draws put the stroke arm on a high branch ($+44.8$ to $+59.4^\circ$); all five
+had a drawn internal-rotation ratio of 0.42 or less (Dewald and Beer: 0.59; drawn range 0.33--0.82), and
+across draws the shoulder difference fell as that ratio rose (Spearman $\rho = -0.57$, an exploratory check
+not in the design). Re-solving one patient's sip (S11) in two of these draws from the core optimum, and the core from a
+high-branch optimum, confirmed that there the high branch is the model's optimum under the drawn parameters,
+not a missed solution, and that the core sip is not a missed high branch (Additional file~2, §18). The other 17 draws
+gave small differences of either sign ($-8.7$ to $+8.0^\circ$). The hand was lower than the healthy
+model's in 21 of the 22 draws (interval $-67.7$ to $+77.9$~mm; measured $-77.3$~mm), and the lean was
+negative in all 22 (interval $-21.7$ to $-1.8^\circ$; measured $+0.1^\circ$).
 
 \paragraph{How the trunk is held.} At the sip of each subject's first trial, the healthy model held the
 gravity moments on the trunk's forward and sideways bending axes (0.79 and 2.16~N\,m) by passive trunk
