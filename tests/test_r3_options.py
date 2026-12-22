@@ -203,3 +203,21 @@ class TestForceScaling(unittest.TestCase):
             s = used[n]
             self.assertAlmostEqual(m.actuator_gainprm[i, 2], m0.actuator_gainprm[i, 2] * s ** 2)
             self.assertAlmostEqual(m.actuator_biasprm[i, 2], m0.actuator_biasprm[i, 2] * s ** 2)
+
+
+class TestSpecificationCurveFactors(unittest.TestCase):
+    """The factor effects pair only grid specifications: the one-off neck +10 deg / rim 50 mm
+    specification must not be paired with (or duplicate) the grid's neck +10 deg one."""
+
+    def test_rim_one_off_excluded(self):
+        import pandas as pd
+        from myohemi.analysis import specification_curve as sc
+        base = dict(sc.CORE)
+        rows = [dict(base), dict(base, neck=10.0), dict(base, neck=10.0, rim=50.0), dict(base, drink="wrist", rim="-")]
+        for r, v in zip(rows, (-7.0, -5.0, -99.0, -88.0)):
+            r.update({f"diff_{k}": v for k in sc.PRIMARY})
+        E = sc.factor_effects(pd.DataFrame(rows))
+        self.assertEqual(len(E), 1)
+        e = E.iloc[0]
+        self.assertEqual((e.factor, float(e.level), e.n_pairs), ("neck", 10.0, 1))
+        self.assertAlmostEqual(e.mean_change_shoulder_elv, 2.0)

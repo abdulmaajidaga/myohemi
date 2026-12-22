@@ -149,12 +149,40 @@ def _means(X, col):
     return X.groupby("subject")[col].mean().to_numpy()
 
 
+def factor_effects(O):
+    """Each factor's effect: specifications that differ only in that factor (the others fixed), non-core
+    level minus core level. Only the factorial grid (core rim, task-defined sip): the one-off (h) also
+    changes the rim, and with neck +10 deg it would duplicate the grid's neck +10 deg specification."""
+    G = O[(O.drink == "sip") & (O.rim.astype(str) == str(CORE["rim"]))]
+    keys = ["axis", "target", "weakness", "neck", "wrist", "hsyn"]
+    eff = []
+    for f in keys:
+        others = [k for k in keys if k != f]
+        base = G[G[f].astype(str) == str(CORE[f])].set_index(others)
+        for lv in G[f].unique():
+            if str(lv) == str(CORE[f]):
+                continue
+            alt = G[G[f].astype(str) == str(lv)].set_index(others)
+            if not (base.index.is_unique and alt.index.is_unique):
+                raise ValueError(f"factor {f}: specifications are not unique in the other factors")
+            common = base.index.intersection(alt.index)
+            if not len(common):
+                continue
+            e = dict(factor=f, level=lv, n_pairs=len(common))
+            for k in PRIMARY:
+                d = alt.loc[common, f"diff_{k}"].to_numpy() - base.loc[common, f"diff_{k}"].to_numpy()
+                e[f"mean_change_{k}"], e[f"mean_abs_change_{k}"] = d.mean(), np.abs(d).mean()
+                e[f"max_abs_change_{k}"] = np.abs(d).max()
+            eff.append(e)
+    return pd.DataFrame(eff)
+
+
 def analyse():
     with open(RUNS_JSONL) as f:
         R = pd.DataFrame([json.loads(line) for line in f])
     R["subject"] = R.subject.astype(str)
     cfg_cols = [c for c in R if c.startswith("cfg_")]
-    R.drop_duplicates(["config", "trial"], keep="last", inplace=True)
+    R = R.drop_duplicates(["config", "trial"], keep="last")
     R.sort_values(["config", "trial"]).round(5).to_csv(os.path.join(OUT, "specification_curve_runs.csv"), index=False)
     T = pd.read_csv(os.path.join(get_path("output_dir"), "posture", "full_model.csv"), dtype={"subject": str})
     T = T[T.phase == "drink"]
@@ -216,27 +244,8 @@ def analyse():
     pd.DataFrame(skipped).to_csv(os.path.join(OUT, "specification_curve_skipped.csv"), index=False)
     O["is_core"] = np.all([O[k].astype(str) == str(v) for k, v in CORE.items()], axis=0)
     O.round(5).to_csv(os.path.join(OUT, "specification_curve.csv"), index=False)
-    # factor effects: specifications that differ only in one factor (others fixed), non-core level vs core
     F = O[O.drink == "sip"]
-    keys = ["axis", "target", "weakness", "neck", "wrist", "hsyn"]
-    eff = []
-    for f in keys:
-        others = [k for k in keys if k != f]
-        base = F[F[f].astype(str) == str(CORE[f])].set_index(others)
-        for lv in F[f].unique():
-            if str(lv) == str(CORE[f]):
-                continue
-            alt = F[F[f].astype(str) == str(lv)].set_index(others)
-            common = base.index.intersection(alt.index)
-            if not len(common):
-                continue
-            e = dict(factor=f, level=lv, n_pairs=len(common))
-            for k in PRIMARY:
-                d = alt.loc[common, f"diff_{k}"].to_numpy() - base.loc[common, f"diff_{k}"].to_numpy()
-                e[f"mean_change_{k}"], e[f"mean_abs_change_{k}"] = d.mean(), np.abs(d).mean()
-                e[f"max_abs_change_{k}"] = np.abs(d).max()
-            eff.append(e)
-    E = pd.DataFrame(eff)
+    E = factor_effects(O)
     E.round(5).to_csv(os.path.join(OUT, "specification_curve_factors.csv"), index=False)
     pred = F
     summ = {}
