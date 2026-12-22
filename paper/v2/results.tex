@@ -147,6 +147,24 @@ $-18.3^\circ$, wrist 34.5~mm). Holding the trunk lean at 0 in the full model
 returned the shoulder to 72.2$^\circ$ (healthy model on the same trials 73.4$^\circ$), at a 40\% higher cost
 (11.5 vs 8.2). Weakness alone and synergy alone were bimodal across patients.
 
+\paragraph{Baselines.} Replacing the action-specific weakness with a uniform one (every muscle's strength
+$\times$ 0.509, as in \citet{kopke2021}; Section~\ref{sec:robustness-methods}) reversed the result. Without
+the synergy, uniform weakness changed nothing (stroke $-$ healthy shoulder $-0.3^\circ$ [$-2.1$, $1.4$],
+hand $+1.7$~mm, lean $-0.1^\circ$); with the core synergy it \emph{raised} the shoulder by 18.9$^\circ$
+([14.9, 23.4]) and the hand by 7.9~mm ([1.1, 16.0]), with a lean of $-21.3^\circ$, an axial rotation of
+$+19.9^\circ$ and the hand 85~mm medial. The synergy was as strong as in the core: on Dewald and Beer's test
+the uniform model scores 0.852 at the core gain (core 0.850), so the reversal comes from the pattern of the
+weakness, not from its amount (data in Additional file~3). Against trivial forecasts, the core model has
+skill for shoulder elevation and wrist height only. Forecasting each patient as the healthy subjects'
+measured mean plus the model's predicted difference, its skill
+($1-\mathrm{SSE}_\mathrm{model}/\mathrm{SSE}_\mathrm{ref}$ over the seven patients) against the healthy
+mean was 0.46 for the shoulder and 0.64 for the hand (no-deficit model 0.01 and 0.03). Against the healthy
+mean plus the other six patients' measured difference it was $-0.30$ and 0.05: once the group difference is
+known, the model adds nothing for the shoulder and little for the hand. Its raw predictions score 0.38 and
+0.75 against the healthy mean, the hand's helped by the healthy model's own low hand (no-deficit model
+0.41). For the lateral lean ($-34$), axial rotation ($-4.5$), elbow flexion ($-1.9$) and the hand's medial
+($-1.4$) and forward ($-0.37$) positions the model did worse than the healthy mean.
+
 \paragraph{How the trunk is held.} At the sip of each subject's first trial, the healthy model held the
 gravity moments on the trunk's forward and sideways bending axes (0.79 and 2.16~N\,m) by passive trunk
 stiffness alone: both actuators of each pair were off in all 18 subjects, and only axial rotation was held

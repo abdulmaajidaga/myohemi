@@ -225,12 +225,49 @@ relabellings of the 25 subjects; for the pooled replication table, 13 and 18 sub
 from 200\,000 seeded relabellings) and given a bias-corrected and accelerated (BCa) bootstrap interval
 (10\,000 resamples within group; Additional file~1, Table~\ref{tab:s3}); percentile intervals are reported
 in the main tables, as BCa changed no conclusion. The model's intervals reflect subject sampling only:
-the model is deterministic. The one parameter uncertainty we propagated is the synergy gain's: the stroke
-model was rerun at Drink with the gains that reproduce the ends of Dewald and Beer's 95\% interval of the
-secondary elbow flexion (0.77--0.94), set by the same calibration as the core gain: 0.807 and 0.985.
+the model is deterministic. The stroke model was rerun at Drink with the gains that reproduce the ends of
+Dewald and Beer's 95\% interval of the secondary elbow flexion (0.77--0.94), set by the same calibration as
+the core gain: 0.807 and 0.985; the prediction interval below adds the uncertainty of the weakness factors.
 A second sensitivity analysis set the gain to reproduce the stroke $-$ control excess (0.41; gain 0.430)
 rather than the patients' total. An ablation ran weakness alone, the synergy alone, both, and both
 with the trunk lean held at 0.
+
+\paragraph{Robustness analyses.} \label{sec:robustness-methods}
+The following analyses were designed after the comparison above had been seen, in answer to review, and
+each design was committed before it was run (Additional file~2, §18). Each is a switch outside the core
+model, whose results it leaves unchanged. Because the sip target is the task's, not the trial's, a
+subject's Drink prediction is the same in all of its trials (within-subject range 0 for every predicted
+measure), so each analysis was run on each subject's first trial; measured values still come from all
+trials. (i) A \emph{specification curve} crosses the structural choices made with the patient comparison
+visible that can still be switched (Additional file~1, Table~\ref{tab:s1}): the synergy's trigger axis
+(arm elevation, or the superseded thorax-anterior axis); its calibration target (Dewald and Beer's
+total of 0.85, the stroke $-$ control excess of 0.41, or the interval ends 0.77 and 0.94, the gain
+recalibrated for each weakness source and axis); the weakness source (\citet{dewald2001} or, as
+superseded, \citet{mccrea2003}); the neck at the sip (free, held at 0 or at $+10^\circ$); the wrist (held
+or locked); and the healthy model's couplings (co-contraction alone, or with a synergy reproducing Dewald
+and Beer's controls, gain 0.46). Two alternatives were run one at a time: the measured wrist as the Drink
+target (on all trials, since that target is the trial's; its wrist height is then an input) and the neck
+at $+10^\circ$ with the 50~mm rim of that calibration. Each stroke configuration was paired with each
+healthy configuration of the same neck, wrist and rim (and axis, when the healthy model has a synergy):
+194 specifications, each giving the stroke $-$ healthy differences with their bootstrap intervals. (ii) A \emph{prediction interval} propagates the
+uncertainty of the numbers taken from Dewald and Beer: in each of 24 Monte-Carlo draws, each sex's
+paretic and non-paretic mean torque was drawn from a normal distribution with the reported mean and
+standard error ($n=4$ per sex) and the eight ratios recomputed, the synergy target was drawn from a normal
+distribution matching its 95\% interval, and the gain was recalibrated with the drawn weakness. The
+stroke model was re-solved for every draw; the interval is the 2.5th--97.5th percentile of the stroke $-$
+healthy difference pooled over the draws and 1000 subject bootstraps per draw. (iii) \emph{Baselines}:
+uniform weakness, every muscle's active peak force multiplied by 0.509 (the mean of the eight ratios), as
+in \citet{kopke2021}, with and without the core synergy; and \emph{skill scores},
+$1-\mathrm{SSE}_\mathrm{model}/\mathrm{SSE}_\mathrm{ref}$ over the seven patients' subject means for each
+Drink measure, against two trivial forecasts: the healthy subjects' measured mean, and that mean plus the
+measured stroke $-$ healthy difference of the other six patients. The model entered as its raw prediction
+and as the healthy mean plus its own predicted difference. (iv) \emph{Modelling sensitivities}, in both
+models and not recalibrated: a reserve term with zero slope at zero activation, $w\,u_i^2/(1-u_i)$; passive
+trunk and neck moments priced like the actuator acting in the same direction instead of quadratically;
+effort charged on the drive each muscle receives instead of on the voluntary command; peak forces scaled
+with the square of the scale factor of the segment on which each muscle's path ends (also on the left-arm
+cohort); and the moment arm of the long head of triceps about shoulder rotation multiplied by 0.268, the
+median ratio of MoBL-ARMS's to MyoArm's at the models' predicted sip postures (in the statics only).
 
 \paragraph{Muscle activity.} The model's drive to the muscles recorded by EMG (mean over a muscle's heads,
 averaged over each subject's Pick and Drink solves) was compared with the MHH EMG as the stroke/healthy ratio per channel, and by rank correlation over
