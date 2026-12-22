@@ -23,6 +23,10 @@ Machine: 8 physical cores / 16 threads. All jobs run with `OMP_NUM_THREADS=1`; l
 | Sensitivities (TRIlong arm, s², passive as active) | `python -m myohemi.analysis.lean_mechanism run --only trilong_rot_arm force_s2 passive_as_active --jobs 2` | 2 | 2026-12-22 00:48 | PENDING | `output/paper/sensitivity_runs.jsonl` |
 | Sensitivities (zero-slope reserve, effort on drive) | `... --only zero_slope_reserve effort_on_drive --jobs 3` | 3 | 2026-12-22 01:05 | 02:54 | same |
 
+Checkpoint 2026-12-22 04:00: specification curve 1.7 solves/min with 10 workers, 780 left (≈ 11:45);
+prediction interval 127 left on 3 workers (≈ 11:50); sensitivities ≈ 06:15, their workers then go to the
+specification curve. The whole plan fits the one-day budget, so nothing was cut.
+
 Measured cost under this load: a core Drink solve 5–13 min; effort on the received drive ≈ 54 min in the
 smoke test, 50 solves (with the 25 zero-slope solves) in 1 h 49 min on 3 workers; zero-slope reserve ≈ 18 min
 (one stroke trial, smoke test).
