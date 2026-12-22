@@ -22,10 +22,16 @@ Machine: 8 physical cores / 16 threads. All jobs run with `OMP_NUM_THREADS=1`; l
 | Uniform-weakness baselines | `python -m myohemi.analysis.baselines_skill run --jobs 1` | 1 | 2026-12-22 00:43 | 03:07 | `output/paper/baselines_summary.csv`, `skill_scores.csv` |
 | Sensitivities (TRIlong arm, s², passive as active) | `python -m myohemi.analysis.lean_mechanism run --only trilong_rot_arm force_s2 passive_as_active --jobs 2` | 2 | 2026-12-22 00:48 | PENDING | `output/paper/sensitivity_runs.jsonl` |
 | Sensitivities (zero-slope reserve, effort on drive) | `... --only zero_slope_reserve effort_on_drive --jobs 3` | 3 | 2026-12-22 01:05 | 02:54 | same |
+| Branch check of the prediction interval's high-arm sips | `python -m myohemi.analysis.review_r3.branch_check --jobs 3` (design 375fe2d, before the run) | 3 | 2026-12-22 04:02 | 04:15 | `output/paper/branch_check.csv` (no multi-start miss; D18 result row, f992bbe) |
 
 Checkpoint 2026-12-22 04:00: specification curve 1.7 solves/min with 10 workers, 780 left (≈ 11:45);
 prediction interval 127 left on 3 workers (≈ 11:50); sensitivities ≈ 06:15, their workers then go to the
 specification curve. The whole plan fits the one-day budget, so nothing was cut.
+
+Checkpoint 2026-12-22 04:17: the prediction interval runs slower than estimated at 04:00 (15 Drink solves in 68 min on
+3 workers, 13.6 min each; 126 left ≈ 9.7 h). Rebalancing: when the sensitivities end, the interval restarts
+with 5 workers; when it ends, the specification curve restarts with its workers added. Both runs resume from
+their run stores (a stop loses only the solves in flight).
 
 Measured cost under this load: a core Drink solve 5–13 min; effort on the received drive ≈ 54 min in the
 smoke test, 50 solves (with the 25 zero-slope solves) in 1 h 49 min on 3 workers; zero-slope reserve ≈ 18 min
