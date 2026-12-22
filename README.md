@@ -179,10 +179,14 @@ Rehabilitation*, *IEEE TNSRE*, or *PLoS Computational Biology*.
 
 The draft is `paper/v2/` (JNER format; compile with `latexmk -pdf main.tex`). An independent verification
 (`review_r3/`, 2026-12-21) reproduced the statistics exactly and corrected ten local errors; see
-`review_r3/verification_report.md`. The fixes that followed are logged in `review_r3/fix_log.md`.
-Still open, for the authors:
-- [ ] Authors, affiliations, ethics statement, funding, competing interests.
-- [ ] Release the code (repository URL) and the processed data (Zenodo DOI), then fill in the links.
+`review_r3/verification_report.md`. The fixes that followed are logged in `review_r3/fix_log.md`;
+a second independent check of the compiled paper against `output/` (2026-12-22, about 230 numbers)
+found no numeric mismatch and six misleading readings, which were corrected (fix log, Verification).
+Still open, for the authors (`paper/v2/UPLOAD.md` §4):
+- [ ] Authors, affiliations, ethics statement, funding, competing interests, contributions, acknowledgements.
+- [ ] Release the code (repository URL, licence) and the processed data (Zenodo DOI), then fill in the links.
+- [ ] The `[AUTHORS: ...]` notes: healthy subjects' ages and sexes, archiving the left-arm analysis plan,
+      Prange et al. 2009 full text, reference style, the paper title in Additional file 2.
 
 The old manuscript's problems are listed above; its trunk-IK development log
 (`git show 0c1da27:paper/trunk_ik_development_log.md`) could still become a short

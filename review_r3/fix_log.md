@@ -185,6 +185,8 @@ neck-held first trials −15.9 → +12.2 mm, shoulder +3.5 → +7.4°; elbow str
   (table above, D18 correction row); none changed a number. Its seventh note, that the specification curve's
   core is equal to `paper_stats` at printed precision but not bit for bit (≤ 4e-4°, drive-cap code), was
   already recorded in Result T1; the paper claims no exact equality there.
-- After the corrections: trace 71 of 71 (seven checks added for the new statements), compile and
-  AF1/AF2/AF3 rebuilt (below).
+- After the corrections (f1aa582): trace 71 of 71 (seven checks added for the new statements); unit tests
+  171 run, 3 skipped, OK (46 s); `main.tex` (43 pages) and `additional_file_1.tex` (6 pages) 0 errors,
+  0 warnings, 0 bad boxes, 0 undefined references; AF2 275 entries, no missing glyphs, 0 overfull boxes;
+  AF3 204 files (23 superseded) at f1aa582. Two stale text dumps of an old AF2 removed from `upload/`.
 

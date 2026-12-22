@@ -44,6 +44,8 @@ The references to Tables S1–S5 then still resolve; without step 2 they print "
 
 - The eight `[... to be completed by the authors]` / `[Authors: ...]` placeholders in `main.tex`.
 - Every `[AUTHORS: ...]` note in the text (search the PDF for "AUTHORS").
+- The paper title in Additional file 2's header (`[AUTHORS: paper title as published]`, set in
+  `tools/make_additional_file_2.py`).
 - Reference style: JNER's guidelines could not be read here (login); see the note before the bibliography.
 - Licence, public repository and release DOI; Zenodo DOI of the processed kinematic targets.
 - Remove the internal README sections ("Problems with the rejected manuscript", the target-journal list,
