@@ -3,7 +3,7 @@ Test-bench runner: scores an assistance controller on the core patient model.
 
     python -m myohemi.bench run src/myohemi/bench/controllers/gravity50.py \\
         [--groups stroke healthy] [--phases pick drink] [--trials first|all] \\
-        [--synergy linear linear-excess saturating] [--jobs N] [--out NAME]
+        [--synergy linear linear-excess linear-uniform saturating] [--jobs N] [--out NAME]
     python -m myohemi.bench run <controller.py> --quick     # 2 solves, a smoke test, not a result
 
 A controller is a Python file defining ``assist`` -- a law ``assist(P, x) -> {joint: N m}``
@@ -19,7 +19,10 @@ For each (group, trial, phase, synergy mode) the core model is solved twice, wit
 0.891, co-contraction 0.25); frozen controller (W_FROZEN, TRUNK_FACTOR_FROZEN), glass 0.25 kg;
 Drink = the sip with rim RIM_HEIGHT_FROZEN and the neck free (NECK_CORE), Pick = the measured
 wrist target. Synergy modes apply to the stroke model only (the healthy model has no synergy; it
-is solved once, mode "none"). "saturating" = Posture(synergy_mode="saturating") with its default
+is solved once, mode "none"). "linear-uniform" = the core synergy with every muscle's active strength
+scaled by the mean of Dewald & Beer's ratios (0.509) instead of the per-muscle profile: the uniform-weakness
+baseline of the paper (review R3, decision.md 18), a contrast for the weakness pattern, not a patient model.
+"saturating" = Posture(synergy_mode="saturating") with its default
 parameters (bench sensitivity mode, decision.md 14; contradicted by Ellis et al. 2017, decision.md
 15: never the default, and summary.md says so at the top when it is selected).
 
@@ -58,9 +61,11 @@ from myohemi.controller import drinking as D
 from myohemi.utils.config import get_path, get_project_root
 
 GROUPS = ("stroke", "healthy")
-MODES = ("linear", "linear-excess", "saturating")
+MODES = ("linear", "linear-excess", "linear-uniform", "saturating")
 # linear-excess: the linear synergy with the gain that reproduces Dewald & Beer 2001's patient - control
 # excess (0.85 - 0.44 = 0.41) instead of the patients' total (analysis/synergy_excess_matched, decision.md 15)
+# linear-uniform: the core synergy with uniform weakness (every muscle x Dewald's mean ratio; drinking.predict
+# weakness="uniform"); the direction of the stroke - healthy shoulder difference reverses with it (decision.md 18)
 EXCESS_GAIN = 0.430
 ARM = D.ARM
 # Multiple optima: another start converged (ok) within this fraction of the best cost at a
@@ -288,7 +293,9 @@ def model_kwargs(group, mode):
         kw.update(weakness=D.WEAKNESS_PROFILE, **D.deficits("stroke"))
         if mode == "linear-excess":
             kw["synergy"] = {t: EXCESS_GAIN for t in kw["synergy"]}
-        kw["synergy_mode"] = "linear" if mode == "linear-excess" else mode
+        if mode == "linear-uniform":
+            kw["weakness"] = "uniform"
+        kw["synergy_mode"] = "linear" if mode in ("linear-excess", "linear-uniform") else mode
     else:
         raise ValueError(f"unknown group {group!r}")
     return kw
@@ -445,7 +452,9 @@ Validated scope and known limitations (status of the core model, notes/status.md
 - Drink, stroke model vs patients: the shoulder stays ~13° too high (65.5° vs 52.5°) and the stroke
   model's trunk leans about −18° sideways (patients ≈ 0°), an escape from the linear synergy (known
   artefact). Lean, hand and deltoid results depend on the synergy gain: also run `--synergy linear-excess`
-  and report only changes that agree.
+  and report only changes that agree. Even the direction of the stroke model's lower shoulder depends on
+  the weakness pattern (it reverses with uniform weakness and in many draws within Dewald & Beer's
+  published uncertainty; paper, robustness analyses): also run `--synergy linear-uniform`.
   Healthy model: hand ~24 mm low at the sip. Muscle pattern vs EMG: rank ρ 0.43; forearm activity overshoots.
 - Trunk outputs are NOT validated (lean, axial rotation, chest displacement). At the sip the stroke
   model leans −18.3° sideways (patients −1.1°) and the healthy model already leans and twists (−6.0° and
@@ -697,7 +706,9 @@ def build_parser():
     r.add_argument("--synergy", nargs="+", choices=MODES,
                    help="synergy form(s) of the stroke model; default linear (the core). linear-excess: gain "
                         "0.430, matched to the patient - control excess; the model's effect and its trunk lean "
-                        "depend strongly on this choice, so run both. saturating: "
+                        "depend strongly on this choice, so run both. linear-uniform: the core synergy with "
+                        "uniform weakness (every muscle x 0.509, Dewald's mean), a contrast for the weakness "
+                        "pattern, which decides the direction of the shoulder result. saturating: "
                         "contradicted by Ellis et al. 2017 (decision.md 15), sensitivity only")
     r.add_argument("--jobs", type=int, default=3)
     r.add_argument("--out", help="output name (default: the controller's NAME; with --quick, <NAME>_quick)")

@@ -271,6 +271,7 @@ python -m myohemi.bench run my_controllers/gravity30.py --trials all --out gravi
 
 # sensitivity only (see section 6): the saturating synergy form as well
 python -m myohemi.bench run my_controllers/gravity30.py --synergy linear linear-excess   # recommended: results depend on the gain (MODEL_CARD)
+python -m myohemi.bench run my_controllers/gravity30.py --synergy linear linear-uniform  # and on the weakness pattern
 
 # smoke test (section 2): one stroke trial, Drink, 2 solves -> output/bench/gravity30_quick/
 python -m myohemi.bench run my_controllers/gravity30.py --quick
@@ -282,7 +283,7 @@ python -m myohemi.bench run my_controllers/gravity30.py --quick
 | `--groups` | `stroke`, `healthy` (one or both) | `stroke` |
 | `--phases` | `pick`, `drink` | both |
 | `--trials` | `first` (one trial per subject), `all` | `first` |
-| `--synergy` | `linear` (core), `linear-excess` (gain 0.430, matched to the patient − control excess), `saturating` (stroke model only; healthy runs once with mode `none`) | `linear` |
+| `--synergy` | stroke-model variant(s): `linear` (core), `linear-excess` (gain 0.430, matched to the patient − control excess), `linear-uniform` (core synergy, every muscle weakened by Dewald's mean ratio 0.509 instead of the per-muscle profile: a contrast for the weakness pattern, not a patient model), `saturating` (stroke model only; healthy runs once with mode `none`) | `linear` |
 | `--jobs` | worker processes | 3 |
 | `--out` | output folder name under `output/bench/` | the controller's `NAME` |
 | `--quick` | smoke test, not a result (section 2); excludes the four selection options above | off |
@@ -387,6 +388,11 @@ Check which changes survive the other synergy gain (`--synergy linear linear-exc
 `output/bench/gravity50_gain_check/summary.md`). For this controller the lower cost (−39% / −31%), the
 higher arm (+11 / +9.5°) and the higher hand (+40 / +21 mm) do. The lean relief (+9.8 / +0.4°) and the
 deltoid increase (+0.014 / −0.029) do not, so do not report those two as effects of the device.
+
+The direction of the stroke model's own shoulder result depends on the weakness pattern: with uniform
+weakness, or with Dewald's ratios drawn within their published uncertainty, the stroke − healthy shoulder
+difference often reverses (paper, "Robustness analyses"; MODEL_CARD). Run `--synergy linear linear-uniform`
+as well, and read a device effect whose sign differs between the two as dependent on the deficit model.
 
 ### `scorecard.csv`
 
