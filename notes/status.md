@@ -74,6 +74,16 @@ reproduce how the MHH patients move, and which deficit matters most?
 Drink is the real test (Pick follows the measured wrist). The deficits move the sip in the measured
 direction but reproduce under half of the shoulder drop, and add a sideways lean the patients do not show.
 
+**Robustness (review R3, 2026-12-22; decision.md §18).** The shoulder's direction is conditional on Dewald
+& Beer's weakness pattern: uniform weakness with the core synergy raises the shoulder (+18.9°); with the
+weakness ratios and synergy target drawn within their published uncertainty it is negative in 10 of 22
+draws (95% PI [−8.8, +59.3]°, excluding the measured −18.8°; a high-arm optimum whenever the drawn
+internal-rotation ratio is ≤ 0.42). The lower hand survives (21 of 22 draws); the lean is present in all.
+The lean depends on the long head of triceps' shoulder-rotation moment arm (scaled to MoBL-ARMS: lean gone,
+healthy fit broken) and partly on the static cost's price of passive moments (−7.1°); the reserve's slope
+and the synergy's free drive do not cause it. Outputs: `output/paper/{prediction_interval,baselines_summary,
+sensitivity_summary,specification_curve}*.csv`; paper Table 4, Figure 6, Tables S4–S5.
+
 ## Validation against arm-support studies (nothing fitted)
 
 - **Ellis et al. 2017** (corrected 2026-12-17, drive cap on): biceps drive rises with abduction load where
@@ -98,12 +108,14 @@ direction but reproduce under half of the shoulder drop, and add a sideways lean
 ## Open, in order of importance
 
 1. Drink: shoulder too high and spurious lean. Candidate causes, none adopted (each would be fitted to
-   the validation data): synergy form, MyoArm's passive triceps, a static cost's indifference to trunk
-   uprightness.
+   the validation data): synergy form, MyoArm's passive triceps (force and shoulder-rotation moment arm;
+   tested 2026-12-22, decision.md §18), a static cost's price of passive moments.
+1b. The shoulder's direction depends on the weakness pattern (internal-rotation ratio above all).
+   Per-action strength measured in the predicted patients would test it.
 2. Healthy Drink hand too low at the sip: explained, not fixed (the free neck bows the head; item under
    "Not reached" above and the paper's Discussion). No head angle is chosen by fit.
 3. Elbow extension/flexion strength ratio 0.29 vs Ellis's patients 0.63.
-4. Stroke elbow co-contraction 0.25 in the model vs 0.70 in the EMG.
+4. Stroke elbow co-contraction: model k 0.25 (simulated gain median 0.19) vs 0.70 in the EMG.
 5. Muscle-level outputs overstated (static optimisation).
 6. Design B: healthy hold oscillates under gravity support (drift 1.84°, activation lag vs CMC gains);
    episodes 2–3× slower than real time.
