@@ -115,7 +115,10 @@ permutation $p = 0.045$, Holm 0.25) and the hand 63~mm lower ([$-98$, $-30$], $p
 model predicted $-9.1^\circ$ ([$-10.8$, $-7.2$]) and $-37$~mm ([$-46$, $-30$]). The criterion fixed in
 advance was met, but it was weak for the shoulder: unlike on the right arms, the no-deficit model already
 gave $-3.6^\circ$ ([$-5.6$, $-1.3$]) for these patients, who are smaller (upper-arm scale 0.96 vs 1.02), so
-the shoulder half of the criterion would have been met without deficits. The deficits' own contribution was
+the shoulder half of the criterion would have been met without deficits. That offset does not come from
+leaving strength unscaled: with peak forces scaled with $s^2$ in both models (Section~\ref{sec:robustness-methods})
+the no-deficit model gave $-4.1^\circ$ ([$-6.5$, $-1.8$]) and the stroke model $-12.9^\circ$ (hand
+$-57$~mm, lean $-15.1^\circ$; Additional file~3). The deficits' own contribution was
 $-5.5^\circ$ against a measured difference beyond the no-deficit prediction of $-7.5^\circ$; for the hand,
 which the no-deficit model did not lower ($+2.0$~mm), the deficits gave $-39$~mm. The model $-$ measured
 gap was $+2.1$ [$-4.0$, $8.6$]$^\circ$ for the shoulder and $+26$ [$-7$, $63$]~mm for the hand. The
@@ -194,6 +197,27 @@ and hand ($-27$~mm) differences further from the measured ones and raised the ne
 by 12--14$^\circ$; the healthy model's hand at the sip fell from 81 to 59~mm and the cost of both models
 halved (healthy model on the healthy subjects 2.3 to 1.1, stroke model 8.2 to 3.9; Additional file~2, §15; data in Additional file~3). It was not
 adopted.
+
+\paragraph{What drives the lean.} Sensitivities that each change one element of both models
+(Section~\ref{sec:robustness-methods}; Table~\ref{tab:robust}) separate the candidate mechanisms. One is
+the cost: the force reserve prices an actuator from its first activation, whereas passive moments are priced
+quadratically, at no marginal cost at zero, and at the optimum passive tissue carries the trunk's load
+wherever it can (above). Giving the reserve zero slope at zero activation left the lean in
+place (stroke $-$ healthy $-11.2^\circ$ [$-12.8$, $-9.3$]; shoulder $-5.6^\circ$, hand $-49$~mm); pricing the
+passive trunk and neck moments like the actuator acting in the same direction reduced it to $-7.1^\circ$
+([$-9.5$, $-4.5$]; shoulder $-6.6^\circ$, hand $-35$~mm). The cost structure therefore accounts for about
+5$^\circ$ of the 12.3$^\circ$. Charging effort on the drive each muscle receives, so that the synergy's drive
+is no longer free, enlarged the lean ($-15.6^\circ$; shoulder $-5.6^\circ$, hand $-47$~mm), and scaling peak
+forces with $s^2$ changed little ($-11.7^\circ$; $-7.3^\circ$, $-44$~mm). Reducing the long head of triceps'
+moment arm about shoulder rotation to MoBL-ARMS's (a factor of 0.268) removed the lean ($-0.2^\circ$ [$-0.6$,
+$0.1$]), together with the extra neck flexion ($+0.6^\circ$; core $+16.9^\circ$), elbow flexion
+($+0.8^\circ$), axial rotation ($-4.6^\circ$; measured $-2.0^\circ$) and medial hand shift ($-8.2$~mm;
+measured $-9.4$~mm). It left the shoulder difference ($-7.6^\circ$ [$-12.6$, $-2.9$]) but cut the hand's to
+$-12$~mm, and, without recalibration, it broke the healthy model: the shoulder bias went from $+1.6$ to
+$-16.0^\circ$, the hand bias from $-24$ to $-83$~mm and the rotation bias from $+21.2$ to $+27.3^\circ$. The
+stroke model's lean thus depends mainly on MyoArm's routing of the long head about shoulder rotation, on
+which the healthy model's fit also depends, and in part on the price of passive moments. As with the
+excess-matched synergy, removing it removes most of the model's errors and most of its agreement.
 
 \paragraph{Received-drive cap.} With the cap that keeps every muscle's received drive at or below maximal
 activation (Section~\ref{sec:controller}), all 176 solves of both models were unchanged (largest
@@ -376,3 +400,4 @@ beyond two of the stroke models.
 \input{tables/table1_ik}
 \input{tables/table2_differences}
 \input{tables/table3_calibration}
+\input{tables/table4_robustness}
