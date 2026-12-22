@@ -3,12 +3,15 @@
 \label{sec:discussion}
 
 We asked whether literature-based deficits, added to a posture optimiser calibrated on healthy people, reproduce how chronic stroke patients hold the arm while drinking, and whether the resulting
-model can serve as an open bench for assistance laws. The answer is partly. The deficits lower the
-simulated shoulder and hand at the sip, as in the patients, and on the right arms the effect comes from the
-deficits, not from the patients' own targets or body sizes (the no-deficit model gives differences near
-zero). But the model reproduces less than half of the 19$^\circ$ drop in shoulder elevation measured in those
-patients, the size of its effect depends on how the synergy is calibrated, it moves the hand back where
-the patients move it forward, and it lowers the hand partly by mechanisms the patients do not use: more elbow flexion, a sideways lean of the trunk away from the arm, and an axial trunk rotation and
+model can serve as an open bench for assistance laws. The answer is partly, and less firmly than the core
+model alone suggests. With Dewald and Beer's weakness pattern the deficits lower the simulated shoulder and
+hand at the sip, as in the patients, and on the right arms the effect comes from the deficits, not from the
+patients' own targets or body sizes (the no-deficit model gives differences near zero). But the model
+reproduces less than half of the 19$^\circ$ drop in shoulder elevation measured in those patients, and the
+direction of its shoulder result is itself fragile: it reverses with a uniform weakness of the same mean,
+and it is positive in 12 of 22 draws within the published uncertainty of Dewald and Beer's ratios, none of
+which reaches the measured drop. The lower hand is more robust (21 of 22 draws). The size of the effect
+depends on how the synergy is calibrated, the model moves the hand back where the patients move it forward, and it lowers the hand partly by mechanisms the patients do not use: more elbow flexion, a sideways lean of the trunk away from the arm, and an axial trunk rotation and
 medial hand shift the patients do not show. We report these failures as results because a bench user
 needs to know where the model's behaviour is, and is not, anchored in patient data.
 
@@ -130,8 +133,9 @@ perturbations.
 \subsection{How to read a bench result}
 A scorecard reports how the simulated patient re-chooses posture and muscle command when an assistance
 law is applied. Given the validation above, we recommend: (i) read the direction, not the size, of
-changes in shoulder elevation and hand height, the two measured differences the model reproduces (in the
-patients largely one observation); read the hand's forward position as wrong (the patients moved it
+changes in shoulder elevation and hand height, the two measured differences the core model reproduces (in
+the patients largely one observation), and only where it survives a different weakness pattern, since the
+stroke model's own shoulder direction depends on it; read the hand's forward position as wrong (the patients moved it
 forward, the model back), and the sideways lean, axial trunk rotation, plane of elevation, elbow, forearm
 and medial hand position as model behaviour without support in the patients, who showed no difference where the model
 predicts one; (ii) prefer Drink results to Pick results; (iii) treat muscle-level changes as qualitative; (iv) check
@@ -141,8 +145,9 @@ on the same model rather than reading absolute cost. Gravity support lowers the 
 arm rise; part of this relief is the removal of the model's own lean artefact, which a patient would not
 experience. With the synergy matched to the excess over controls, which produces almost no extra lean, 50\%
 support still lowers the cost by 31\% and raises the arm, but the sign of the deltoid change reverses. We
-therefore also recommend (vi) running every assistance law at both synergy gains and reporting only
-the effects that agree. A small constant elbow-extension torque raises the cost, because the model resists it with
+therefore also recommend (vi) running every assistance law at both synergy gains and with uniform weakness
+(the bench's modes \texttt{linear-excess} and \texttt{linear-uniform}) and reporting only the effects
+that agree. A small constant elbow-extension torque raises the cost, because the model resists it with
 its elbow flexors.
 
 \subsection{Relation to prior work}
@@ -168,7 +173,10 @@ deficits come from a cohort scored on a different scale (17--56 of 66 on the FMA
 not blind to the right-arm comparison (Additional file~1, Table~\ref{tab:s1}), and the primary measure was chosen for its large
 measured difference. The predictions describe groups, not individuals: differences between subjects are
 not tracked. The synergy gain, anchored on one elbow measurement and applied to the forearm and hand as
-well, changes both the size of the effect and the model's errors. The stroke model under-represents the
+well, changes both the size of the effect and the model's errors. The weakness pattern comes from eight
+patients ($n=4$ per sex), and the shoulder's direction reverses within its reported uncertainty, mainly with
+the internal-rotation ratio, and with a uniform pattern; the shoulder result is conditional on that
+pattern, which was not measured in the MHH patients. The stroke model under-represents the
 patients' elbow co-contraction (co-contraction gain, median 0.19 vs 0.70), and spasticity is not modelled.
 Strength, mass and inertia are not individualised, and the trunk and head are not scaled to the subject.
 The neck is a single hinge without forward head translation. Static optimisation omits co-activation for
@@ -176,7 +184,9 @@ stability, fatigue and learning. The assistance in the bench is an ideal torque 
 mass, misalignment or interface dynamics.
 
 \subsection{Future work}
-Testing the four explanations of the lean against data that measure them (coupling in patients and
+Per-action strength measured in the patients whose posture is predicted, internal rotation in
+particular, would test the condition on which the shoulder's direction depends. Testing the four
+explanations of the lean against data that measure them (coupling in patients and
 controls at submaximal effort, the synergy's form, the long head of triceps' moment arm and the passive
 shoulder-rotation moment at the sip posture, trunk control)
 would decide which belongs in the model. The dynamic environment reproduces the static bench under gravity

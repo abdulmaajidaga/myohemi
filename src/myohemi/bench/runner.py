@@ -27,8 +27,9 @@ parameters (bench sensitivity mode, decision.md 14; contradicted by Ellis et al.
 15: never the default, and summary.md says so at the top when it is selected).
 
 Every solve records the muscles' received drive at the solution (max_drive, max_drive_muscle,
-n_drive_gt1): Posture.statics does not cap the coupled drive at 1, so values above 1 can occur;
-they are listed in the summary's warnings, never clipped.
+n_drive_gt1). With the linear synergy drinking.predict turns on Posture(drive_cap=True), which keeps it
+at or below 1 (decision.md 15); the saturating mode has no cap, so values above 1 can occur there. They are
+listed in the summary's warnings, never clipped.
 
 Baselines are cached on disk under output/bench/_cache/<code version>/, the code version being
 a content hash of the patient-model code (code_version); caches of other versions
@@ -353,7 +354,8 @@ def solve(group, trial, phase, mode, law):
                n_starts_ok=int(sum(s["ok"] for s in r["per_start"])), n_starts=len(r["per_start"]))
     rec.update({"x_" + k: float(np.degrees(v)) for k, v in zip(r["names"], r["x"])})
     # received drive of every muscle (coupling chain; saturating mode: incl. its constant drive at
-    # the solution's fixed point). Not capped at 1 by the solver: recorded, never clipped.
+    # the solution's fixed point). Capped at 1 with the linear synergy (drive_cap), not in the saturating
+    # mode: recorded, never clipped.
     P = r["posture"]
     drive = P.drive(r["u"], r["x"])[:len(P.muscles)]
     k = int(np.argmax(drive))
@@ -551,7 +553,7 @@ def summary_md(S, M, name, description, args, version):
                             f"{r[p + 'alt_optimum_arm_deg']:.0f}°")
             if r.get("mode") == "saturating" and _is_false(r.get(p + "synergy_saturated")):
                 warn.append(f"- below saturation (e < e_s), {which}: {tag}: outer gradient approximate")
-    over = []                                    # received drive above 1 (not capped by the solver)
+    over = []                                    # received drive above 1 (possible without the drive cap)
     for _, r in S.iterrows():
         for which, p in solves:
             v = r.get(p + "max_drive")
