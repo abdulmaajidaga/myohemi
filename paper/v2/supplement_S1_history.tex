@@ -81,3 +81,55 @@ Phase & Measure & percentile & BCa & $p$ MWU & $p$ perm. & $p$ Holm & percentile
 \bottomrule
 \end{tabular}}
 \end{table}
+
+\clearpage
+\section{Specification curve}
+\label{sec:s4}
+The stroke $-$ healthy model differences at the sip for every combination of the structural choices of
+Table~\ref{tab:s1} that can still be switched (main text: Methods, ``Robustness analyses'', and Figure~6).
+Table~\ref{tab:s4} changes one choice at a time from the core model; Table~\ref{tab:s5} gives each choice's
+effect over every pair of specifications that differ only in that choice.
+
+\begin{table}[!ht]
+\centering
+\footnotesize
+\caption{One structural choice changed from the core model, all others at the core. Stroke model $-$
+healthy model at the sip, subject means; brackets: 95\% bootstrap CI (subject sampling, as in
+Table~\ref{tab:s2}). The healthy reference has the same neck, wrist and rim. Synergy target: the secondary
+elbow flexion of Dewald \& Beer's (2001) patients that the stroke model reproduces (core 0.85, gain 0.891); the
+gain is recomputed with the calibration test for each weakness source and synergy axis. Failed: stroke-model
+solves that missed the equilibrium tolerance (kept in the means and flagged) / stroke-model solves (every
+trial for configurations solved before the first-trial reduction, each patient's first trial otherwise; the
+sip prediction does not depend on the trial, Additional file~2, §18). With the measured wrist as the Drink
+target, wrist height is an input, not a prediction. Measured: shoulder $-$18.8$^\circ$, wrist $-$77.3~mm,
+lean $+$0.1$^\circ$ (Table~\ref{tab:s2}). Source data: Additional file~3.}
+\label{tab:s4}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrr}
+\toprule
+Specification & Shoulder elev.\ (deg) & Wrist height (mm) & Lateral lean (deg) & Failed \\
+\midrule
+\csname @@input\endcsname tables/generated/tableS4_rows.tex % primitive input: LaTeX's \input is not expandable in an alignment
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[!ht]
+\centering
+\footnotesize
+\caption{Effect of each structural choice over the factorial grid: mean change of the stroke $-$ healthy
+difference when only that choice is switched from its core level, the others held at any of their levels
+(in parentheses: mean absolute change); Pairs: number of such pairs of specifications. Below the line: the
+distribution over every analysed specification with the task-defined sip, and the number whose difference
+is below zero (in parentheses: with the 95\% CI below zero); for the lean, the number whose CI includes
+zero. Source data: Additional file~3.}
+\label{tab:s5}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrr}
+\toprule
+Choice (non-core level) & Shoulder elev.\ (deg) & Wrist height (mm) & Lateral lean (deg) & Pairs \\
+\midrule
+\csname @@input\endcsname tables/generated/tableS5_rows.tex % primitive input: LaTeX's \input is not expandable in an alignment
+\bottomrule
+\end{tabular}}
+\end{table}

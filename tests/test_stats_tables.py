@@ -21,6 +21,8 @@ class TestStatsTables(unittest.TestCase):
         self.assertIn("tables/generated/table2_rows.tex", t2)
         self.assertIn("tables/generated/tableS2_rows.tex", s)
         self.assertIn("tables/generated/tableS3_rows.tex", s)
+        self.assertIn("tables/generated/tableS4_rows.tex", s)
+        self.assertIn("tables/generated/tableS5_rows.tex", s)
         t4 = open(os.path.join(root, "tables", "table4_robustness.tex")).read()
         self.assertIn("tables/generated/table4_rows.tex", t4)
         self.assertIn("tables/table4_robustness", open(os.path.join(root, "results.tex")).read())

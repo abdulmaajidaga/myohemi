@@ -23,7 +23,7 @@ In `main.tex`:
    after it;
 3. compile `additional_file_1.tex` first, then `main.tex` twice.
 
-The references to Tables S1–S3 then still resolve; without step 2 they print "??".
+The references to Tables S1–S5 then still resolve; without step 2 they print "??".
 
 ## 3. Figures (separate files, numbered by first mention in the text)
 
