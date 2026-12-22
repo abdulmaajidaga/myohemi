@@ -37,6 +37,10 @@ Numbers given only in the text, by section (paths under `output/`):
 | Results, how the trunk is held | `paper/certify_optima.csv` (`trunk_*` columns) |
 | Results, passive triceps | `diagnostics/passive_kodek.csv`, `diagnostics/passive_task_postures.csv`, `posture/full_model_triceps_half.csv`, `paper/paper_stats_full_model_triceps_half.csv` |
 | Results, received-drive cap | `posture/full_model_drivecap.csv`, `paper/paper_stats_full_model_drivecap.csv`, `diagnostics/drink_max_drive.csv` |
+| Results, baselines and skill scores | `paper/baselines_runs.csv`, `paper/baselines_summary.csv`, `paper/skill_scores.csv`, `paper/baselines_dewald_test.csv` |
+| Results, modelling sensitivities (reserve, passive price, effort on drive, peak force ∝ s², long head of triceps) | `paper/sensitivity_runs.csv`, `paper/sensitivity_summary.csv` |
+| Results, prediction interval | `paper/prediction_interval.csv`, `paper/prediction_interval_runs.csv`, `paper/branch_check.csv` |
+| Results, specification curve (Figure 9) | `paper/specification_curve.csv` (one row per specification), `paper/specification_curve_summary.csv`, `paper/specification_curve_factors.csv`, `paper/specification_curve_skipped.csv`, `paper/specification_curve_runs.csv` (every solve) |
 | Results, muscle activity | `emg_audit/emg_pattern_model_vs_emg.csv`, `emg_audit/emg_pattern_model_vs_emg_drink.csv` |
 | Results, Ellis 2017 | `bench/validation/ellis2017_fixed_posture.csv`, `diagnostics/drink_max_drive.csv` |
 | Results, Prange 2009 | `bench/validation/prange2009_pick_support.csv` |
@@ -71,6 +75,14 @@ replaced (Additional file 2 gives the date and reason of each):
   `output/emg_audit/emg_pattern_model_vs_emg_drink.csv`.
 - **`weakness`** in `output/posture/full_model.csv`: stroke-trial rows with `weakness` = `none` are the
   *no-deficit* model run on the patients' trials; the stroke model's rows have `dewald`.
+- **`diff_wrist_up_mm`** and the other wrist columns of `output/paper/specification_curve.csv` in the
+  specification with `drink` = `wrist`: there the measured wrist is the Drink target, so these differences are
+  inputs, not predictions (the figure does not plot them).
+- **`skill_*`** (`output/paper/skill_scores.csv`): 1 − SSE of the forecast / SSE of the reference over the
+  seven patients' subject means. `R1` = the healthy subjects' measured mean; `R2` = R1 + the other six
+  patients' measured stroke − healthy difference (leave one out). `raw` = the model's predicted value;
+  `difference` = R1 + the model's predicted difference for that patient. 1 is perfect, 0 no better than the
+  reference, negative worse.
 - **`ok`** (posture solves): the solved posture reaches its target (hand or lips within the position
   tolerance, glass orientation within its tolerance) and the static equilibrium residual is below 1e-3 N m
   (and, where switched on, the drive cap holds). It does not certify that the optimiser found the global
