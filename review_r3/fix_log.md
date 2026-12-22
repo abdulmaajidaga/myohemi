@@ -18,7 +18,8 @@ Machine: 8 physical cores / 16 threads. All jobs run with `OMP_NUM_THREADS=1`; l
 | Certification | `python -m myohemi.analysis.certify_optima --jobs 3` | 3 | 2026-12-22 00:43 | 01:50 | `output/paper/certify_optima.csv` |
 | Prediction interval | `python -m myohemi.analysis.prediction_interval run --jobs 2` | 2 | 2026-12-22 00:43 | stopped 03:08 (27 rows) to add a worker | `output/paper/prediction_interval*.csv` |
 | Prediction interval, continued | same, `--jobs 3` | 3 | 2026-12-22 03:08 | stopped 05:04 (58 solves stored) to add workers | same |
-| Prediction interval, continued | same, `--jobs 5` | 5 | 2026-12-22 05:04 | PENDING | same |
+| Prediction interval, continued | same, `--jobs 5` | 5 | 2026-12-22 05:04 | 07:50 (168 solves; 22 complete draws, 2 with one failed solve) | same, plus `prediction_interval_per_draw.csv` |
+| Bench mode check (`linear-uniform` vs the baselines solve, S11) | scratch script calling `bench.runner.solve` | 1 | 2026-12-22 07:11 | 07:41 (bit-identical) | D18 row "Bench mode" |
 | Fixed-trunk Pick test, healthy first trials | `python -m myohemi.analysis.check_pick_elbow --fixed-trunk --healthy-first` | — | 2026-12-22 00:00 | 00:12 | `output/diagnostics/pick_fixed_trunk_healthy.csv` (36 solves) |
 | Uniform-weakness baselines | `python -m myohemi.analysis.baselines_skill run --jobs 1` | 1 | 2026-12-22 00:43 | 03:07 | `output/paper/baselines_summary.csv`, `skill_scores.csv` |
 | Sensitivities (TRIlong arm, s², passive as active) | `python -m myohemi.analysis.lean_mechanism run --only trilong_rot_arm force_s2 passive_as_active --jobs 2` | 2 | 2026-12-22 00:48 | 04:59 | `output/paper/sensitivity_runs.jsonl` → `sensitivity_runs.csv`, `sensitivity_summary.csv` |
@@ -33,6 +34,8 @@ Checkpoint 2026-12-22 04:17: the prediction interval runs slower than estimated 
 3 workers, 13.6 min each; 126 left ≈ 9.7 h). Rebalancing: when the sensitivities end, the interval restarts
 with 5 workers; when it ends, the specification curve restarts with its workers added. Both runs resume from
 their run stores (a stop loses only the solves in flight).
+
+Checkpoint 2026-12-22 07:51: the prediction interval ended at 07:50. The specification curve was **not** restarted with the freed workers, against the 04:17 plan: about 185 solves were left, its 10 workers run faster without the interval's load, and adding 5 would have saved about 10 min while discarding the 10 solves in progress. The free cores went to analysis and tests.
 
 Measured cost under this load: a core Drink solve 5–13 min; effort on the received drive ≈ 54 min in the
 smoke test, 50 solves (with the 25 zero-slope solves) in 1 h 49 min on 3 workers; zero-slope reserve ≈ 18 min
@@ -63,7 +66,7 @@ from the named output table, not copied from the review.
 
 | Item | Status | What was done | Files | Numbers |
 |---|---|---|---|---|
-| Prediction interval (M6) | IN PROGRESS | Draws of the synergy gain (0.807–0.985) and the weakness factors (D18 "Design Tier 2"); primary gap with percentile, BCa, Welch and permutation (P-14, done). | `analysis/prediction_interval.py`, `primary_gap_stats.py` | gap 11.4, percentile [0.8, 21.8], Welch [−1.3, 24.1] p 0.073, permutation p 0.051 (`primary_gap_stats.csv`) |
+| Prediction interval (M6) | done | Draws of the synergy gain (0.807–0.985) and the weakness factors (D18 "Design Tier 2"; result row "Result Tier 2 (3)"): shoulder negative in 10 of 22 complete draws, PI [−8.8, 59.3]° (all draws [−8.7, 59.0]), excluding the measured −18.8°; high-arm branch in 5 draws, all with internal-rotation ratio ≤ 0.42; hand lower in 21/22, PI [−67.7, 77.9] mm; lean negative in all, PI [−21.7, −1.8]°. Results "Uncertainty of the deficit parameters", Table 4. Primary gap with percentile, BCa, Welch and permutation (P-14, done). | `analysis/prediction_interval.py`, `primary_gap_stats.py` | gap 11.4, percentile [0.8, 21.8], Welch [−1.3, 24.1] p 0.073, permutation p 0.051 (`primary_gap_stats.csv`) |
 | Baselines and skill scores (M11) | done | Uniform weakness as in Kopke et al. (every muscle × 0.509), with and without the synergy; skill against "patients = healthy mean" (R1) and "healthy mean + leave-one-out measured difference" (R2). D18 result row (c641f13); uniform model on Dewald's test committed (1df0e9d). Methods (iii), Results "Baselines", Table 4. | `analysis/baselines_skill.py` | uniform: shoulder −0.3° / +18.9° with synergy (core −7.4); skill (difference forecast) shoulder 0.46 vs R1, −0.30 vs R2; hand 0.64 / 0.05 (`baselines_summary.csv`, `skill_scores.csv`, `baselines_dewald_test.csv`) |
 | Effort on drive, s² (M5) | done | Switches `effort_on="drive"`, `force_scaling="s2"` (defaults bit-identical); D18 result rows part 1 and part 2 (a93aa4d). Results "What drives the lean", replication paragraph, Table 4. | `analysis/lean_mechanism.py` | effort on drive: lean −12.3 → −15.6°, shoulder −5.6°; s²: right −7.3° / −44 mm / −11.7°; left no-deficit −3.6 → −4.1° (survives), left stroke −9.1 → −12.9° (`sensitivity_summary.csv`) |
 | Positioning (M10) | done | Kopke 2021, Sketch 2017 (planar), MyoAssist 0.1/1.0, metadata confirmed. | `intro.tex`, `discussion.tex`, bib | — |
