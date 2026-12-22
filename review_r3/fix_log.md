@@ -22,7 +22,7 @@ Machine: 8 physical cores / 16 threads. All jobs run with `OMP_NUM_THREADS=1`; l
 | Uniform-weakness baselines | `python -m myohemi.analysis.baselines_skill run --jobs 1` | 1 | 2026-12-22 00:43 | 03:07 | `output/paper/baselines_summary.csv`, `skill_scores.csv` |
 | Sensitivities (TRIlong arm, s², passive as active) | `python -m myohemi.analysis.lean_mechanism run --only trilong_rot_arm force_s2 passive_as_active --jobs 2` | 2 | 2026-12-22 00:48 | PENDING | `output/paper/sensitivity_runs.jsonl` |
 | Sensitivities (zero-slope reserve, effort on drive) | `... --only zero_slope_reserve effort_on_drive --jobs 3` | 3 | 2026-12-22 01:05 | 02:54 | same |
-| Branch check of the prediction interval's high-arm sips | `python -m myohemi.analysis.review_r3.branch_check --jobs 3` (design 375fe2d, before the run) | 3 | 2026-12-22 04:02 | 04:15 | `output/paper/branch_check.csv` (no multi-start miss; D18 result row, f992bbe) |
+| Branch check of the prediction interval's high-arm sips | `python -m myohemi.analysis.review_r3.branch_check` (design 375fe2d, before the run) | 3 (fixed in the script) | 2026-12-22 04:02 | 04:15 | `output/paper/branch_check.csv` (no multi-start miss; D18 result row, f992bbe) |
 
 Checkpoint 2026-12-22 04:00: specification curve 1.7 solves/min with 10 workers, 780 left (≈ 11:45);
 prediction interval 127 left on 3 workers (≈ 11:50); sensitivities ≈ 06:15, their workers then go to the
