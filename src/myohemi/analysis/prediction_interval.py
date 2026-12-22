@@ -152,7 +152,11 @@ def analyse():
     n_unfinished = int((by_draw.n < n_subj).sum())
     n_failed_draws = int(((by_draw.n == n_subj) & ~by_draw.ok).sum())
     print(f"draws: {len(complete)} complete, {n_unfinished} unfinished, {n_failed_draws} with a failed solve")
-    rows = []
+    # sensitivity to that rule (added 2026-12-22 after a draw with one solve over the equilibrium tolerance was
+    # seen): every finished draw, failed solves kept and flagged
+    finished = by_draw[by_draw.n == n_subj].index
+    rng_all = np.random.default_rng(SEED + 2)
+    rows, per_draw_rows = [], {d: dict(draw=d, all_ok=bool(by_draw.loc[d, "ok"])) for d in finished}
     for k in MEASURES:
         pc = "pred_" + k
         h = H.groupby("subject")[pc].mean().to_numpy()
@@ -166,11 +170,29 @@ def analyse():
             pooled.append(s[ia].mean(1) - h[ib].mean(1))
             per_draw.append(s.mean() - h.mean())
         pooled, per_draw = np.concatenate(pooled), np.array(per_draw)
+        pooled_all, per_draw_all = [], []
+        for d, X in R[R.draw.isin(finished)].groupby("draw"):
+            s = X.groupby("subject")[pc].mean().to_numpy()
+            ia = rng_all.integers(0, len(s), (N_BOOT, len(s)))
+            ib = rng_all.integers(0, len(h), (N_BOOT, len(h)))
+            pooled_all.append(s[ia].mean(1) - h[ib].mean(1))
+            per_draw_all.append(s.mean() - h.mean())
+            per_draw_rows[d][f"diff_{k}"] = s.mean() - h.mean()
+        pooled_all, per_draw_all = np.concatenate(pooled_all), np.array(per_draw_all)
         rows.append(dict(measure=k, diff_core=s0.mean() - h.mean(), subject_ci_lo=lo0, subject_ci_hi=hi0,
                          draws=len(per_draw), draw_mean=per_draw.mean(), draw_sd=per_draw.std(ddof=1),
                          draw_min=per_draw.min(), draw_max=per_draw.max(),
+                         draws_negative=int((per_draw < 0).sum()),
                          parameter_only_lo=np.percentile(per_draw, 2.5), parameter_only_hi=np.percentile(per_draw, 97.5),
-                         pi_lo=np.percentile(pooled, 2.5), pi_hi=np.percentile(pooled, 97.5)))
+                         pi_lo=np.percentile(pooled, 2.5), pi_hi=np.percentile(pooled, 97.5),
+                         draws_all=len(per_draw_all), draw_mean_all=per_draw_all.mean(),
+                         draws_negative_all=int((per_draw_all < 0).sum()),
+                         pi_lo_all=np.percentile(pooled_all, 2.5), pi_hi_all=np.percentile(pooled_all, 97.5)))
+    P = pd.DataFrame(list(per_draw_rows.values()))
+    if os.path.exists(DRAWS):
+        P = P.merge(pd.read_csv(DRAWS), on="draw", how="left")
+    P["n_failed"] = [int((~R[R.draw == d].ok.astype(bool)).sum()) for d in P.draw]
+    P.round(5).to_csv(os.path.join(OUT, "prediction_interval_per_draw.csv"), index=False)
     O = pd.DataFrame(rows)
     O["n_solves"], O["n_failed"] = len(R), int((~R.ok.astype(bool)).sum())
     O["draws_unfinished"], O["draws_with_failed_solve"] = n_unfinished, n_failed_draws
