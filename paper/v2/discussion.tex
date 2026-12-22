@@ -48,23 +48,26 @@ model's errors are systematic; it does not confirm the size of the deficits' eff
 grows with the abduction effort, and leaning the trunk away from the arm lowers that effort at the same
 hand position: the optimiser exploits this (sideways lean $-24^\circ$ with the synergy alone, $-6^\circ$
 with weakness alone, the same as the healthy model). Patients do not lean (difference $0.1^\circ$).
-Four explanations remain open. (i) The synergy may be too strong relative to healthy people: the gain
-reproduces the patients' total coupling although the healthy model has none, and matching the measured excess
-removes the lean, at the price of most of the shoulder and hand effect. (ii) The synergy may saturate with effort rather than grow linearly; a
-saturating form removes the lean but leaves the hand high, cannot hold the sip with its default
-parameters, and is contradicted by the graded biceps response of \citet{ellis2017}. (iii) MyoArm's
-passive triceps is large at the sip (about 5~N\,m at the elbow against a gravity moment below 0.5~N\,m);
-independent measurements in one subject \citep{kodek2003} put its elbow moment within about 30\% of that
-subject's at the sip's shoulder elevation, so a large error in the elbow moment is unlikely there; its moment
-about shoulder rotation at the sip (8--9~N\,m, from MyoArm's routing of the long head; see below) has no such
-check, and the model's 21$^\circ$ excess internal rotation at the sip enlarges it; halving it, a sensitivity beyond what those data
-support, removes most of the model's lean difference
-($-12.3$ to $-2.0^\circ$) and halves the cost, but lowers the shoulder and hand differences further from the
-measured ones and adds neck flexion, so it does not simply repair the model. (iv) A static
-cost has no reason to keep the trunk upright: balance, gaze and the dynamic cost of moving the trunk are
-absent, and even the healthy model's trunk sits about $6^\circ$ sideways from its upright reference (the
-measured trunk angles are relative to rest, so this absolute value cannot be checked against the data). We did not adjust any of these to remove the lean,
-because each adjustment would be fitted to the validation data.
+The sensitivity analyses narrow four explanations. (i) The synergy may be too strong relative to healthy
+people: the gain reproduces the patients' total coupling although the healthy model has none, and matching
+the measured excess removes the lean, at the price of most of the shoulder and hand effect. (ii) The synergy
+may saturate with effort rather than grow linearly; a saturating form removes the lean but leaves the hand
+high, cannot hold the sip with its default parameters, and is contradicted by the graded biceps response of
+\citet{ellis2017}. (iii) MyoArm's long head of triceps loads shoulder rotation at the sip (8--9~N\,m,
+against 2.3~N\,m at the healthy subjects' measured posture) through a rotation moment arm almost four times
+MoBL-ARMS's (below), and the model's 21$^\circ$ excess internal rotation enlarges that moment. Scaling the
+moment arm to MoBL-ARMS's removed the lean and most of the stroke model's other errors, but cut its hand
+difference to $-12$~mm and broke the healthy model's fit (shoulder bias $-16^\circ$, hand $-83$~mm). The
+healthy calibration rests on the same routing, so correcting it would mean recalibrating the model, not
+repairing one error. Halving the triceps' passive force has a similar effect on the lean ($-2.0^\circ$), with
+larger side effects on the neck and hand. (iv) A static cost has no reason to keep the trunk upright: balance,
+gaze and the dynamic cost of moving the trunk are absent, and even the healthy model's trunk sits about
+$6^\circ$ sideways from its upright reference (the measured trunk angles are relative to rest, so this
+absolute value cannot be checked against the data). Part of the lean comes from how the cost prices passive
+tissue: priced like the actuators, passive trunk and neck moments gave a lean of $-7.1^\circ$ instead of
+$-12.3^\circ$. Giving the force reserve zero slope at zero activation left the lean ($-11.2^\circ$), and
+charging effort on the received drive, which removes the synergy's free drive, enlarged it. We did not adjust
+any of these to remove the lean, because each adjustment would be fitted to the validation data.
 
 \paragraph{The head bows instead of tilting back.} The healthy hand is 24~mm too low at the sip because
 the free neck flexes the head by about 20$^\circ$, lowering the lips by 35~mm; marker, shoulder-centre,
@@ -173,8 +176,9 @@ stability, fatigue and learning. The assistance in the bench is an ideal torque 
 mass, misalignment or interface dynamics.
 
 \subsection{Future work}
-Testing the four open explanations of the lean against data that measure them (coupling in patients and
-controls at submaximal effort, the synergy's form, passive elbow moment at the sip posture, trunk control)
+Testing the four explanations of the lean against data that measure them (coupling in patients and
+controls at submaximal effort, the synergy's form, the long head of triceps' moment arm and the passive
+shoulder-rotation moment at the sip posture, trunk control)
 would decide which belongs in the model. The dynamic environment reproduces the static bench under gravity
 support when the patient replans, and shows that about half of the static benefit depends on the patient
 changing posture; but it imposes healthy timing, which two of the seven stroke models cannot follow. A
