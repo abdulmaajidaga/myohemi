@@ -71,8 +71,8 @@ reproducibility — do not install into it or upgrade it. Rendering works with
   the manuscript are trial counts. Never quote them as participants.
 
 ## Verifying a change
-`OMP_NUM_THREADS=1 python -m unittest discover tests` (~42 s on an idle machine,
-measured 2026-12-21 with 152 tests; 173 s with `MYOHEMI_SLOW=1`, which adds the posture
+`OMP_NUM_THREADS=1 python -m unittest discover tests` (~46 s on an idle machine,
+measured 2026-12-22 with 171 tests; 173 s with `MYOHEMI_SLOW=1` (2026-12-21), which adds the posture
 solver's trunk-compensation check; without the thread limit BLAS oversubscribes). For anything touching the IK, rerun
 `python -m myohemi.kinematics.ik` (~4 min) and `python -m myohemi.analysis.validate_ik`,
 and compare `output/ik4/ik_report.csv` and `validation.csv` with the committed
