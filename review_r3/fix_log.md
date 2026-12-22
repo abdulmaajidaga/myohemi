@@ -135,6 +135,12 @@ Found later in the round (2026-12-22, while writing up the robustness analyses):
 | Methods, Table S4 caption | failed solves described as "missed the equilibrium tolerance"; one of the two failed interval solves had residual 1.8e-5 N m (glass orientation or drive cap failed) → "failed the solver's constraint check (target, glass orientation, equilibrium tolerance, drive cap)" | `prediction_interval_runs.csv` |
 | `notes/decision.md` §18 | two-column header with three-cell rows (GitHub hid the third cell); two older four-cell rows → header "Decision \| Reason / evidence \| Where", rows merged (layout only) | AF2 builder notes |
 | Prediction-interval rule | the complete-draw rule (f5ca634) was set during the run, after draws 0 and 4 had been seen and before any failed solve; disclosed in Methods and D18, with an all-draws interval next to it | git history |
+| Results "Structural choices", Discussion §4.1, Conclusions, intro, D18 | "Two choices decided the shoulder's sign" / "rests on" → "depends on the weakness source and the trigger together": each changed alone from the core reverses it, but with McCrea weakness the sign is mixed (62 of 96 specifications negative; 14 of 30 where every solve passed); counts added | `specification_curve.csv`; D18 correction row |
+| Results "Baselines" | "skill for shoulder elevation and wrist height only" held for the raw forecast, not for the headlined one (shoulder rotation 0.25, chest forward displacement 0.11, plane of elevation 0.04 also positive); trunk forward lean (−0.05) and forearm rotation (−0.41) added to the "did worse" list | `skill_scores.csv` |
+| Results "Uncertainty" | internal-rotation ratio ≤ 0.42 is not sufficient for the high branch: draw 10 (0.41) stayed low (+4.9°), now stated | `prediction_interval_per_draw.csv` |
+| Results "Structural choices" | "raised the shoulder by 14.3 and 15.4°" (read as a change from the core) → "made the difference positive (+14.3 and +15.4°)" | `specification_curve.csv` |
+| Methods, Table S4 caption | gains recalibrated per axis are identical for both axes (stated); Table S4's core intervals differ from Table 4's in the last digit (one RNG stream vs reseeded per measure, same seed; stated) | `specification_curve.csv`, `paper_stats.py` |
+| Discussion §4.1 | "Twelve of the thirteen structural choices" (the review's count) → "Twelve of the fourteen development choices" of Table S1 (2 after measured differences only) | AF1 Table S1 |
 
 Checked and correct: rim leave-one-out 15/18 and RMS 34.7–38.7 mm; w and trunk factor 17/18; synergy
 normaliser 31.9 N m (anterior 30.4); Pick→Drink time 1.576 s (mean of subject means); seed range of the
@@ -167,5 +173,18 @@ neck-held first trials −15.9 → +12.2 mm, shoulder +3.5 → +7.4°; elbow str
 - Unit tests: 171 run, 3 skipped, OK (46 s, idle machine).
 - Number trace (`paper/v2/tools/trace_numbers.py`): abstract, Conclusions, Table 1 (hand-typed) and the new
   Results/Discussion paragraphs, 64 of 64 recomputed from the outputs.
-- Independent verification (one subagent, given only the compiled PDFs and `output/`): see below.
+- Independent verification (one general-purpose subagent, given only the compiled PDFs and `output/`, told to
+  recompute rather than copy and to report MATCH / MISMATCH / CANNOT CHECK): about 230 printed numbers of the
+  abstract, Results (Baselines, Uncertainty, Structural choices, lean, left-arm s²), Tables 4, S4, S5, Discussion
+  §4, Conclusions and Methods "Robustness analyses" recomputed from the lowest-level tables (per-solve and
+  per-draw runs, `full_model.csv`, `left_replication.csv`); its own bootstrap reproduced the prediction interval
+  (−8.8 to 59.3–59.6°). **No numeric mismatch.** Cannot check from `output/`: 0.509 and Dewald and Beer's
+  0.59 (code constants, `DEWALD_RATIOS`; mean 0.50875), 0.268 (in `output/diagnostics/passive_curve_opensim_compare.csv`,
+  median 0.2680 of 88 predicted sip postures, recomputed here), process claims (1000 bootstraps per draw, rule
+  timing; in the code and git history). Misleading or ambiguous readings: six, all corrected in the text
+  (table above, D18 correction row); none changed a number. Its seventh note, that the specification curve's
+  core is equal to `paper_stats` at printed precision but not bit for bit (≤ 4e-4°, drive-cap code), was
+  already recorded in Result T1; the paper claims no exact equality there.
+- After the corrections: trace 71 of 71 (seven checks added for the new statements), compile and
+  AF1/AF2/AF3 rebuilt (below).
 

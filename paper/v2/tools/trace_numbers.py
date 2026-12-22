@@ -112,6 +112,12 @@ def main():
         assert len(r) == 1, kw
         return r.iloc[0]
     mw = O[O.drink == "wrist"].iloc[0]
+    neg = lambda d: int((d.diff_shoulder_elv < 0).sum())
+    mcs = O[(O.drink == "sip") & (O.weakness == "mccrea")]
+    mok = mcs[(mcs.fail_stroke == 0) & (mcs.fail_healthy == 0)]
+    lowir = lo[lo.ratio_shoulder_internal_rotation <= 0.42]
+    SK = pd.read_csv(os.path.join(OUT, "paper", "skill_scores.csv")).query("model == 'core'").set_index("measure")
+    sk = lambda m: SK.loc[m, "skill_difference_vs_R1"]
     checks += [
         (Rs, "PI negative, mean, range", f"negative in {int(sh.draws_negative)} (mean ${f(sh.draw_mean, sign=True)}^\\circ$, range "
                                          f"${f(sh.draw_min)}$ to ${f(sh.draw_max, sign=True)}^\\circ$)"),
@@ -129,8 +135,27 @@ def main():
         (Rs, "spec hand, lean", f"in {int(sc_all.loc['wrist_up_mm', 'negative'])} (median ${f(sc_all.loc['wrist_up_mm', 'median'])}$~mm) and the lean was negative in {int(sc_all.loc['trunk_lateral', 'negative'])}"),
         (Rs, "family", f"fell in {int(sc_de.loc['shoulder_elv', 'negative'])} of {int(sc_de.loc['shoulder_elv', 'n'])} specifications, but by at most ${f(sc_de.loc['shoulder_elv', 'min'], absval=True)}^\\circ$ (median ${f(sc_de.loc['shoulder_elv', 'median'])}^\\circ$)"),
         (Rs, "dewald anterior", f"fell in {int((da.diff_shoulder_elv < 0).sum())} of the {len(da)} specifications with Dewald and Beer's weakness (median ${f(da.diff_shoulder_elv.median(), sign=True)}^\\circ$)"),
-        (Rs, "alone", f"raised the shoulder by {f(one(axis='anterior').diff_shoulder_elv)} and {f(one(weakness='mccrea').diff_shoulder_elv)}$^\\circ$"),
-        (Rs, "at measured", f"All {int(sc_all.loc['shoulder_elv', 'at_or_beyond_measured'])} specifications at or beyond the measured"),
+        (Rs, "alone", f"each made the difference positive (${f(one(axis='anterior').diff_shoulder_elv, sign=True)}$ and "
+                      f"${f(one(weakness='mccrea').diff_shoulder_elv, sign=True)}^\\circ$)"),
+        (Rs, "mccrea sign", f"With McCrea et al.'s weakness the shoulder fell in {neg(mcs)} of {len(mcs)} specifications, more often with "
+                            f"the anterior trigger ({neg(mcs[mcs.axis == 'anterior'])} of {(mcs.axis == 'anterior').sum()}) than with the "
+                            f"elevation trigger ({neg(mcs[mcs.axis == 'elevation'])} of {(mcs.axis == 'elevation').sum()})"),
+        (Rs, "mccrea ok", f"of the {len(mok)} of them with McCrea et al.'s weakness it fell in {neg(mok)} "
+                          f"({neg(mok[mok.axis == 'anterior'])} of {(mok.axis == 'anterior').sum()} with the anterior trigger, "
+                          f"{neg(mok[mok.axis == 'elevation'])} of {(mok.axis == 'elevation').sum()} with the elevation trigger;"),
+        (Ds, "disc mccrea ok", f"negative in {neg(mok)} of the {len(mok)} specifications in which every solve passed"),
+        (Rs, "low IR stayed low", f"as did one draw that stayed low ({lowir.ratio_shoulder_internal_rotation.iloc[0]:.2f}, "
+                                  f"${f(lowir.diff_shoulder_elv.iloc[0], sign=True)}^\\circ$)" if len(lowir) == 1 else "LOW-IR DRAWS != 1"),
+        (Rs, "skill difference", f"0.46 for the shoulder and 0.64 for the hand (no-deficit model 0.01 and 0.03), and smaller for "
+                                 f"shoulder rotation ({sk('shoulder_rot'):.2f}), chest forward displacement ({sk('trunk_displacement_mm'):.2f}) "
+                                 f"and the plane of elevation ({sk('elv_angle'):.2f})"
+         if [m for m in SK.index if SK.loc[m, 'skill_difference_vs_R1'] > 0] == ['shoulder_elv', 'elv_angle', 'shoulder_rot', 'trunk_displacement_mm', 'wrist_up_mm']
+         else "POSITIVE SET CHANGED"),
+        (Rs, "skill raw only two", "no other measure scores above zero in that form"
+         if sorted(m for m in SK.index if SK.loc[m, 'skill_raw_vs_R1'] > 0) == ['shoulder_elv', 'wrist_up_mm'] else "RAW SET CHANGED"),
+        (Rs, "skill worse", f"forward lean (${sk('trunk_forward'):.2f}$) the model did worse than the healthy mean, as it did for forearm "
+                           f"rotation (${sk('pro_sup'):.2f}$)"),
+        (Rs, "at measured", f"all {int(sc_all.loc['shoulder_elv', 'at_or_beyond_measured'])} specifications at or beyond the measured"),
         (Rs, "mccrea failures", f"{int((~mc.ok.astype(bool)).sum())} of its {len(mc)} solves failed the constraint check"),
         (Rs, "dewald/healthy failures", f"none of the healthy model's {len(runs[runs.cfg_group == 'healthy'])}" if
          (~st[st.cfg_weakness == "dewald"].ok.astype(bool)).sum() == 0 and runs[runs.cfg_group == "healthy"].ok.astype(bool).all() else "FAILURES"),

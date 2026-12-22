@@ -158,16 +158,19 @@ hand $+1.7$~mm, lean $-0.1^\circ$); with the core synergy it \emph{raised} the s
 ([14.9, 23.4]) and the hand by 7.9~mm ([1.1, 16.0]), with a lean of $-21.3^\circ$, an axial rotation of
 $+19.9^\circ$ and the hand 85~mm medial. The synergy was as strong as in the core: on Dewald and Beer's test
 the uniform model scores 0.852 at the core gain (core 0.850), so the reversal comes from the pattern of the
-weakness, not from its amount (data in Additional file~3). Against trivial forecasts, the core model has
-skill for shoulder elevation and wrist height only. Forecasting each patient as the healthy subjects'
+weakness, not from its amount (data in Additional file~3). Against trivial forecasts, the core model's
+skill lies mainly in shoulder elevation and wrist height. Forecasting each patient as the healthy subjects'
 measured mean plus the model's predicted difference, its skill
 ($1-\mathrm{SSE}_\mathrm{model}/\mathrm{SSE}_\mathrm{ref}$ over the seven patients) against the healthy
-mean was 0.46 for the shoulder and 0.64 for the hand (no-deficit model 0.01 and 0.03). Against the healthy
+mean was 0.46 for the shoulder and 0.64 for the hand (no-deficit model 0.01 and 0.03), and smaller for
+shoulder rotation (0.25), chest forward displacement (0.11) and the plane of elevation (0.04). Against the healthy
 mean plus the other six patients' measured difference it was $-0.30$ and 0.05: once the group difference is
 known, the model adds nothing for the shoulder and little for the hand. Its raw predictions score 0.38 and
 0.75 against the healthy mean, the hand's helped by the healthy model's own low hand (no-deficit model
-0.41). For the lateral lean ($-34$), axial rotation ($-4.5$), elbow flexion ($-1.9$) and the hand's medial
-($-1.4$) and forward ($-0.37$) positions the model did worse than the healthy mean.
+0.41); no other measure scores above zero in that form. For the lateral lean ($-34$), axial rotation
+($-4.5$), elbow flexion ($-1.9$), the hand's medial ($-1.4$) and forward ($-0.37$) positions and the
+trunk's forward lean ($-0.05$) the model did worse than the healthy mean, as it did for forearm rotation ($-0.41$),
+which is not used to judge it.
 
 \paragraph{Uncertainty of the deficit parameters.} Within the published uncertainty of Dewald and Beer's
 strength ratios and synergy measurement, the direction of the shoulder result did not hold. In 22 of the
@@ -176,8 +179,8 @@ stroke $-$ healthy shoulder difference was negative in 10 (mean $+9.9^\circ$, ra
 $+59.4^\circ$), and the 95\% prediction interval, $-8.8$ to $+59.3^\circ$ ($-8.7$ to $+59.0^\circ$ over
 all 24 draws), excludes the measured $-18.8^\circ$: no draw reproduced the patients' shoulder drop
 (Table~\ref{tab:robust}). Five draws put the stroke arm on a high branch ($+44.8$ to $+59.4^\circ$); all five
-had a drawn internal-rotation ratio of 0.42 or less (Dewald and Beer: 0.59; drawn range 0.33--0.82), and
-across draws the shoulder difference fell as that ratio rose (Spearman $\rho = -0.57$, an exploratory check
+had a drawn internal-rotation ratio of 0.42 or less (Dewald and Beer: 0.59; drawn range 0.33--0.82), as did
+one draw that stayed low (0.41, $+4.9^\circ$), and across draws the shoulder difference fell as that ratio rose (Spearman $\rho = -0.57$, an exploratory check
 not in the design). Re-solving one patient's sip (S11) in two of these draws from the core optimum, and the core from a
 high-branch optimum, confirmed that there the high branch is the model's optimum under the drawn parameters,
 not a missed solution, and that the core sip is not a missed high branch (Additional file~2, §18). The other 17 draws
@@ -190,17 +193,20 @@ negative in all 22 (interval $-21.7$ to $-1.8^\circ$; measured $+0.1^\circ$).
 structural choices made with the comparison visible (Figure~\ref{fig:speccurve}; Additional file~1,
 Tables~\ref{tab:s4}--\ref{tab:s5}), the stroke $-$ healthy shoulder difference was below zero in 125 (95\%
 CI below zero in 75), with a median of $-3.5^\circ$ (range $-67.7$ to $+30.7^\circ$); the hand was lower
-in 163 (median $-25.3$~mm) and the lean was negative in 165. Two choices decided the shoulder's sign. With
+in 163 (median $-25.3$~mm) and the lean was negative in 165. The shoulder's sign depended on the weakness
+source and the trigger axis together. With
 Dewald and Beer's weakness and the elevation-axis trigger, the core's choices, the shoulder fell in 45 of 49
 specifications, but by at most $9.8^\circ$ (median $-5.0^\circ$); with the superseded thorax-anterior
 trigger it fell in 18 of the 48 specifications with Dewald and Beer's weakness (median $+3.7^\circ$), and changed alone from the core, the
-anterior trigger and McCrea et al.'s weakness raised the shoulder by 14.3 and 15.4$^\circ$. All 26
-specifications at or beyond the measured $-18.8^\circ$ used McCrea et al.'s weakness, under which the
-stroke model often could not hold the sip: 125 of its 336 solves failed the constraint check (the sip not
+anterior trigger and McCrea et al.'s weakness each made the difference positive ($+14.3$ and
+$+15.4^\circ$). With McCrea et al.'s weakness the shoulder fell in 62 of 96 specifications, more often with
+the anterior trigger (36 of 48) than with the elevation trigger (26 of 48), and all 26 specifications at or
+beyond the measured $-18.8^\circ$ used it; but under it the stroke model often could not hold the sip: 125 of its 336 solves failed the constraint check (the sip not
 reached in 106), against none with Dewald and Beer's weakness and none of the healthy model's 428. As
 designed, failed solves stay in the means; over the 127 specifications in which every solve passed, the
-shoulder fell in 77 and two reached the measured difference (these subsets were defined after the results
-were seen). Holding the neck at 0 or $+10^\circ$, or locking the wrist, kept the core's signs but roughly
+shoulder fell in 77 and two reached the measured difference, and of the 30 of them with McCrea et al.'s
+weakness it fell in 14 (8 of 12 with the anterior trigger, 6 of 18 with the elevation trigger; these
+subsets were defined after the results were seen). Holding the neck at 0 or $+10^\circ$, or locking the wrist, kept the core's signs but roughly
 halved its hand difference ($-28.3$, $-25.1$ and $-26.5$~mm, against $-46.6$~mm). With the measured wrist
 as the Drink target, which is not a prediction, the shoulder difference was $-15.6^\circ$ ([$-31.8$,
 $-0.7$]): placed at the patients' own hand positions, the model's arm comes close to their shoulder drop.
