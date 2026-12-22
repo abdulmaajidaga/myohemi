@@ -34,11 +34,11 @@ The references to Tables S1–S5 then still resolve; without step 2 they print "
 | 3 | fig4_stroke_minus_healthy.pdf |
 | 4 | fig2_sip_renders.pdf |
 | 5 | fig5_ablation_drink.pdf |
-| 6 | fig6_emg_ratio.pdf |
-| 7 | fig7_arm_support_validation.pdf |
-| 8 | fig8_bench_controllers.pdf |
+| 6 | fig9_specification_curve.pdf |
+| 7 | fig6_emg_ratio.pdf |
+| 8 | fig7_arm_support_validation.pdf |
+| 9 | fig8_bench_controllers.pdf |
 
-[AUTHORS: add the specification-curve figure to this list once its number in the text is fixed.]
 
 ## 4. Before upload (authors only)
 
