@@ -190,3 +190,19 @@ neck-held first trials −15.9 → +12.2 mm, shoulder +3.5 → +7.4°; elbow str
   0 warnings, 0 bad boxes, 0 undefined references; AF2 275 entries, no missing glyphs, 0 overfull boxes;
   AF3 204 files (23 superseded) at f1aa582. Two stale text dumps of an old AF2 removed from `upload/`.
 
+## Journal format (2026-12-23, from JNER's Research article guidelines, read by the user while logged in)
+
+Article type: Research. Changes, none to a number or a claim (trace 71 of 71):
+- References numbered in citation order, Vancouver (`vancouver.bst`, natbib `numbers`); every `\citet` written
+  out as "Name~[n]" (`vancouver.bst` gives natbib no author names). The U-Limb dataset cited as a reference
+  (DataCite metadata, version 4.0) and given in the Availability statement in the journal's template form;
+  the myo-sim entry restyled as a web document. BibTeX: 0 warnings.
+- Double spacing (`setspace`; floats stay single), line numbers kept, no date line, title without a forced break.
+- Availability of data and materials: the journal's template sentence and its software block (project name,
+  home page, operating system, language, requirements; licence left to the authors).
+- Methods, new last subsection: use of a large language model, as the journal requires, with an
+  `[AUTHORS: ...]` note for the authors to confirm its extent and their review.
+- Caption titles cut to at most 15 words (Table 4, Figure 7, Table S2).
+Not changed, for the authors: person-first language (recommended, about 200 uses of "patient"), the STROBE
+checklist, the cover letter, the corresponding author (`paper/v2/UPLOAD.md` §4).
+

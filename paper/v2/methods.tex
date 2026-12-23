@@ -17,7 +17,7 @@ of 20 (mean 18.7). Two right-arm patients whose strokes occurred at birth and at
 excluded before any model was compared with the patients, because a developing brain reorganises differently from an adult's (Additional file~2, §10). The cohort is 7 chronic stroke patients (4 men, 3 women, aged
 36.7--67.2 years, 2.3--8.5 years after stroke, from the same file; all tested on their dominant arm; 18 trials) and 18 healthy adults
 (52 trials). The 18 are the right-handed members of the dataset's healthy group (20 adults, 12 men and 8
-women, aged $46.8\pm15.3$ years, 18 right-handed;~\citealp{averta2021ulimb}); we found no individual
+women, aged $46.8\pm15.3$ years, 18 right-handed~\citep{averta2021ulimb}); we found no individual
 ages or sexes for them, so these figures include the two left-handed subjects. [AUTHORS: give the age and
 sex of the 18 analysed healthy subjects if the MHH records hold them.] In each trial the frames at which the
 hand reaches the glass (\emph{Pick}), at which the glass is at the mouth (\emph{Drink}) and at which it is
@@ -72,9 +72,9 @@ The posture model is the same scaled MyoArm (63 muscles) seated on a fixed chair
 joint driven by six torque actuators whose strengths come from trunk norms (flexion 137 and extension
 313~N\,m, the subject-weighted means of the seated men aged 40--49 and 50--59~\citep{danneskiold2009}; lateral bending and axial rotation from published
 ratios to flexion; Additional file~2, §11) and whose effort weights follow the muscles that produce each direction, (ii) passive
-trunk stiffness from in-vivo measurements~\citep{mcgill1994}, as compiled by \citet{watt2022}, (iii) for the sip only, a
+trunk stiffness from in-vivo measurements~\citep{mcgill1994}, as compiled by Watt et al.~\citep{watt2022}, (iii) for the sip only, a
 one-hinge neck at the motion-weighted centre of the cervical levels~\citep{zhou2020}, with strength from
-\citet{cagnie2007} and passive stiffness from \citet{liu2026neck}, and a mouth site on the lips.
+Cagnie et al.~\citep{cagnie2007} and passive stiffness from Liu et al.~\citep{liu2026neck}, and a mouth site on the lips.
 MyoArm's fixed shoulder rhythm moves the clavicle and scapula with humeral elevation (no muscles act on
 them). The glass (0.25~kg) is a point mass on the hand at Drink; the fingers are pinned. At Drink the wrist is
 held at neutral by its muscles (its angle fixed, its equilibrium kept), because freed it runs to its range
@@ -101,7 +101,7 @@ where $w$ is the reserve weight, $A u + s = b$ is static equilibrium of all inde
 the glass, passive muscle and tissue forces in $b$), $c_i$ are effort weights
 proportional to each muscle's peak force (PCSA weighting; Additional file~2, §11c), the term $u/(1-u)$ is a force-reserve
 penalty that grows as a muscle approaches its maximum, adapted per muscle from the joint-torque form
-of \citet{faity2024}, and $s$ is an equilibrium slack
+of Faity et al.~\citep{faity2024}, and $s$ is an equilibrium slack
 ($\rho=10^5$ per N$^2$m$^2$) that keeps the cost finite where equilibrium is infeasible; a solution is
 accepted only if $\lVert s\rVert<10^{-3}$~N\,m. Effort is charged on the voluntary command, not on the
 coupled drive, so the involuntary part of the drive is not chosen to be cheap. The drive cap
@@ -153,7 +153,7 @@ switchable module, to a normal elbow co-contraction that both models share.
 \begin{itemize}
   \item \textbf{Weakness.} Per-muscle factors on the active peak force (passive force unchanged), fitted so
     that the model's maximal isometric joint torques, computed at each action's test posture, reproduce the
-    paretic/non-paretic ratios of \citet{dewald2001} (Additional file~2, §§12 and 14): eight joint-action ratios constrain 63
+    paretic/non-paretic ratios of Dewald and Beer~\citep{dewald2001} (Additional file~2, §§12 and 14): eight joint-action ratios constrain 63
     muscles, so the fit is a least-squares compromise, and wrist and hand muscles take assumed values.
     Because the ratios are to the non-paretic arm, applying them to a healthy model may understate
     weakness. An activation of 1 is the patient's own reduced maximum.
@@ -169,7 +169,7 @@ switchable module, to a normal elbow co-contraction that both models share.
     the current posture, normalised by a fixed maximum, the abduction capacity at Dewald's test posture
     (80$^\circ$ abduction, elbow 90$^\circ$; 31.9~N\,m in the reference model; Additional file~2, §14). The gain $k_\text{syn}=0.891$ is the value
     at which the weakened model, commanding every abductor fully at that posture, produces the secondary
-    elbow-flexion torque \citet{dewald2001} measured in their patients, 0.85 of maximal elbow flexion
+    elbow-flexion torque Dewald and Beer~\citep{dewald2001} measured in their patients, 0.85 of maximal elbow flexion
     (their Fig.~4, digitised; 95\% interval 0.77--0.94); controls 0.44 (Additional file~2, §14). The healthy model has no
     synergy and scores 0.00 on the same test, by construction: none of the abductors the test commands
     crosses the elbow in the reference model. Recruiting every muscle freely for maximal abduction (a
@@ -243,8 +243,8 @@ visible that can still be switched (Additional file~1, Table~\ref{tab:s1}): the 
 (arm elevation, or the superseded thorax-anterior axis); its calibration target (Dewald and Beer's
 total of 0.85, the stroke $-$ control excess of 0.41, or the interval ends 0.77 and 0.94, the gain
 recalibrated for each weakness source and axis; the two axes coincide at Dewald and Beer's test posture, with
-the arm in the coronal plane, so the gains are the same); the weakness source (\citet{dewald2001} or, as
-superseded, \citet{mccrea2003}); the neck at the sip (free, held at 0 or at $+10^\circ$); the wrist (held
+the arm in the coronal plane, so the gains are the same); the weakness source (Dewald and Beer~\citep{dewald2001} or, as
+superseded, McCrea et al.~\citep{mccrea2003}); the neck at the sip (free, held at 0 or at $+10^\circ$); the wrist (held
 or locked); and the healthy model's couplings (co-contraction alone, or with a synergy reproducing Dewald
 and Beer's controls, gain 0.46). Two alternatives were run one at a time: the measured wrist as the Drink
 target (on all trials, since that target is the trial's; its wrist height is then an input) and the neck
@@ -262,7 +262,7 @@ healthy difference pooled over the draws and 1000 subject bootstraps per draw. A
 failed that check was left out of this interval and reported, with a second interval over
 every finished draw (this rule was set during the run, before any failed solve had been seen). (iii) \emph{Baselines}:
 uniform weakness, every muscle's active peak force multiplied by 0.509 (the mean of the eight ratios), as
-in \citet{kopke2021}, with and without the core synergy; and \emph{skill scores},
+in Kopke et al.~\citep{kopke2021}, with and without the core synergy; and \emph{skill scores},
 $1-\mathrm{SSE}_\mathrm{model}/\mathrm{SSE}_\mathrm{ref}$ over the seven patients' subject means for each
 Drink measure, against two trivial forecasts: the healthy subjects' measured mean, and that mean plus the
 measured stroke $-$ healthy difference of the other six patients. The model entered as its raw prediction
@@ -281,7 +281,7 @@ model gives near-zero drive to forearm muscles without a torque task, so ratios 
 small or zero denominators.
 
 \paragraph{Against arm-support studies.} Two published experiments were simulated without fitting:
-(i) \citet{ellis2017} measured biceps activity at 90$^\circ$ shoulder abduction and 40$^\circ$ horizontal
+(i) Ellis et al.~\citep{ellis2017} measured biceps activity at 90$^\circ$ shoulder abduction and 40$^\circ$ horizontal
 adduction, with the elbow at 110$^\circ$ of flexion (the start posture of their reach) and the forearm
 horizontal (our assumption; not stated), as the abduction load rose from 0 to 50\% of the maximal abduction
 torque in steps of 12.5\%. We compare with the patient medians reported in their text; their EMG is
@@ -291,7 +291,7 @@ uncertain by about $\pm$13\% (1.29 could be 1.13--1.46). The load was applied as
 shoulder elevation that the muscles must supply, with gravity about the other arm coordinates carried by the
 muscles. A second reading, in which the robot carries the arm's weight about every arm coordinate, and a
 locked rather than held wrist were also run (Additional file~3). The trunk is held in the model. An elbow of 70$^\circ$, an earlier reading of the protocol made
-before the full text was checked, is kept as a sensitivity (Additional file~2, §15). (ii) \citet{prange2009nnr}: shoulder
+before the full text was checked, is kept as a sensitivity (Additional file~2, §15). (ii) Prange et al.~\citep{prange2009nnr}: shoulder
 muscle activity during reaching with and without gravity support. We could not establish their support level, so
 we simulated 0, 50 and 100\% support and compare the direction and size of the change with theirs; we
 simulate the nearest instant of our task, Pick with the measured wrist target and the trunk held.
@@ -346,3 +346,11 @@ one is feasible was taken; feasible if the equilibrium slack stays below 1~N\,m 
 muscle's received drive exceeds 1 over the whole episode, a criterion fixed before the run), and the
 comparison of the planned path's shape with the measured Pick$\to$Drink trajectory (both time-normalised
 to 101 points; Pearson $r$ and RMS difference per joint; Additional file~2, §16).
+
+\subsection{Use of a large language model}
+A coding assistant based on a large language model (Claude, Anthropic, used through Claude Code) was used
+under the authors' direction to write and test the analysis code, run the analyses, propose and document
+modelling and analysis choices (each recorded with its evidence and date in Additional file~2), draft and
+revise the text, and check every reported number against the output tables from which it is computed.
+[AUTHORS: confirm the extent of the assistant's role, state how the authors reviewed and verified its work,
+and that the authors take responsibility for the content.]

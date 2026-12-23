@@ -46,7 +46,19 @@ The references to Tables S1–S5 then still resolve; without step 2 they print "
 - Every `[AUTHORS: ...]` note in the text (search the PDF for "AUTHORS").
 - The paper title in Additional file 2's header (`[AUTHORS: paper title as published]`, set in
   `tools/make_additional_file_2.py`).
-- Reference style: JNER's guidelines could not be read here (login); see the note before the bibliography.
-- Licence, public repository and release DOI; Zenodo DOI of the processed kinematic targets.
+- Indicate the corresponding author on the title page; Competing interests and Authors' contributions use
+  the authors' initials (JNER Research article guidelines).
+- The statement on the use of a large language model (Methods, last subsection): confirm its extent, say how
+  the authors reviewed the work, and that they take responsibility (required by the journal).
+- A reporting-guideline checklist (EQUATOR) must be appended at submission: STROBE (cross-sectional) fits
+  the measured patient--control comparison; no EQUATOR guideline covers the simulation itself (say so in the
+  cover letter).
+- Cover letter: why JNER, competing interests, all authors approved, not submitted elsewhere; suggested
+  reviewers optional.
+- Person-first language is recommended by the journal ("a person with a stroke", not "patient"); the text
+  uses "patients" throughout (about 200 times). Change it in one careful pass if the authors agree.
+- Upload `main.bbl` with the sources (the journal compiles with pdfLaTeX, TeX Live 2021; `vancouver.bst` is
+  part of TeX Live).
+- Licence (Declarations, Software), public repository and release DOI; Zenodo DOI of the processed kinematic targets.
 - Remove the internal README sections ("Problems with the rejected manuscript", the target-journal list,
   "Do not resubmit ...") before the repository goes public.

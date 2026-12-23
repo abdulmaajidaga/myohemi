@@ -186,7 +186,10 @@ Still open, for the authors (`paper/v2/UPLOAD.md` §4):
 - [ ] Authors, affiliations, ethics statement, funding, competing interests, contributions, acknowledgements.
 - [ ] Release the code (repository URL, licence) and the processed data (Zenodo DOI), then fill in the links.
 - [ ] The `[AUTHORS: ...]` notes: healthy subjects' ages and sexes, archiving the left-arm analysis plan,
-      Prange et al. 2009 full text, reference style, the paper title in Additional file 2.
+      Prange et al. 2009 full text, the large-language-model statement (Methods), the licence, the paper
+      title in Additional file 2.
+- [ ] Submission as a JNER Research article: corresponding author, STROBE checklist, cover letter; the
+      journal recommends person-first language (`paper/v2/UPLOAD.md` §4).
 
 The old manuscript's problems are listed above; its trunk-IK development log
 (`git show 0c1da27:paper/trunk_ik_development_log.md`) could still become a short
