@@ -42,14 +42,14 @@ The references to Tables S1–S5 then still resolve; without step 2 they print "
 
 ## 4. Before upload (authors only)
 
-- The eight `[... to be completed by the authors]` / `[Authors: ...]` placeholders in `main.tex`.
-- Every `[AUTHORS: ...]` note in the text (search the PDF for "AUTHORS").
-- The paper title in Additional file 2's header (`[AUTHORS: paper title as published]`, set in
-  `tools/make_additional_file_2.py`).
-- Indicate the corresponding author on the title page; Competing interests and Authors' contributions use
-  the authors' initials (JNER Research article guidelines).
-- The statement on the use of a large language model (Methods, last subsection): confirm its extent, say how
-  the authors reviewed the work, and that they take responsibility (required by the journal).
+- Authors, affiliations, corresponding author, ethics, competing interests, funding, contributions and
+  acknowledgements are filled from v1 of the paper (`paper/title_page.txt`, `paper/declaration.txt`,
+  `paper/main.tex`, `paper/cover_letter.txt`; 2026-12-23). Check them. Authors' contributions is adapted from
+  the v1 cover letter's joint statement (v1 had no per-author section); JNER asks for each author's role.
+- Still placeholders: the repository URL and release DOI, the Zenodo DOI (v1 had none; its "on request"
+  statement would contradict the open-bench release).
+- Every `[AUTHORS: ...]` note in the text (search the PDF for "AUTHORS"): healthy subjects' ages and sexes,
+  archiving the left-arm analysis plan, Prange et al. 2009 full text, the licence.
 - A reporting-guideline checklist (EQUATOR) must be appended at submission: STROBE (cross-sectional) fits
   the measured patient--control comparison; no EQUATOR guideline covers the simulation itself (say so in the
   cover letter).

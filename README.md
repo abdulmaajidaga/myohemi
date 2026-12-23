@@ -183,11 +183,10 @@ The draft is `paper/v2/` (JNER format; compile with `latexmk -pdf main.tex`). An
 a second independent check of the compiled paper against `output/` (2026-12-22, about 230 numbers)
 found no numeric mismatch and six misleading readings, which were corrected (fix log, Verification).
 Still open, for the authors (`paper/v2/UPLOAD.md` §4):
-- [ ] Authors, affiliations, ethics statement, funding, competing interests, contributions, acknowledgements.
+- [ ] Check the authors, affiliations and declarations filled from v1 of the paper (2026-12-23).
 - [ ] Release the code (repository URL, licence) and the processed data (Zenodo DOI), then fill in the links.
 - [ ] The `[AUTHORS: ...]` notes: healthy subjects' ages and sexes, archiving the left-arm analysis plan,
-      Prange et al. 2009 full text, the large-language-model statement (Methods), the licence, the paper
-      title in Additional file 2.
+      Prange et al. 2009 full text, the licence.
 - [ ] Submission as a JNER Research article: corresponding author, STROBE checklist, cover letter; the
       journal recommends person-first language (`paper/v2/UPLOAD.md` §4).
 

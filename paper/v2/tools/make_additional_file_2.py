@@ -232,7 +232,7 @@ PREAMBLE = r"""\documentclass[10pt,a4paper]{article}
 \newenvironment{logrow}{\par\medskip\noindent}{\par\smallskip\noindent{\color{black!25}\rule{\linewidth}{0.4pt}}\par}
 \begin{document}
 \begin{center}{\large\bfseries Additional file 2: Decision log}\end{center}
-\noindent\textit{Supplement to: [AUTHORS: paper title as published]}\par\medskip
+\noindent\textit{Supplement to: A stroke-impaired musculoskeletal arm, evaluated against drinking kinematics, as an open test bench for upper-limb exoskeleton controllers}\par\medskip
 \noindent This is the project's decision log (\texttt{notes/decision.md} in the repository, version
 \texttt{%(commit)s}), converted to PDF. ``Additional file~2, \S n'' in the paper refers to section $n$ here.
 Section numbers are those of the log; \S10 (scope and plan) follows \S18, as in the log. Each entry gives the

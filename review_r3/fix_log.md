@@ -206,3 +206,11 @@ Article type: Research. Changes, none to a number or a claim (trace 71 of 71):
 Not changed, for the authors: person-first language (recommended, about 200 uses of "patient"), the STROBE
 checklist, the cover letter, the corresponding author (`paper/v2/UPLOAD.md` §4).
 
+Author items filled (2026-12-23, user instruction: use v1 of the paper and its documents): authors,
+affiliations, corresponding author and e-mails (`paper/title_page.txt`, `paper/main.tex`); ethics ("no
+additional ethical approval was required", v1); competing interests (v1, in JNER's wording); funding and
+acknowledgements (v1); Authors' contributions adapted from the v1 cover letter's joint statement; the paper
+title in Additional file 2's header. Large-language-model statement reworded by the user (no "propose",
+no "draft"; "assist in verifying the text against the published research"), with v1's review-and-responsibility
+sentence. Repository URL/DOI, Zenodo DOI and licence stay open (v1 had none).
+
