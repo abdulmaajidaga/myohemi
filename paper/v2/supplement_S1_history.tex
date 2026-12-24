@@ -1,33 +1,33 @@
 % Supplement, draft v2 (2026-12-17). S1 from notes/decision.md §11d--15; S2, S3 from output/paper/paper_stats.csv.
 \section{Model development history}
 \label{sec:s1}
-No parameter of the model was fitted to the patients. The structural choices below were made during
+No parameter of the model was fitted to the participants with stroke. The structural choices below were made during
 development, in this order, and for each the stroke $-$ healthy comparison (measured differences, and
-from 2026-11-20 the model's) was visible when the choice was made. A reader should weigh the patient
-comparison in the main text with this in mind. Dates and evidence are in the decision log (\texttt{notes/decision.md} in the paper's code repository); §$n$ refers to its section~$n$.
+from 2026-11-20 the model's) was visible when the choice was made. A reader should weigh the comparison
+with the stroke group in the main text with this in mind. Dates and evidence are in the decision log (\texttt{notes/decision.md} in the paper's code repository); §$n$ refers to its section~$n$.
 
-\begin{table}[!ht]
+\begin{table}[!htp]
 \centering
 \footnotesize
-\caption{Structural choices made during development. Visible: whether the patient comparison was seen
+\caption{Structural choices made during development. Visible: whether the stroke-group comparison was seen
 before the choice.}
 \label{tab:s1}
 \begin{tabular}{>{\raggedright\arraybackslash}p{0.10\linewidth}>{\raggedright\arraybackslash}p{0.29\linewidth}>{\raggedright\arraybackslash}p{0.40\linewidth}>{\raggedright\arraybackslash}p{0.09\linewidth}}
 \toprule
 Date & Change & Reason & Visible \\
 \midrule
-2026-11-19 & Two patients with childhood or perinatal stroke (S5, S14) excluded from the cohort (§10) & A developing brain reorganises differently from an adult's; decided 8~h after a measured stroke $-$ healthy EMG comparison that included them (elbow co-contraction gain 0.25 vs 0.64, $p=0.015$) & measured EMG only \\
+2026-11-19 & Two participants with childhood or perinatal stroke (S5, S14) excluded from the cohort (§10) & A developing brain reorganises differently from an adult's; decided 8~h after a measured stroke $-$ healthy EMG comparison that included them (elbow co-contraction gain 0.25 vs 0.64, $p=0.015$) & measured EMG only \\
 2026-11-20 & Posture optimiser frozen ($w$ 0.3, trunk factor 3); Drink shoulder elevation named the primary measure (§§11d--12) & Healthy leave-one-out calibration; largest significant measured difference & measured only \\
-2026-11-27 & Drink target from the measured wrist to a task-defined sip (rim at the lips, neck added) (§13) & In the first stroke test the healthy model on the patients' own wrist targets already gave most of the measured shoulder difference: the targets carried the patients' strategy & yes \\
+2026-11-27 & Drink target from the measured wrist to a task-defined sip (rim at the lips, neck added) (§13) & In the first stroke test the healthy model on the stroke group's own wrist targets already gave most of the measured shoulder difference: the targets carried the stroke group's strategy & yes \\
 2026-11-27 & Head not held at the healthy extension measured by Nakatake et al.\ (2023) ($-31.3^\circ$); one head angle for everyone, then (2026-12-01) a free neck (§13) & With $-31.3^\circ$ the healthy fit broke (shoulder elevation $+40^\circ$, wrist $+77$~mm) & yes \\
-2026-11-28 & No stroke excess of elbow co-contraction (§14) & The stroke model of that time already exceeded the patients' EMG gain (about 0.78 vs 0.70); the final model does not (median 0.19), and the choice was not revisited, to avoid fitting the validation EMG & yes \\
+2026-11-28 & No stroke excess of elbow co-contraction (§14) & The stroke model of that time already exceeded the stroke group's EMG gain (about 0.78 vs 0.70); the final model does not (median 0.19), and the choice was not revisited, to avoid fitting the validation EMG & yes \\
 2026-11-28 & Weakness from McCrea et al.\ (2003) to Dewald and Beer (2001) (§14) & Weakness and synergy from one cohort instead of two; the EMG pattern also fitted better & yes \\
 2026-11-30 & Wrist at the sip held (angle fixed, equilibrium kept) instead of locked (§14) & A locked wrist hides the wrist load an exoskeleton would meet & yes \\
 2026-11-30 & Synergy triggered by the moment about the arm's elevation axis, with a fixed normaliser, instead of the thorax's anterior axis (§14) & With the anterior axis the stroke model escaped the synergy by raising the arm: shoulder elevation $+26.6^\circ$ vs $-18.8^\circ$ measured & yes \\
 2026-11-30 & No obligatory flexor synergy in the healthy model; healthy co-contraction kept (§14) & Ellis et al.\ (2007)'s controls show no effect of abduction level on maximal elbow torque & yes \\
 2026-12-01 & Neck free at the sip in the core model; rim height refitted on the healthy subjects (35~mm) (§14) & Head flexion treated as a prediction & yes \\
 2026-12-16 & Linear synergy kept as the core form; the saturating form only as a switchable mode (§§14--15) & The saturating form cannot hold the sip with its defaults and is contradicted by the graded biceps response of Ellis et al.\ (2017) & yes \\
-2026-12-17 & MyoArm's passive triceps kept unchanged (halving it only as a sensitivity) (§15) & Independent data (Kodek and Munih 2003) put it within about 30\% at the sip's shoulder elevation; halving it moved the shoulder and hand further from the patients & yes \\
+2026-12-17 & MyoArm's passive triceps kept unchanged (halving it only as a sensitivity) (§15) & Independent data (Kodek and Munih 2003) put it within about 30\% at the sip's shoulder elevation; halving it moved the shoulder and hand further from the participants with stroke & yes \\
 2026-12-17 & Received drive capped at 1 (§15) & Arm-support simulation found equilibria needing more than maximal activation; no change in the drinking results & yes \\
 2026-12-18 & MyoArm not modified for its weak elbow extension and the long head of triceps' shoulder-rotation routing (§15) & Upstream model kept as published; both discrepancies documented as limits & yes \\
 \bottomrule
@@ -63,7 +63,7 @@ Phase & Measure & Measured diff. & $p$ & No deficit & Stroke model & Gap \\
 \centering
 \footnotesize
 \caption{The statistics of Table~\ref{tab:s2} with alternatives for small samples
-(7 patients): 95\% percentile bootstrap CI (as in the main tables) and BCa bootstrap CI (10\,000
+(7 participants with stroke): 95\% percentile bootstrap CI (as in the main tables) and BCa bootstrap CI (10\,000
 resamples of subjects within group) of the measured and stroke-model differences; two-sided
 Mann--Whitney $p$, exact two-sided permutation $p$ of the difference of means (all 480\,700 relabellings
 of 7 + 18 subjects) and Holm-adjusted Mann--Whitney $p$ over the 12 measured measures of each phase.
@@ -96,13 +96,13 @@ effect over every pair of specifications that differ only in that choice.
 \caption{One structural choice changed from the core model, all others at the core. Stroke model $-$
 healthy model at the sip, subject means; brackets: 95\% bootstrap CI (subject sampling, as in
 Table~\ref{tab:s2}). The healthy reference has the same neck, wrist and rim. Synergy target: the secondary
-elbow flexion of Dewald \& Beer's (2001) patients that the stroke model reproduces (core 0.85, gain 0.891); the
+elbow flexion of Dewald \& Beer's (2001) participants that the stroke model reproduces (core 0.85, gain 0.891); the
 gain is recomputed with the calibration test for each weakness source and synergy axis (the two axes coincide at
 the test posture, so the gains are the same). Intervals are drawn afresh for each measure, so the core row's differ from those of the main text's Table~4 in the
 last digit (same seed, different resamples). Failed: stroke-model
 solves that failed the solver's constraint check (target, glass orientation, equilibrium tolerance, drive
 cap; kept in the means and flagged) / stroke-model solves (every
-trial for configurations solved before the first-trial reduction, each patient's first trial otherwise; the
+trial for configurations solved before the first-trial reduction, each participant's first trial otherwise; the
 sip prediction does not depend on the trial, decision log, §18). With the measured wrist as the Drink
 target, wrist height is an input, not a prediction. Measured: shoulder $-$18.8$^\circ$, wrist $-$77.3~mm,
 lean $+$0.1$^\circ$ (Table~\ref{tab:s2}). Source data: Additional file~2.}

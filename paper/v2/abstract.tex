@@ -3,31 +3,31 @@
 % synergy_excess_matched.csv, baselines_summary.csv, prediction_interval.csv, specification_curve_summary.csv,
 % elbow_strength_feasible_load.csv, Prange comparison (bench validation).
 \noindent\textbf{Background.} Exoskeleton controllers for the stroke-impaired arm are hard to test early:
-healthy volunteers lack the deficits, and patient studies are small. We asked whether
+healthy volunteers lack the deficits, and clinical studies are small. We asked whether
 literature deficits, added to a musculoskeletal arm calibrated only on healthy people, reproduce
-how chronic stroke patients hold the arm while drinking.
+how people with chronic stroke hold the arm while drinking.
 
-\noindent\textbf{Methods.} Sip postures of 18 healthy subjects and 7 patients (right arms) were
-reconstructed from motion capture. A static optimiser on MyoSuite's MyoArm, calibrated on the healthy
+\noindent\textbf{Methods.} Sip postures of 18 healthy subjects and 7 participants with stroke (right arms) were
+reconstructed from public cross-sectional motion-capture data. A static optimiser on MyoSuite's MyoArm, calibrated on the healthy
 subjects, chose posture and muscle command; weakness and a flexor synergy came from published
-measurements. No parameter was fitted to the patients, though structural choices were made with the
-comparison visible. The frozen model was run on six further patients (left arms; analysis plan fixed
+measurements. No parameter was fitted to the stroke group, though structural choices were made with the
+comparison visible. The frozen model was run on six further participants (left arms; analysis plan fixed
 in advance) and two arm-support experiments, and tested for robustness to those choices, the weakness
 pattern and parameter uncertainty.
 
-\noindent\textbf{Results.} The right-arm patients held the shoulder 18.8$^\circ$ and the hand 77~mm lower
+\noindent\textbf{Results.} The right-arm stroke group held the shoulder 18.8$^\circ$ and the hand 77~mm lower
 than healthy subjects; the model predicted 7.4$^\circ$ and 47~mm (3.1$^\circ$ and 9~mm with the synergy
-matched to the patient--control excess), but also leaned the trunk 12$^\circ$ sideways and moved
-the hand back, which patients did not. In left-arm patients without matched controls the differences
+matched to the stroke--control excess), but also leaned the trunk 12$^\circ$ sideways and moved
+the hand back, which the stroke group did not. In the left-arm group, without matched controls, the differences
 were 11.1$^\circ$ and 63~mm and the predictions 9.1$^\circ$ (3.6$^\circ$ of it from body size alone) and
 37~mm. The shoulder's direction was fragile: uniform weakness reversed it, and it held in only 10 of 22
 weakness-parameter draws (95\% prediction interval $-8.8$ to $+59.3^\circ$) and 125 of 193
 structural specifications; the lower hand held in 21 of 22 draws. Under arm support it overstated the fall
-in muscle activity and held at most 17\% of maximal abduction torque (patients 50\%).
+in muscle activity and held at most 17\% of maximal abduction torque (measured: 50\%).
 
-\noindent\textbf{Conclusions.} With the published weakness pattern the model lowers the hand as patients
+\noindent\textbf{Conclusions.} With the published weakness pattern the model lowers the hand as people with stroke
 do, but the lower shoulder depends on that pattern, its size on the synergy's calibration, and the model
-adds compensations patients lack. Released as an open bench reporting these limits, it can compare
+adds compensations people with stroke lack. Released as an open bench reporting these limits, it can compare
 assistance laws if their effects are checked across deficit variants.
 
 \noindent\textbf{Keywords:} stroke; upper limb; musculoskeletal model; flexor synergy; exoskeleton;

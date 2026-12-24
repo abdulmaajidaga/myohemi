@@ -260,3 +260,26 @@ throughout. These match notes/literature_arm_support.md §4a. Results: the [AUTH
 facts ("mild hemiparesis" became "mildly to moderately impaired (Fugl-Meyer 33-60 of 66)"; "at least half
 subacute" from the median); Methods: support level and task stated; Discussion: cohort difference added.
 No number of ours changed; trace 71 of 71.
+
+Submission package finished (2026-12-24, user instruction "finish it all"):
+- Person-first language (JNER: avoid "patient"): all 218 uses in the text and tables replaced by ordered,
+  context-specific rules, then every changed sentence reviewed by hand (literature cohorts named by their
+  authors, e.g. "Ellis et al.'s participants"; the simulated person called the model). Figure labels in
+  Figs 1, 2, 5, 7 and 8 changed in `viz/paper_figs.py` and regenerated (`--only`); their text differs from
+  the committed figures only in those labels. Table 2's generator caption matches; its committed `\input`
+  wrapper kept (the inline rows paper_figs would write are identical). Abstract 348 words with headings.
+  Table S1 allowed a float page (it now fills one). Cited titles unchanged.
+- STROBE (cross-sectional) items checked against the text; three gaps closed in Methods: the design term
+  ("secondary, cross-sectional analysis", also in the abstract), how the sample size was set, and how
+  marker gaps were handled. The participant flow was incomplete: two further right-arm participants
+  (S17, perinatal stroke tested on the non-dominant arm; S19, all trials set aside as corrupted) and three
+  set-aside stroke trials (S12 x2 corrupted, S1 x1 outlier) were not reported. Now stated in Methods,
+  Data, with the reasons for the set-asides given as unrecorded (they predate the 2026-11-18 audit), and
+  recorded in decision.md §0. README's description of those folders ("damaged or implausible marker data")
+  was not supported by any record and was corrected.
+- Cover letter (`cover_letter.tex`) and STROBE checklist (`tools/make_letter_and_checklist.py`, official
+  item wording, page of each item found by anchor in the built manuscript) -> `upload/`.
+- README data note: Harvard Dataverse was unavailable (redirect to its status page), so the release's
+  file names could not be checked; the note says so and gives the layout the code expects.
+Checks: main and Additional file 1 0 warnings; submission manuscript 68 pages, 0 issues; trace 71 of 71;
+tests OK (skipped=3).

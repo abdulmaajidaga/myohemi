@@ -1,7 +1,7 @@
 # Submitting to JNER: upload steps
 
 The decision log is not uploaded: the paper cites it as `notes/decision.md` in the public code repository
-("decision log, §n"; reference `myohemirepo`, whose URL must be filled in). A PDF of it for repository readers:
+("decision log, §n"; reference `myohemirepo`, https://github.com/abdulmaajidaga/myohemi). A PDF of it for repository readers:
 `python paper/v2/tools/make_decision_log_pdf.py` (-> `paper/v2/decision_log/`, not for upload).
 
 The working PDF (`main.tex`) carries the supplement appended, for review. The submission manuscript is a
@@ -19,7 +19,12 @@ latexmk -pdf main.tex
 cd ../..
 python paper/v2/tools/make_additional_file_2.py     # Additional file 2 (source data) -> paper/v2/upload/additional_file_2.zip
 python paper/v2/tools/make_sn_manuscript.py         # submission manuscript -> paper/v2/upload/manuscript/
+python paper/v2/tools/make_letter_and_checklist.py  # cover letter + STROBE checklist (pages from the manuscript) -> paper/v2/upload/
 ```
+
+Upload: the files in `upload/manuscript/` (manuscript), `additional_file_1.pdf` (Additional file 1),
+`upload/additional_file_2.zip` (Additional file 2), `upload/strobe_checklist.pdf` (reporting checklist) and
+`upload/cover_letter.pdf` (or paste its text into the submission form).
 
 ## 2. Submission manuscript (Springer Nature template)
 
@@ -67,13 +72,16 @@ change the working sources and rerun.
 - No `[AUTHORS: ...]` note is left in the text (2026-12-24): healthy subjects' ages and sexes are not in the
   dataset; the left-arm plan is public with the repository (commit `e4e333d`); Prange et al. 2009 checked
   against the full text supplied by the author.
-- A reporting-guideline checklist (EQUATOR) must be appended at submission: STROBE (cross-sectional) fits
-  the measured patient--control comparison; no EQUATOR guideline covers the simulation itself (say so in the
-  cover letter).
-- Cover letter: why JNER, competing interests, all authors approved, not submitted elsewhere; suggested
-  reviewers optional.
-- Person-first language is recommended by the journal ("a person with a stroke", not "patient"); the text
-  uses "patients" throughout (about 200 times). Change it in one careful pass if the authors agree.
-- Upload `main.bbl` with the sources (the journal compiles with pdfLaTeX, TeX Live 2021; `vancouver.bst` is
-  part of TeX Live).
+- Reporting checklist (2026-12-24): STROBE, cross-sectional version, for the measured stroke--healthy
+  comparison (`upload/strobe_checklist.pdf`, items quoted from the official checklist, page numbers found
+  in the built manuscript); the cover letter says no EQUATOR guideline covers the simulation.
+- Cover letter (2026-12-24, `cover_letter.tex`): why JNER, journal policies (ethics, reporting, data and
+  code, LLM use, language), no competing interests, all authors approved, not published or under
+  consideration elsewhere. Check it, in particular that SM approved the submission; suggested reviewers
+  are optional and not included.
+- Person-first language (2026-12-24): the journal asks to avoid "patient"; every use in the text, tables
+  and figure labels was replaced ("participants with stroke" for the cohort, "people with stroke" in
+  general, "stroke group" for group results). Cited titles keep their published wording.
+- The journal compiles the uploaded sources with pdfLaTeX (TeX Live 2021); upload `manuscript.bbl` with
+  them (it is in `upload/manuscript/`).
 - The licence is Apache-2.0 (`LICENSE`, 2026-12-24).

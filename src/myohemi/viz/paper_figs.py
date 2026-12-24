@@ -216,16 +216,16 @@ def fig1(table=DEFAULT_TABLE):
     dashed([X[3] + W / 2] * 2, [Y1, Y2 + H2])
     note(X[3] + W / 2 + 1.2, ym, "Pick target", va="center")
     we = X[2] + W - X[0]
-    box(X[0], Y3, we, H3, "Evaluation (no parameter fitted to the patients)", "", fc="#f2f2f2")
+    box(X[0], Y3, we, H3, "Evaluation (no parameter fitted to the stroke group)", "", fc="#f2f2f2")
     wi = (we - 6) / 2
-    for x, t, b in ((X[0] + 2, "Main: right arms", f"{ns} patients vs {nh} healthy; also ablation\nby deficit, muscle activity vs "
+    for x, t, b in ((X[0] + 2, "Main: right arms", f"{ns} with stroke vs {nh} healthy; also ablation\nby deficit, muscle activity vs "
                      "MHH EMG,\narm-support studies (Ellis 2017,\nPrange 2009)"),
-                    (X[0] + 4 + wi, "Replication: left arms, mirrored", f"{nl} further patients vs the same\n{nh} healthy; frozen "
+                    (X[0] + 4 + wi, "Replication: left arms, mirrored", f"{nl} more with stroke vs the same\n{nh} healthy; frozen "
                      "model, analysis\nplan fixed in advance")):
         box(x, Y3 + 8.5, wi, H3 - 15, t, b, size=7)
     note(X[0] + we / 2, Y3 + 4.2, "stroke − healthy differences, measured vs model (Mann–Whitney, bootstrap CI)",
          va="center", ha="center")
-    box(X[3], Y3, W, H3, "Test bench", "assistance law τ(x) added,\npatient model re-solves\n\nstatic: Pick and Drink,\n"
+    box(X[3], Y3, W, H3, "Test bench", "assistance law τ(x) added,\nstroke model re-solves\n\nstatic: Pick and Drink,\n"
         "scorecard per controller\n\ndynamic: Pick → Drink\nmovement and hold", fc="#e8f5f0")
     arrow((X[3] + 5, Y2), (X[2] + W - 5, Y3 + H3))
     arrow((X[3] + W / 2, Y2), (X[3] + W / 2, Y3 + H3))
@@ -336,7 +336,7 @@ def fig2(scorecard=None):
         xp += w * scale + gap
     for g in ("healthy", "stroke"):
         row, mid = picks[g], sum(span[g]) / 320
-        who = f"healthy model (healthy subject {row.subject})" if g == "healthy" else f"stroke model (patient {row.subject})"
+        who = f"healthy model (healthy subject {row.subject})" if g == "healthy" else f"stroke model (participant {row.subject})"
         fig.text(mid, 1 - 0.8 / Ht, who, ha="center", va="top", fontsize=8, fontweight="bold",
                  color=HEALTHY if g == "healthy" else STROKE)
         fig.text(mid, (bottom - 1.5) / Ht,
@@ -554,7 +554,7 @@ def table2(table=DEFAULT_TABLE):
     L = [r"\begin{table*}[t]", r"\centering", r"\small",
          r"\caption{Stroke $-$ healthy differences of subject means, measured and modelled. Brackets: 95\% bootstrap "
          r"CI (10\,000 resamples, subjects resampled within group). $p$: two-sided Mann--Whitney $U$ on the measured "
-         r"subject means. No deficit: the healthy model run on the patients' trials; full: the stroke model "
+         r"subject means. No deficit: the healthy model run on the stroke group's trials; full: the stroke model "
          r"(weakness and flexor synergy; elbow co-contraction is shared by both models). Drink shoulder elevation "
          r"is the measure on which the model is judged; all $p$ values are descriptive and uncorrected. Model intervals "
          r"reflect subject sampling only. All twelve measures per phase: Supplementary Table~\ref{tab:s2}. "
@@ -632,10 +632,10 @@ def fig5(table=DEFAULT_TABLE):
         ax.set_ylabel("cost (a.u.)" if key == "cost" else unit(key))
         ax.set_title(LABEL.get(key, "cost at the solution") + (" (not measured)" if key == "neck_flexion" else ""))
     from matplotlib.lines import Line2D
-    hl = [Line2D([], [], color=STROKE, ls="--", lw=0.8, label="patients, measured (mean of subject means)"),
+    hl = [Line2D([], [], color=STROKE, ls="--", lw=0.8, label="stroke group, measured (mean of subject means)"),
           Line2D([], [], color=HEALTHY, ls="--", lw=0.8, label="healthy subjects, measured"),
-          Line2D([], [], marker="o", ls="none", mfc="none", mec=STROKE, ms=3.5, label="stroke-model variant, one patient"),
-          Line2D([], [], marker="o", ls="none", mfc="none", mec=HEALTHY, ms=3.5, label="healthy model, same patient"),
+          Line2D([], [], marker="o", ls="none", mfc="none", mec=STROKE, ms=3.5, label="stroke-model variant, one participant"),
+          Line2D([], [], marker="o", ls="none", mfc="none", mec=HEALTHY, ms=3.5, label="healthy model, same participant"),
           Line2D([], [], color=INK, lw=1.6, label="mean")]
     fig.legend(handles=hl, loc="lower center", ncol=2, bbox_to_anchor=(0.5, 0.0))
     fig.tight_layout(rect=(0, 0.125, 1, 1), h_pad=1.0)
@@ -708,7 +708,7 @@ def fig7():
     C = E[(E.form == "linear") & (E.wrist == "held") & (E.support == "elv_only")]
     el = C[C.elbow == 110].sort_values("L")
     L = 100 * el.L.to_numpy()
-    a1.plot(L, el.ellis_biceps / el.ellis_biceps.iloc[0], "-o", color=INK, ms=4, label="Ellis 2017, patients (median)")
+    a1.plot(L, el.ellis_biceps / el.ellis_biceps.iloc[0], "-o", color=INK, ms=4, label="Ellis 2017, participants (median)")
     styles = {110: dict(color=STROKE, marker="D"), 70: dict(color=GREEN, marker="s")}
     ymax = 0
     any_over = False
@@ -819,7 +819,7 @@ def fig8():
         ax.set_title(ylab.split(" (")[0])
     from matplotlib.patches import Patch
     fig.legend(handles=[Patch(fc="none", ec=HEALTHY, label=f"healthy model, healthy subjects (n = {ngroup['healthy']})"),
-                        Patch(fc="none", ec=STROKE, hatch="////", label=f"stroke model, patients (n = {ngroup['stroke']})")],
+                        Patch(fc="none", ec=STROKE, hatch="////", label=f"stroke model, stroke group (n = {ngroup['stroke']})")],
                loc="lower center", ncol=2, bbox_to_anchor=(0.5, 0.0))
     fig.tight_layout(rect=(0, 0.06, 1, 1), h_pad=0.8)
     print("fig8 solve status:", "; ".join(notes))

@@ -207,6 +207,7 @@ cd paper/v2 && latexmk -pdf main.tex && latexmk -pdf additional_file_1.tex
 python paper/v2/tools/make_additional_file_2.py           # Additional file 2 (source data ZIP) -> paper/v2/upload/
 python paper/v2/tools/make_decision_log_pdf.py            # decision log as PDF (repository readers; not uploaded)
 python paper/v2/tools/make_sn_manuscript.py               # submission manuscript (Springer Nature template)
+python paper/v2/tools/make_letter_and_checklist.py        # cover letter and STROBE checklist
 ```
 
 These overwrite the committed results. A rerun from the raw files on 2026-12-18 changed no number at the
@@ -301,8 +302,9 @@ output/             generated results; small tables tracked, per-frame files not
 The raw data are not in this repository. They are the MHH (Hannover Medical School) part of the
 U-Limb dataset (Averta et al., 2021, GigaScience 10(6)), on Harvard Dataverse:
 [doi:10.7910/DVN/FU3QZ9](https://doi.org/10.7910/DVN/FU3QZ9).
-[AUTHORS: confirm which Dataverse files hold the MHH kinematics and EMG CSVs used here, and whether they
-need any conversion to the layout below.]
+Download the MHH kinematic and EMG CSV files from that record and arrange them as below. The record's own
+file names and folders were not re-checked against this layout when this README was written (Harvard
+Dataverse was unavailable on 2026-12-24); if they differ, map them onto the names the code expects.
 
 Expected layout (paths in `config/settings.yaml`):
 
@@ -321,8 +323,9 @@ Set aside (not read by the core pipeline; kept in subfolders so the top level is
   replication (`kinematics/ik_left.py`), and the right-arm trials of left-dominant patients
   (`dl = left, tl = right`);
 - `data/kinematic/healthy/tl = left/`: left-arm healthy trials;
-- `corrupted …/` and `outlier/` folders: right-arm trials with damaged or implausible marker data
-  (`notes/decision.md`).
+- `corrupted …/` and `outlier/` folders: right-arm trials set aside as corrupted or outliers before the
+  first audit (2026-11-18), for unrecorded reasons, and healthy `15_12_1`, which lacks `ELB_M`
+  (`notes/decision.md` §0).
 
 S5 and S14 (childhood and perinatal strokes) are top-level but excluded from the cohort by
 `data/audit.COHORT_EXCLUDED`; use `audit.in_cohort`. `analysis/neck_parameters.py` (the derivation of

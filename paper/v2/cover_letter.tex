@@ -1,0 +1,82 @@
+% Cover letter for the JNER submission. Build: python paper/v2/tools/make_letter_and_checklist.py
+% Every number below is quoted from the abstract (paper/v2/abstract.tex), which is traced to the output
+% tables by tools/trace_numbers.py.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\pagestyle{empty}
+\begin{document}
+
+\begin{flushright}
+Abdul Maajid Aga\\
+Department of Engineering and Physical Sciences\\
+Heriot-Watt University Dubai Campus\\
+Dubai Knowledge Park, PO Box 501745, Dubai, United Arab Emirates\\
+\href{mailto:abdulmaajidaga@outlook.com}{abdulmaajidaga@outlook.com}\\[6pt]
+\today
+\end{flushright}
+
+The Editors\\
+\emph{Journal of NeuroEngineering and Rehabilitation}
+
+\textbf{Submission of a Research article: ``A stroke-impaired musculoskeletal arm, evaluated against drinking
+kinematics, as an open test bench for upper-limb exoskeleton controllers''}
+
+Dear Editors,
+
+We submit the above manuscript for consideration as a Research article in the \emph{Journal of
+NeuroEngineering and Rehabilitation}.
+
+Exoskeleton and arm-support controllers for people with stroke are hard to test before clinical studies:
+healthy volunteers lack the deficits, and studies with people with stroke are small. We added muscle
+weakness and a flexor synergy, both taken from published measurements, to MyoSuite's MyoArm driven by a
+static posture optimiser calibrated only on healthy subjects, and judged the resulting model, with no
+parameter fitted to the stroke group, against the drinking kinematics of people with chronic stroke in the
+public U-Limb database. We repeated the comparison on six further participants (left arms) under an
+analysis plan fixed in advance, simulated two published arm-support experiments, and tested the result
+against the weakness pattern, parameter uncertainty and the structural choices made during development.
+
+The results are mixed, and we report them as such. The model lowers the hand at the sip as people with
+stroke do, and it did so in 21 of 22 draws within the published uncertainty of the weakness. It
+reproduces less than half of the measured 18.8$^\circ$ drop in shoulder elevation (7.4$^\circ$). The
+shoulder's direction depends on the weakness pattern: uniform weakness reverses it, and it held in only
+10 of 22 draws. The model also adds a sideways trunk lean and a backward hand shift that the participants
+did not show, and it overstates the fall in muscle activity under arm support. We release the model as an
+open test bench whose scorecards carry these limits, so that assistance laws can be compared on a
+stroke-affected arm with their effects checked across deficit variants.
+
+We believe the work suits the journal's readership in rehabilitation robotics and computational
+neurorehabilitation: it gives developers of assistive devices a documented, openly available simulated
+arm, together with a clear account of where its behaviour is and is not supported by data from people
+with stroke.
+
+On journal policies:
+\begin{itemize}\setlength{\itemsep}{2pt}
+  \item \textbf{Ethics.} The study is a secondary analysis of the publicly available, anonymised U-Limb
+  database; no new data were collected (Declarations).
+  \item \textbf{Reporting.} A completed STROBE checklist (cross-sectional studies) is attached for the
+  measured stroke--healthy comparison. No EQUATOR guideline covers the simulation itself; every
+  modelling and analysis choice is recorded with its date and evidence in the public decision log of the
+  code repository, and the choices made with the comparison visible are listed in Additional file~1.
+  \item \textbf{Data and code.} The raw recordings are on Harvard Dataverse; the output tables behind every
+  reported number are Additional file~2; the code, model, bench and decision log are public at
+  \url{https://github.com/abdulmaajidaga/myohemi} under the Apache 2.0 licence, and the version submitted is
+  tagged \texttt{v1.0}.
+  \item \textbf{Use of a large language model} is described in the Methods, as the journal requires.
+  \item \textbf{Language.} We have used person-first language, as the journal recommends.
+\end{itemize}
+
+The authors declare that they have no competing interests. All authors have approved the manuscript for
+submission. Its content has not been published and is not under consideration for publication elsewhere.
+
+Yours sincerely,
+
+Abdul Maajid Aga (corresponding author), on behalf of both authors\\
+Abdul Maajid Aga and Shawgi Mounis
+
+\end{document}

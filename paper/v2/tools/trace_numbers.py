@@ -54,7 +54,7 @@ def main():
     checks = [
         # (text, label, expected substring)
         (A, "healthy n", f"{int(P.loc['shoulder_elv', 'n_healthy'])} healthy subjects"),
-        (A, "stroke n", f"{int(P.loc['shoulder_elv', 'n_stroke'])} patients (right arms)"),
+        (A, "stroke n", f"{int(P.loc['shoulder_elv', 'n_stroke'])} participants with stroke (right arms)"),
         (A, "measured shoulder", f"shoulder {f(P.loc['shoulder_elv', 'diff_meas'], absval=True)}$^\\circ$"),
         (A, "measured hand", f"hand {f(P.loc['wrist_up_mm', 'diff_meas'], 0, absval=True)}~mm lower"),
         (A, "model shoulder, hand", f"predicted {f(P.loc['shoulder_elv', 'diff_model'], absval=True)}$^\\circ$ and "
