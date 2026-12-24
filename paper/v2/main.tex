@@ -57,12 +57,14 @@ The datasets analysed during the current study are available in the Harvard Data
 database, MHH recordings), \url{https://doi.org/10.7910/DVN/FU3QZ9}~\citep{ulimbdata}. The analysis output tables
 from which every reported number, table and figure is computed are included in this published article's
 additional files (Additional file~2). The decision log, with the evidence and date of every modelling and
-analysis choice, is \texttt{notes/decision.md} in the code repository~\citep{myohemirepo}. Processed kinematic targets: [Zenodo DOI to be added].
+analysis choice, is \texttt{notes/decision.md} in the code repository~\citep{myohemirepo}. The processed kinematic targets (per-trial inverse kinematics) are regenerated from the U-Limb recordings by
+the code (\texttt{python -m myohemi.kinematics.ik}); the hand-labelled task phases they use are in the
+repository (\texttt{data/phase\_indices}).
 
 \smallskip\noindent Software:\\
 Project name: myohemi (stroke-impaired MyoArm and test bench for upper-limb exoskeleton controllers)\\
 Project home page: \url{https://github.com/abdulmaajidaga/myohemi}~\citep{myohemirepo}\\
-Archived version: [release DOI to be added by the authors]\\
+Version: git tag \texttt{v1.0} of the repository, the version submitted with this article\\
 Operating system: Linux (developed and tested on Ubuntu)\\
 Programming language: Python (3.11)\\
 Other requirements: MyoSuite 3.1 or higher (tested 3.1.0), the MyoArm model of myo\_sim 0.2.5, MuJoCo 3
@@ -75,9 +77,9 @@ The authors declare that they have no competing interests.
 This research received no specific grant from any funding agency in the public, commercial, or
 not-for-profit sectors.
 \subsection*{Authors' contributions}
-AMA and SM made substantial contributions to the conception and design of the study and to the analysis and
-interpretation of the data, and revised the article critically for important intellectual content. All
-authors read and approved the final manuscript.
+AMA conceived and designed the study, labelled the task phases in the recordings, directed the analysis and
+interpreted the results. SM supervised the work and revised the manuscript critically for important
+intellectual content. All authors read and approved the final manuscript.
 \subsection*{Acknowledgements}
 The authors thank the creators of the U-Limb dataset and of the MyoSuite framework for making their data and
 tools publicly available. No other contributors are to be acknowledged, and no funding was received for
