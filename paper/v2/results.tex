@@ -48,7 +48,7 @@ in the three model--cohort configurations; per subject 5--78~mm for the healthy 
 subjects and up to 111~mm on the patients). With the trunk held at the measured chest angles (changes
 from rest, applied as if each subject sat upright at rest), the healthy model solved 17 of the 18 first
 trials and its elbow error fell to $-3.5^\circ$ on average (median $-2.5^\circ$, range $-14.9$ to
-$+5.8^\circ$), against $-27.6^\circ$ with the trunk free (Additional file~2, §15). Forearm rotation was not reproduced at either instant
+$+5.8^\circ$), against $-27.6^\circ$ with the trunk free (decision log, §15). Forearm rotation was not reproduced at either instant
 (bias $-44$ to $-48^\circ$), as no hand or glass orientation constrains it.
 
 \subsection{Stroke model versus patients}
@@ -79,7 +79,7 @@ shoulder elevation and hand height correlate at $r=0.94$ (3.4~mm per degree; wit
 $-0.21$ within the healthy model, so there it comes from the group difference. Of the stroke model's
 $-46.6$~mm hand difference, body size and task give $-0.9$~mm (the no-deficit model on the patients) and
 the deficits $-45.8$~mm; split exactly over the joints (Shapley terms, the sip posture rebuilt on each
-patient's model; Additional file~3), the shoulder gives $-25.7$, the trunk $-14.9$, the forearm $-3.2$ and
+patient's model; Additional file~2), the shoulder gives $-25.7$, the trunk $-14.9$, the forearm $-3.2$ and
 the elbow $-2.0$~mm, and the head nothing directly (it moves the mouth, not the hand). About a third of
 the predicted hand drop therefore comes from the trunk, whose predicted lean the patients do not show. Figure~\ref{fig:renders} shows the two models at the sip: the stroke model brings the glass to
 the mouth mainly by bowing the head, flexing the elbow and leaning sideways, and lowers the shoulder less
@@ -90,20 +90,20 @@ no-deficit model's (Fig.~\ref{fig:diff}b); Pick tests the deficits little. The s
 bimodal across patients: two patients on a branch with the plane of elevation near 120$^\circ$; of the other
 five, with the wrist free at Pick and without passive stiffness in the core model, one had the wrist at its
 flexion and deviation limits (S12), three at the flexion limit only (S4, S13, S16), and one at neither, with the
-elbow at 42--58$^\circ$ (S11; Additional file~2, §15). Pick differences should not be read as model predictions.
+elbow at 42--58$^\circ$ (S11; decision log, §15). Pick differences should not be read as model predictions.
 
 \paragraph{Dependence on the synergy gain.} These results are stable within the uncertainty of the
 synergy measurement alone (the weakness ratios' uncertainty is added below), but depend strongly on which
 quantity the synergy is calibrated to. At the gains that
 reproduce the ends of Dewald and Beer's interval (0.807 and 0.985), the stroke $-$ healthy shoulder difference
 was $-7.2$ and $-6.3^\circ$ (core $-7.4^\circ$: the shoulder's response to the gain is not monotonic), the
-hand's $-40$ and $-51$~mm and the lateral lean $-9.9$ and $-14.6^\circ$ (Additional file~3). The shoulder's response is not monotonic because elevation is measured against a thorax that leans further as the gain rises: from gain 0.807 to 0.985 every patient leaned further away from the arm (mean $-15.8$ to $-20.6^\circ$ at each patient's first trial) and the humerus's angle to the vertical rose (77.8 to 81.2$^\circ$, in 6 of the 7 patients), so the elevation relative to the thorax changed little and in either direction (65.8, 65.5 and 66.7$^\circ$; rising in 2 patients, falling in 2, non-monotonic in 3). The abduction effort that triggers the synergy fell and the cost rose with the gain in all 7 patients, and no recorded muscle's drive exceeded 0.69, so the pattern needs neither a change of solution branch nor a saturating drive (Additional file~3). Matching instead their stroke $-$ control excess (gain 0.430) removed most of the model's errors and most of its
+hand's $-40$ and $-51$~mm and the lateral lean $-9.9$ and $-14.6^\circ$ (Additional file~2). The shoulder's response is not monotonic because elevation is measured against a thorax that leans further as the gain rises: from gain 0.807 to 0.985 every patient leaned further away from the arm (mean $-15.8$ to $-20.6^\circ$ at each patient's first trial) and the humerus's angle to the vertical rose (77.8 to 81.2$^\circ$, in 6 of the 7 patients), so the elevation relative to the thorax changed little and in either direction (65.8, 65.5 and 66.7$^\circ$; rising in 2 patients, falling in 2, non-monotonic in 3). The abduction effort that triggers the synergy fell and the cost rose with the gain in all 7 patients, and no recorded muscle's drive exceeded 0.69, so the pattern needs neither a change of solution branch nor a saturating drive (Additional file~2). Matching instead their stroke $-$ control excess (gain 0.430) removed most of the model's errors and most of its
 agreement: the lateral lean fell to $-0.2^\circ$ (measured $+0.1^\circ$), the axial rotation to $-1.9^\circ$
 (measured $-2.0^\circ$) and the extra elbow flexion to $1.0^\circ$ (measured $-1.8^\circ$), but the
 shoulder difference also fell, to $-3.1^\circ$ (measured $-18.8^\circ$), and the hand's to $-9$~mm
 (measured $-77$~mm); the left-arm patients (next paragraph) gave
 the same pattern, with a lean of $+0.1^\circ$, a shoulder difference of $-6.7^\circ$ (of which $-3.6^\circ$ without any
-deficit) and a hand difference of $-5$~mm (Additional file~3). Between the two calibrations the directions of the shoulder and hand changes survive; their size, and
+deficit) and a hand difference of $-5$~mm (Additional file~2). Between the two calibrations the directions of the shoulder and hand changes survive; their size, and
 the compensations that accompany them, do not. We kept the gain matched to the patients' total as the core
 model because it had been fixed before this analysis; choosing between the two by their fit to the
 patients would tune the model to its validation data.
@@ -119,7 +119,7 @@ gave $-3.6^\circ$ ([$-5.6$, $-1.3$]) for these patients, who are smaller (upper-
 the shoulder half of the criterion would have been met without deficits. That offset does not come from
 leaving strength unscaled: with peak forces scaled with $s^2$ in both models (Section~\ref{sec:robustness-methods})
 the no-deficit model gave $-4.1^\circ$ ([$-6.5$, $-1.8$]) and the stroke model $-12.9^\circ$ (hand
-$-57$~mm, lean $-15.1^\circ$; Additional file~3). The deficits' own contribution was
+$-57$~mm, lean $-15.1^\circ$; Additional file~2). The deficits' own contribution was
 $-5.5^\circ$ against a measured difference beyond the no-deficit prediction of $-7.5^\circ$; for the hand,
 which the no-deficit model did not lower ($+2.0$~mm), the deficits gave $-39$~mm. The model $-$ measured
 gap was $+2.1$ [$-4.0$, $8.6$]$^\circ$ for the shoulder and $+26$ [$-7$, $63$]~mm for the hand. The
@@ -140,7 +140,7 @@ stroke $-$ healthy difference from $-18.8$ to $-19.0^\circ$ (right arms) and fro
 (left arms). Pooling all 13 patients,
 the measured sip differences were $-15.3^\circ$ ([$-23.6$, $-7.4$]) and $-71$~mm, the model's $-8.2^\circ$
 and $-42$~mm (gap $+7.1$ [$-0.3$, $15.2$]$^\circ$); the pooled cohort includes the seven development
-patients and is not independent evidence (Additional file~3). Table~\ref{tab:calib} collects these results.
+patients and is not independent evidence (Additional file~2). Table~\ref{tab:calib} collects these results.
 
 \paragraph{Which deficit does what.} At the sip of each patient's first trial (Fig.~\ref{fig:ablation}),
 weakness alone raised the cost from 2.2 (healthy model on the same trials) to 5.7 but left the trunk where the healthy model held it
@@ -158,7 +158,7 @@ hand $+1.7$~mm, lean $-0.1^\circ$); with the core synergy it \emph{raised} the s
 ([14.9, 23.4]) and the hand by 7.9~mm ([1.1, 16.0]), with a lean of $-21.3^\circ$, an axial rotation of
 $+19.9^\circ$ and the hand 85~mm medial. The synergy was as strong as in the core: on Dewald and Beer's test
 the uniform model scores 0.852 at the core gain (core 0.850), so the reversal comes from the pattern of the
-weakness, not from its amount (data in Additional file~3). Against trivial forecasts, the core model's
+weakness, not from its amount (data in Additional file~2). Against trivial forecasts, the core model's
 skill lies mainly in shoulder elevation and wrist height. Forecasting each patient as the healthy subjects'
 measured mean plus the model's predicted difference, its skill
 ($1-\mathrm{SSE}_\mathrm{model}/\mathrm{SSE}_\mathrm{ref}$ over the seven patients) against the healthy
@@ -183,7 +183,7 @@ had a drawn internal-rotation ratio of 0.42 or less (Dewald and Beer: 0.59; draw
 one draw that stayed low (0.41, $+4.9^\circ$), and across draws the shoulder difference fell as that ratio rose (Spearman $\rho = -0.57$, an exploratory check
 not in the design). Re-solving one patient's sip (S11) in two of these draws from the core optimum, and the core from a
 high-branch optimum, confirmed that there the high branch is the model's optimum under the drawn parameters,
-not a missed solution, and that the core sip is not a missed high branch (Additional file~2, §18). The other 17 draws
+not a missed solution, and that the core sip is not a missed high branch (decision log, §18). The other 17 draws
 gave small differences of either sign ($-8.7$ to $+8.0^\circ$). The hand was lower than the healthy
 model's in 21 of the 22 draws (interval $-67.7$ to $+77.9$~mm; measured $-77.3$~mm), and the lean was
 negative in all 22 (interval $-21.7$ to $-1.8^\circ$; measured $+0.1^\circ$).
@@ -216,7 +216,7 @@ stiffness alone: both actuators of each pair were off in all 18 subjects, and on
 actively (actuator $-1.88$~N\,m against a passive $1.79$~N\,m). The stroke model also held its forward
 moment passively (1.16~N\,m; actuators off in all 7 patients), but its lean raised the sideways moment to
 25.0~N\,m (range 3.7--34.9), of which passive stiffness carried 16.8~N\,m (67\%; range 2.9--25.9) and one
-actuator of the pair the rest, the opposing one being off in every patient (data in Additional file~3). In four of the seven patients the
+actuator of the pair the rest, the opposing one being off in every patient (data in Additional file~2). In four of the seven patients the
 predicted lean (20.8--23.3$^\circ$) exceeds the 20$^\circ$ of lateral bending over which that stiffness was
 measured~\citep{mcgill1994,watt2022}, so their passive moment is an extrapolation.
 
@@ -226,7 +226,7 @@ which the weakened elbow flexors must hold. Against the only published passive e
 \citep{kodek2003}, MyoArm's passive extension moment is within about 30\% of the measured subject's at
 the sip's shoulder elevation (about 70$^\circ$, sagittal plane; model 4.3--5.3~N\,m at elbow
 90--110$^\circ$, measured about 3.5--4.1~N\,m at 90--105$^\circ$) but about 1.8 times higher at 100$^\circ$ of shoulder flexion and 2.5 times at
-126$^\circ$ (Additional file~2, §15); the sip's elbow flexion (about 130$^\circ$) lies
+126$^\circ$ (decision log, §15); the sip's elbow flexion (about 130$^\circ$) lies
 outside every published range. The long head of triceps also loads shoulder rotation: at the predicted sip
 posture its passive moment about shoulder rotation is 8.0~N\,m in the healthy model and 9.2~N\,m in the
 stroke model (all passive tissue 9.2 and 10.5~N\,m), against 2.3~N\,m at the healthy subjects' measured sip
@@ -237,7 +237,7 @@ lateral lean from $-12.3^\circ$ to $-2.0$ [$-2.8$, $-1.2$]$^\circ$ and the axial
 errors to within a few degrees and millimetres of the measurements, but moved the shoulder ($-6.0^\circ$)
 and hand ($-27$~mm) differences further from the measured ones and raised the neck flexion of both models
 by 12--14$^\circ$; the healthy model's hand at the sip fell from 81 to 59~mm and the cost of both models
-halved (healthy model on the healthy subjects 2.3 to 1.1, stroke model 8.2 to 3.9; Additional file~2, §15; data in Additional file~3). It was not
+halved (healthy model on the healthy subjects 2.3 to 1.1, stroke model 8.2 to 3.9; decision log, §15; data in Additional file~2). It was not
 adopted.
 
 \paragraph{What drives the lean.} Sensitivities that each change one element of both models
@@ -274,7 +274,7 @@ the eight channels with a defined model ratio (the clavicular deltoid's fell, 0.
 seven: 6.6--7.6 for biceps, triceps and brachioradialis, 9.4--10.4 for the finger muscles, 22 for pronator teres and 214 for
 flexor carpi ulnaris, the latter two with a near-zero healthy-model denominator. The rank correlation between model and EMG ratios was $\rho=0.43$ ($p=0.29$).
 These ratios average the Pick and Drink solves, the comparison's definition since it was first run
-(Additional file~2, §14).
+(decision log, §14).
 Pick weighs heavily in that average because the healthy model's drive there is near zero. At Drink alone the
 ratios are smaller (biceps 4.2, triceps 3.4, brachioradialis 5.5, finger muscles 6.2--7.1), pronator teres
 has no healthy-model drive, and of the seven channels with a defined ratio six have the EMG's sign and five
@@ -330,7 +330,7 @@ excess (gain 0.430). Support still lowered the cost (by 30.9 $\pm$ 1.5\%), raise
 ($+9.5 \pm 1.3^\circ$) and reduced neck flexion ($-6.1 \pm 1.2^\circ$). The hand rose half as much
 ($+21 \pm 3$~mm), and the sideways lean hardly changed ($+0.4 \pm 0.1^\circ$), because at this gain there
 is little lean to remove. The change in clavicular deltoid drive reversed sign ($+0.014 \pm 0.012$ at the
-core gain, $-0.029 \pm 0.003$ at the lower one; Additional file~3).
+core gain, $-0.029 \pm 0.003$ at the lower one; Additional file~2).
 
 \subsection{The dynamic environment}
 \label{sec:res-dynamic}
@@ -338,7 +338,7 @@ core gain, $-0.029 \pm 0.003$ at the lower one; Additional file~3).
 static bench's cost change under gravity support in the five stroke models that could follow the plan
 (median ratio of changes, dynamic/static, 0.999 for 50\% and 0.996 for 100\% support, range 0.985--1.013;
 held posture within 0.003$^\circ$ of the static one); under the elbow torque it agreed less well (median
-1.08, range 1.03--3.8; Additional file~3). The hold is the static equilibrium tracked through the same
+1.08, range 1.03--3.8; Additional file~2). The hold is the static equilibrium tracked through the same
 inner problem, so this agreement verifies the implementation; it is not independent evidence about
 patients. \emph{What movement adds.} The healthy models were run with the path fixed only. With the path
 fixed at the unassisted plan, gravity support gave about half of the static change (healthy 0.59 and 0.50,
@@ -355,7 +355,7 @@ modelled trial); S1, whose path crosses a discontinuity in MyoArm's biceps long-
 jumping 80~mm between neighbouring postures), where no movement time up to 6~s is feasible, and which
 outside that stretch needed about 2.25~s (measured 4.0~s on average, 2.1~s in the modelled trial); and
 subject~23, whose path crosses the same discontinuity (76~mm) and which was feasible at 1.25--1.5~s and
-from 2.0~s but not at 1.0, 1.58 or 1.75~s (Additional file~2, §16). The 1~N\,m criterion was fixed before
+from 2.0~s but not at 1.0, 1.58 or 1.75~s (decision log, §16). The 1~N\,m criterion was fixed before
 the run and is a thousand times the static solver tolerance ($10^{-3}$~N\,m); no physiological argument
 sets it, so its effect is reported. The 22 models feasible at 1.0~s stayed below $4\times10^{-5}$~N\,m and
 do not depend on it. The other two do: S3 left 1.006~N\,m at 2.5~s, so with a criterion 1\% looser it would

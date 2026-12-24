@@ -243,7 +243,8 @@ python -m myohemi.analysis.synergy_gain_uncertainty         # synergy gain, meas
 python -m myohemi.analysis.synergy_excess_matched           # synergy gain, excess-matched (and with --left)
 python -m myohemi.viz.paper_figs                            # figures, tables, paper/v2/numbers.md
 cd paper/v2 && latexmk -pdf main.tex && latexmk -pdf additional_file_1.tex
-python paper/v2/tools/make_additional_file_2.py           # decision log as PDF -> paper/v2/upload/
+python paper/v2/tools/make_additional_file_2.py           # Additional file 2 (source data ZIP) -> paper/v2/upload/
+python paper/v2/tools/make_decision_log_pdf.py            # decision log as PDF (repository readers; not uploaded)
 python paper/v2/tools/make_sn_manuscript.py               # submission manuscript (Springer Nature template)
 ```
 

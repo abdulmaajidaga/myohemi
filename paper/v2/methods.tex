@@ -1,8 +1,9 @@
 % Methods, draft v2 (2026-12-17; revised 2026-12-18 after the audit round). Numbers: paper/v2/numbers.md.
 \section{Methods}
 \label{sec:methods}
-Every modelling and analysis choice, with its evidence and date, is recorded in the project's decision log,
-provided as Additional file~2; ``Additional file~2, §$n$'' refers to its section~$n$.
+Every modelling and analysis choice, with its evidence and date, is recorded in the project's decision log
+(\texttt{notes/decision.md} in the code repository~\citep{myohemirepo}); ``decision log, §$n$'' refers to its
+section~$n$.
 
 \subsection{Data}
 \label{sec:data}
@@ -14,7 +15,7 @@ were kept for a replication (Section~\ref{sec:replication-methods}). Patient sev
 score (FMA Part C, hand, plus shoulder anteversion, shoulder abduction and elbow flexion, as given in the
 dataset's patient information file), not the 66-point FMA-UE; our patients scored 16--20
 of 20 (mean 18.7). Two right-arm patients whose strokes occurred at birth and at age 4.7 years were
-excluded before any model was compared with the patients, because a developing brain reorganises differently from an adult's (Additional file~2, §10). The cohort is 7 chronic stroke patients (4 men, 3 women, aged
+excluded before any model was compared with the patients, because a developing brain reorganises differently from an adult's (decision log, §10). The cohort is 7 chronic stroke patients (4 men, 3 women, aged
 36.7--67.2 years, 2.3--8.5 years after stroke, from the same file; all tested on their dominant arm; 18 trials) and 18 healthy adults
 (52 trials). The 18 are the right-handed members of the dataset's healthy group (20 adults, 12 men and 8
 women, aged $46.8\pm15.3$ years, 18 right-handed~\citep{averta2021ulimb}); we found no individual
@@ -23,7 +24,7 @@ sex of the 18 analysed healthy subjects if the MHH records hold them.] In each t
 hand reaches the glass (\emph{Pick}), at which the glass is at the mouth (\emph{Drink}) and at which it is
 back on the table (\emph{Place}) were labelled by hand; Place is used only to delimit the trial.
 Measured values at an instant are means over $\pm$5 frames ($\pm$25~ms) around its label. Surface EMG of 12 muscles was recorded in separate takes of the same tasks~\citep{averta2021ulimb},
-for 14 of the healthy subjects and all 7 patients; it is not synchronised with the kinematics (Additional file~2, §10) and was
+for 14 of the healthy subjects and all 7 patients; it is not synchronised with the kinematics (decision log, §10) and was
 used only at the level of per-subject activation patterns: each channel's envelope was normalised to the
 subject's peak over all 30 tasks and averaged over the middle 30--70\% of each drinking recording (no phase
 labels exist in the EMG). Ten channels have a counterpart in the model; abductor pollicis brevis and
@@ -32,22 +33,22 @@ abductor digiti minimi do not.
 \subsection{Kinematics}
 \label{sec:ik}
 Marker trajectories were expressed in the Vicon laboratory frame (Z up). Marker labels were not trusted
-as released: acromion and forearm markers were assigned by position on the body (Additional file~2, §3). The arm model was
+as released: acromion and forearm markers were assigned by position on the body (decision log, §3). The arm model was
 MyoSuite's~\citep{caggiano2022} MyoArm (model \texttt{myoarm\_r} of the \texttt{myo-sim} package,
 release 0.2.5~\citep{myosim}, unmodified) with a three-axis
 trunk joint at L5 added at load time, scaled to each subject as a similarity transform of the upper arm
 and forearm (segment lengths from the glenohumeral centre, lateral epicondyle and styloid markers; the
 glenohumeral centre estimated functionally, with the symmetrical centre of rotation
 estimation~\citep{ehrig2006}, between the upper-arm and acromion marker clusters and pooled over each
-subject's trials, Additional file~2, §5; muscle
+subject's trials, decision log, §5; muscle
 length ranges rescaled with the segment, peak forces and masses not scaled because body mass was not
-recorded; Additional file~2, §§7--8). Inverse kinematics was solved per frame by bounded nonlinear least squares with
+recorded; decision log, §§7--8). Inverse kinematics was solved per frame by bounded nonlinear least squares with
 analytic Jacobians: the trunk from the chest-plate markers alone, then the arm with the trunk held and
-MyoArm's two sternoclavicular joints freed from its fixed shoulder rhythm (Additional file~2, §8). Wrist and fingers were held
+MyoArm's two sternoclavicular joints freed from its fixed shoulder rhythm (decision log, §8). Wrist and fingers were held
 at neutral in the inverse kinematics because no marker is on the hand. The chair frame is the IK pelvis pose averaged over the
 rest frames, which are all frames before Pick and so include the start of the reach. Measured trunk angles
 are changes from that rest posture: the chest plate sits at a subject-specific tilt and there are no
-thorax landmarks, so absolute trunk posture is not measurable (Additional file~2, §§6 and 11c). Accuracy
+thorax landmarks, so absolute trunk posture is not measurable (decision log, §§6 and 11c). Accuracy
 was assessed by marker residuals and by agreement
 with model-free landmark angles computed independently from the markers (Table~\ref{tab:ik}). Figure~\ref{fig:pipeline} summarises the pipeline.
 
@@ -71,14 +72,14 @@ with model-free landmark angles computed independently from the markers (Table~\
 The posture model is the same scaled MyoArm (63 muscles) seated on a fixed chair, with (i) the L5 trunk
 joint driven by six torque actuators whose strengths come from trunk norms (flexion 137 and extension
 313~N\,m, the subject-weighted means of the seated men aged 40--49 and 50--59~\citep{danneskiold2009}; lateral bending and axial rotation from published
-ratios to flexion; Additional file~2, §11) and whose effort weights follow the muscles that produce each direction, (ii) passive
+ratios to flexion; decision log, §11) and whose effort weights follow the muscles that produce each direction, (ii) passive
 trunk stiffness from in-vivo measurements~\citep{mcgill1994}, as compiled by Watt et al.~\citep{watt2022}, (iii) for the sip only, a
 one-hinge neck at the motion-weighted centre of the cervical levels~\citep{zhou2020}, with strength from
 Cagnie et al.~\citep{cagnie2007} and passive stiffness from Liu et al.~\citep{liu2026neck}, and a mouth site on the lips.
 MyoArm's fixed shoulder rhythm moves the clavicle and scapula with humeral elevation (no muscles act on
 them). The glass (0.25~kg) is a point mass on the hand at Drink; the fingers are pinned. At Drink the wrist is
 held at neutral by its muscles (its angle fixed, its equilibrium kept), because freed it runs to its range
-limits (Additional file~2, §13); at Pick it is free, constrained only by the measured wrist target and its range.
+limits (decision log, §13); at Pick it is free, constrained only by the measured wrist target and its range.
 
 \subsection{The simulated patient: static posture optimisation}
 \label{sec:controller}
@@ -90,7 +91,7 @@ couplings (Section~\ref{sec:deficits}; the healthy model has the co-contraction 
 $C_\text{syn}=0$). The open upper bound on $u$ is enforced by the barrier term below. Muscle force in MuJoCo
 is exactly linear in activation at a fixed posture, so each actuator's generalised force per unit
 activation (moment arm times active force at the current fibre length, zero velocity) forms a column of a
-matrix $R(x)$, and $A(x)=R(x)\,M_c(x)$ is the generalised force per unit of voluntary command (Additional file~2, §11c). The
+matrix $R(x)$, and $A(x)=R(x)\,M_c(x)$ is the generalised force per unit of voluntary command (decision log, §11c). The
 inner problem, at fixed $x$, is
 \begin{equation}
   J^*(x) = \min_{u,s}\ \sum_i c_i\Big(u_i^2 + w\,\frac{u_i}{1-u_i}\Big) + \rho\,\lVert s\rVert^2
@@ -99,20 +100,20 @@ inner problem, at fixed $x$, is
 \end{equation}
 where $w$ is the reserve weight, $A u + s = b$ is static equilibrium of all independent coordinates (gravity,
 the glass, passive muscle and tissue forces in $b$), $c_i$ are effort weights
-proportional to each muscle's peak force (PCSA weighting; Additional file~2, §11c), the term $u/(1-u)$ is a force-reserve
+proportional to each muscle's peak force (PCSA weighting; decision log, §11c), the term $u/(1-u)$ is a force-reserve
 penalty that grows as a muscle approaches its maximum, adapted per muscle from the joint-torque form
 of Faity et al.~\citep{faity2024}, and $s$ is an equilibrium slack
 ($\rho=10^5$ per N$^2$m$^2$) that keeps the cost finite where equilibrium is infeasible; a solution is
 accepted only if $\lVert s\rVert<10^{-3}$~N\,m. Effort is charged on the voluntary command, not on the
 coupled drive, so the involuntary part of the drive is not chosen to be cheap. The drive cap
-$M_c u\le 1$ (no muscle receives more than its maximal activation) was added for this paper (Additional file~2, §15); where
+$M_c u\le 1$ (no muscle receives more than its maximal activation) was added for this paper (decision log, §15); where
 the uncapped optimum already satisfies it the solution is unchanged. Problem~(\ref{eq:inner}) is convex and its
 Lagrangian is separable in $u$, so it is solved through its dual (L-BFGS-B on the multipliers, gradient
 tolerance $10^{-10}$; the cap's multipliers bounded at zero). The posture is the outer problem
 $\min_x J^*(x) + J_\text{pas}(x)$ subject to the task constraints (met within 0.5~mm and 1$^\circ$), where
 $J_\text{pas}=\sum_d c_d(\tau_d/\tau_{\max,d})^2$ charges each passive trunk and neck moment $\tau_d$
 like the quadratic effort term of the torque actuator acting in the same direction, without a reserve term
-(Additional file~2, §11c). It is solved by SLSQP (function tolerance $10^{-10}$, at most 300 iterations) from fixed generic starts that are not
+(decision log, §11c). It is solved by SLSQP (function tolerance $10^{-10}$, at most 300 iterations) from fixed generic starts that are not
 taken from the data: at Pick six (shoulder elevation 30$^\circ$, elbow 60$^\circ$, plane of elevation 20, 60
 or 100$^\circ$, forearm $\pm40^\circ$), at Drink twelve (elevation 70$^\circ$, elbow 120$^\circ$, the same planes
 and forearm angles, neck 0 or 20$^\circ$), keeping the cheapest solution that meets every constraint. Another
@@ -126,21 +127,21 @@ therefore checked each Drink optimum (each subject's first trial) in two further
 feasible perturbations of 0.5 and 2$^\circ$ (along the task constraints, projected back onto them) lowered
 the cost, and re-solving with a smoothed reserve term, $w(\sqrt{u_i^2+\varepsilon^2}-\varepsilon)/(1-u_i)$ with
 $\varepsilon=0.01$, moved no coordinate by more than 0.9$^\circ$ (shoulder elevation at most 0.5$^\circ$, hand
-height 2.2~mm; Additional file~2, §18). The solutions are therefore solved to tolerance and locally
+height 2.2~mm; decision log, §18). The solutions are therefore solved to tolerance and locally
 certified, not proven global optima.
 
 \paragraph{Tasks.} At \emph{Pick} the wrist must be at the subject's measured wrist position (chair frame)
 with the glass upright; Pick therefore inherits the subject's strategy and tests little. At \emph{Drink} the
 target is task-defined and independent of the measured hand: the glass is tilted 65.1$^\circ$ so that 1~dl
-of water reaches the rim, its lowest rim point is at the lips, and it has no sideways tilt (Additional file~2, §13). The rim's
+of water reaches the rim, its lowest rim point is at the lips, and it has no sideways tilt (decision log, §13). The rim's
 height above the hand (35~mm) and the neck are part of the model, so the model chooses between raising the
 glass, bowing the head and leaning.
 
 \paragraph{Calibration on healthy subjects.} Two parameters were fitted on the 18 healthy subjects,
 by leave-one-subject-out over a grid, against shoulder elevation, elbow and trunk angles at both instants:
 the reserve weight $w=0.3$ and a factor of 3 on the trunk effort weights (chosen for 17 of 18 held-out
-subjects; Additional file~2, §11d). The rim height (35~mm) was calibrated the same way against the healthy Drink wrist
-position (chosen for 15 of 18; Additional file~2, §14); the error surface is flat (per-coordinate RMS wrist error 34.7--38.7~mm over rim
+subjects; decision log, §11d). The rim height (35~mm) was calibrated the same way against the healthy Drink wrist
+position (chosen for 15 of 18; decision log, §14); the error surface is flat (per-coordinate RMS wrist error 34.7--38.7~mm over rim
 heights of 20--80~mm), so the rim height is only weakly identified. No parameter was fitted to the
 patients. Structural choices (the Drink target, the weakness source, the wrist condition, the synergy's
 trigger axis, the neck, the healthy model's couplings) were made during development with the patient
@@ -153,38 +154,38 @@ switchable module, to a normal elbow co-contraction that both models share.
 \begin{itemize}
   \item \textbf{Weakness.} Per-muscle factors on the active peak force (passive force unchanged), fitted so
     that the model's maximal isometric joint torques, computed at each action's test posture, reproduce the
-    paretic/non-paretic ratios of Dewald and Beer~\citep{dewald2001} (Additional file~2, §§12 and 14): eight joint-action ratios constrain 63
+    paretic/non-paretic ratios of Dewald and Beer~\citep{dewald2001} (decision log, §§12 and 14): eight joint-action ratios constrain 63
     muscles, so the fit is a least-squares compromise, and wrist and hand muscles take assumed values.
     Because the ratios are to the non-paretic arm, applying them to a healthy model may understate
     weakness. An activation of 1 is the patient's own reduced maximum.
     Muscles are assigned to functional groups (e.g.\ elbow flexors) by the action with their largest
     moment arm at a reference posture, so some muscles fall in groups their textbook name does not suggest
     (the long head of triceps is a shoulder external rotator, the short head of biceps a shoulder adductor;
-    Additional file~2, §9).
+    decision log, §9).
   \item \textbf{Flexor synergy (linear).} Effort to raise the arm drives the elbow flexors (long and short
     biceps, brachialis, brachioradialis, pronator teres), the supinator, and the wrist and finger flexors
     (flexor carpi radialis and ulnaris, palmaris longus, flexor digitorum superficialis and profundus)
     involuntarily: $C_\text{syn}(x)\,u = k_\text{syn}\,e(x,u)$ on those muscles, with $e$ the
     voluntary command's moment about the arm's elevation axis (horizontal, perpendicular to the humerus) at
     the current posture, normalised by a fixed maximum, the abduction capacity at Dewald's test posture
-    (80$^\circ$ abduction, elbow 90$^\circ$; 31.9~N\,m in the reference model; Additional file~2, §14). The gain $k_\text{syn}=0.891$ is the value
+    (80$^\circ$ abduction, elbow 90$^\circ$; 31.9~N\,m in the reference model; decision log, §14). The gain $k_\text{syn}=0.891$ is the value
     at which the weakened model, commanding every abductor fully at that posture, produces the secondary
     elbow-flexion torque Dewald and Beer~\citep{dewald2001} measured in their patients, 0.85 of maximal elbow flexion
-    (their Fig.~4, digitised; 95\% interval 0.77--0.94); controls 0.44 (Additional file~2, §14). The healthy model has no
+    (their Fig.~4, digitised; 95\% interval 0.77--0.94); controls 0.44 (decision log, §14). The healthy model has no
     synergy and scores 0.00 on the same test, by construction: none of the abductors the test commands
     crosses the elbow in the reference model. Recruiting every muscle freely for maximal abduction (a
-    linear programme; Additional file~2, §18) gives the same 0.00, and $-0.08$ with the other shoulder
+    linear programme; decision log, §18) gives the same 0.00, and $-0.08$ with the other shoulder
     moments held at zero; over the 18 healthy subjects' scaled models 0.00--0.19 (0.19 in the two in which
     the long head of biceps abducts), never the controls' 0.44. The model's mechanics therefore do not
     reproduce the controls' coupling, and the modelled stroke $-$ healthy coupling (0.85) is about
     twice the measured stroke $-$ control excess (0.41); a sensitivity analysis matches the excess instead
     (Section~\ref{sec:validation}). A saturating alternative, in which the involuntary drive rises with $e$
-    up to a plateau $g$ reached at effort $e_s$, was implemented for comparison (Additional file~2, §14).
+    up to a plateau $g$ reached at effort $e_s$, was implemented for comparison (decision log, §14).
   \item \textbf{Elbow co-contraction (both models).} Each elbow extensor (lateral and medial triceps,
     anconeus) receives $k_\text{cc}$ times the mean voluntary command of the elbow flexors, added to its
     own; the coupling is one-way. $k_\text{cc}=0.25$ is the value, on a grid of 0.15, 0.25 and 0.35, at which the
     healthy model's median co-contraction gain over the healthy subjects (0.23, first trials) came closest
-    to the median measured in their drinking EMG (0.25, 14 subjects; Additional file~2, §14). The gain is
+    to the median measured in their drinking EMG (0.25, 14 subjects; decision log, §14). The gain is
     the least-squares slope through the origin of triceps on biceps activity: over the samples of the
     whole drinking recording in the EMG, over the Pick and Drink solves in the model, so the model's slope
     rests on two postures per trial. No stroke excess was added: when this was decided, an earlier version of the
@@ -213,10 +214,10 @@ model and measured values resampled together). Because the primary gap's interva
 zero, it is also given as a BCa interval, a Welch $t$ interval on the subjects' residuals (model $-$
 measured) with an exact permutation test, and with the percentile bound's range over 200 bootstrap seeds
 (lower bound 0.4--1.4$^\circ$). Shoulder elevation at Drink was named the primary measure
-for judging the model on 2026-11-20, before any deficit was implemented (Additional file~2, §§11d--12). It was chosen because
+for judging the model on 2026-11-20, before any deficit was implemented (decision log, §§11d--12). It was chosen because
 its measured difference was then the largest significant one, so its measured $p$ value is descriptive, not
 confirmatory, and the measured difference may be inflated by that selection; what was fixed in advance is
-the measure on which the model is judged. The Drink target was redefined afterwards (Additional file~2, §13). All $p$ values
+the measure on which the model is judged. The Drink target was redefined afterwards (decision log, §13). All $p$ values
 are uncorrected; for reference we give Holm-adjusted $p$ values over the 12 measured measures of each
 phase. With 7 patients the percentile
 bootstrap has few distinct resamples and its intervals may undercover, so every measured difference was
@@ -234,7 +235,7 @@ with the trunk lean held at 0.
 
 \paragraph{Robustness analyses.} \label{sec:robustness-methods}
 The following analyses were designed after the comparison above had been seen, in answer to review, and
-each design was committed before it was run (Additional file~2, §18). Each is a switch outside the core
+each design was committed before it was run (decision log, §18). Each is a switch outside the core
 model, whose results it leaves unchanged. Because the sip target is the task's, not the trial's, a
 subject's Drink prediction is the same in all of its trials (within-subject range 0 for every predicted
 measure), so each analysis was run on each subject's first trial; measured values still come from all
@@ -290,8 +291,8 @@ medians are printed to two decimals over an unloaded value of 0.07, so rounding 
 uncertain by about $\pm$13\% (1.29 could be 1.13--1.46). The load was applied as an abduction torque about
 shoulder elevation that the muscles must supply, with gravity about the other arm coordinates carried by the
 muscles. A second reading, in which the robot carries the arm's weight about every arm coordinate, and a
-locked rather than held wrist were also run (Additional file~3). The trunk is held in the model. An elbow of 70$^\circ$, an earlier reading of the protocol made
-before the full text was checked, is kept as a sensitivity (Additional file~2, §15). (ii) Prange et al.~\citep{prange2009nnr}: shoulder
+locked rather than held wrist were also run (Additional file~2). The trunk is held in the model. An elbow of 70$^\circ$, an earlier reading of the protocol made
+before the full text was checked, is kept as a sensitivity (decision log, §15). (ii) Prange et al.~\citep{prange2009nnr}: shoulder
 muscle activity during reaching with and without gravity support. We could not establish their support level, so
 we simulated 0, 50 and 100\% support and compare the direction and size of the change with theirs; we
 simulate the nearest instant of our task, Pick with the measured wrist target and the trunk held.
@@ -302,7 +303,7 @@ healthy subjects) were not used in development. The six patients (5 men, 1 woman
 3.4--10.1 years after stroke, partial FMA 14--20 of 20, mean 17.5) were tested on the impaired left arm,
 which was the non-dominant arm in five of them. Before any of them was labelled or compared, an analysis
 plan was written as an internal, time-stamped record in the project's version control (commit \texttt{e4e333d},
-2026-12-17, committed before the left-arm inverse kinematics; Additional file~2, §17; not in a public registry
+2026-12-17, committed before the left-arm inverse kinematics; decision log, §17; not in a public registry
 [AUTHORS: archive the plan publicly, e.g.\ with the release DOI, or keep it described as internal]; an earlier
 data-quality audit had read their markers and their EMG had been inspected, but no left-arm kinematic
 outcome had been computed): mirror the
@@ -338,19 +339,19 @@ a proportional--derivative law ($K_p=1600$, $K_d=80$) on the planned path gives 
 command solves the same inner problem~(\ref{eq:inner}) on the dynamic equation, so the deficits enter
 exactly as in the static bench. A law can be tested with the plan fixed (the patient keeps its unassisted
 path) or replanned (the static problem is re-solved with the law, and the path ends at the assisted
-posture). A law is a Python file passed to the bench's command-line interface; the command and the checks are in Additional file~2, §16. Two
+posture). A law is a Python file passed to the bench's command-line interface; the command and the checks are in decision log, §16. Two
 diagnostics use it: the shortest feasible duration of the same path for each subject (a grid of
 1.0--6.0~s in steps of 0.25~s plus the hold, searched by bisection from 1.576~s with monotonicity checked at
 further durations; where it failed, the whole grid was run and the shortest duration from which every longer
 one is feasible was taken; feasible if the equilibrium slack stays below 1~N\,m and no
 muscle's received drive exceeds 1 over the whole episode, a criterion fixed before the run), and the
 comparison of the planned path's shape with the measured Pick$\to$Drink trajectory (both time-normalised
-to 101 points; Pearson $r$ and RMS difference per joint; Additional file~2, §16).
+to 101 points; Pearson $r$ and RMS difference per joint; decision log, §16).
 
 \subsection{Use of a large language model}
 A coding assistant based on a large language model (Claude, Anthropic, used through Claude Code) was used
 under the authors' direction to write and test the analysis code, run the analyses, document the modelling
-and analysis choices (each recorded with its evidence and date in Additional file~2), assist in verifying the
+and analysis choices (each recorded with its evidence and date in the decision log), assist in verifying the
 text against the published research, and check every reported number against the output tables from which
 it is computed. After using this tool, the authors reviewed and edited the content as needed and take full
 responsibility for the content of the published article.

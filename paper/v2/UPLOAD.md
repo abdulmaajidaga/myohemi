@@ -1,5 +1,9 @@
 # Submitting to JNER: upload steps
 
+The decision log is not uploaded: the paper cites it as `notes/decision.md` in the public code repository
+("decision log, §n"; reference `myohemirepo`, whose URL must be filled in). A PDF of it for repository readers:
+`python paper/v2/tools/make_decision_log_pdf.py` (-> `paper/v2/decision_log/`, not for upload).
+
 The working PDF (`main.tex`) carries the supplement appended, for review. The submission manuscript is a
 single file in the Springer Nature template (sn-jnl, December 2024 package, `paper/v2/sn-template/`),
 generated from the same sources; the supplement goes out as Additional file 1 and the figures as separate
@@ -13,8 +17,7 @@ cd paper/v2
 latexmk -pdf additional_file_1.tex          # Additional file 1 first (its labels are read by main.tex)
 latexmk -pdf main.tex
 cd ../..
-python paper/v2/tools/make_additional_file_2.py     # Additional file 2 -> paper/v2/upload/additional_file_2.pdf
-python paper/v2/tools/make_additional_file_3.py     # Additional file 3 -> paper/v2/upload/additional_file_3.zip
+python paper/v2/tools/make_additional_file_2.py     # Additional file 2 (source data) -> paper/v2/upload/additional_file_2.zip
 python paper/v2/tools/make_sn_manuscript.py         # submission manuscript -> paper/v2/upload/manuscript/
 ```
 
@@ -55,7 +58,8 @@ change the working sources and rerun.
   acknowledgements are filled from v1 of the paper (`paper/title_page.txt`, `paper/declaration.txt`,
   `paper/main.tex`, `paper/cover_letter.txt`; 2026-12-23). Check them. Authors' contributions is adapted from
   the v1 cover letter's joint statement (v1 had no per-author section); JNER asks for each author's role.
-- Still placeholders: the repository URL and release DOI, the Zenodo DOI (v1 had none; its "on request"
+- Still placeholders: the repository URL and release DOI (Declarations, and `[REPOSITORY-URL]` in
+  `references_v2.bib`, entry `myohemirepo`, which the decision-log citations point to), the Zenodo DOI (v1 had none; its "on request"
   statement would contradict the open-bench release).
 - Every `[AUTHORS: ...]` note in the text (search the PDF for "AUTHORS"): healthy subjects' ages and sexes,
   archiving the left-arm analysis plan, Prange et al. 2009 full text, the licence.

@@ -221,3 +221,12 @@ referee, lineno, sn-vancouver-num; same sources, same 56 references, figures, se
 breaks a boxed tabular; tested). Compile: 0 warnings, 0 undefined references, 0 BibTeX warnings, apart from
 the class's own per-page underfull-vbox message (its sample shows it too). 67 pages.
 
+Decision log no longer uploaded (2026-12-24, user decision; the code repository is public): the paper cites
+it as "decision log, §n", `notes/decision.md` in the code repository (new reference `myohemirepo`, URL to be
+filled in). The source-data ZIP becomes Additional file 2 (`tools/make_additional_file_2.py`, formerly
+`make_additional_file_3.py`); the decision-log PDF builder is `tools/make_decision_log_pdf.py`, writing to
+`paper/v2/decision_log/` (not for upload). Bare "Additional file 2" mentions that meant the log were
+reworded by hand (Methods opening, LLM statement, Availability, AF1 Table S1 note); line-split mentions
+found by a multi-line search. Both PDFs: no "Additional file 3", no "Additional file 2, §"; trace 71 of 71;
+tests OK.
+
