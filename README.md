@@ -184,7 +184,7 @@ a second independent check of the compiled paper against `output/` (2026-12-22, 
 found no numeric mismatch and six misleading readings, which were corrected (fix log, Verification).
 Still open, for the authors (`paper/v2/UPLOAD.md` §4):
 - [ ] Check the authors, affiliations and declarations filled from v1 of the paper (2026-12-23).
-- [ ] Release the code (repository URL, licence) and the processed data (Zenodo DOI), then fill in the links.
+- [ ] Code repository: https://github.com/abdulmaajidaga/myohemi (in the paper). Still to do: licence, release DOI, processed-data Zenodo DOI.
 - [ ] The `[AUTHORS: ...]` notes: healthy subjects' ages and sexes, archiving the left-arm analysis plan,
       Prange et al. 2009 full text, the licence.
 - [ ] Submission as a JNER Research article: corresponding author, STROBE checklist, cover letter; the

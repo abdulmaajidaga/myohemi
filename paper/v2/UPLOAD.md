@@ -58,8 +58,10 @@ change the working sources and rerun.
   acknowledgements are filled from v1 of the paper (`paper/title_page.txt`, `paper/declaration.txt`,
   `paper/main.tex`, `paper/cover_letter.txt`; 2026-12-23). Check them. Authors' contributions is adapted from
   the v1 cover letter's joint statement (v1 had no per-author section); JNER asks for each author's role.
-- Still placeholders: the repository URL and release DOI (Declarations, and `[REPOSITORY-URL]` in
-  `references_v2.bib`, entry `myohemirepo`, which the decision-log citations point to), the Zenodo DOI (v1 had none; its "on request"
+- Repository: https://github.com/abdulmaajidaga/myohemi (Declarations, Software; reference `myohemirepo`, which the decision-log citations
+  point to). Push `fix-r3` as `main` before submitting.
+- Still placeholders: the release DOI (Zenodo release of the repository), the Zenodo DOI of the processed
+  kinematic targets (v1 had none; its "on request"
   statement would contradict the open-bench release).
 - Every `[AUTHORS: ...]` note in the text (search the PDF for "AUTHORS"): healthy subjects' ages and sexes,
   archiving the left-arm analysis plan, Prange et al. 2009 full text, the licence.
