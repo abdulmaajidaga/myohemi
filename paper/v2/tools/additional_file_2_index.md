@@ -5,13 +5,13 @@ code repository (commit `{COMMIT}`). Paths are relative to the repository root; 
 the command named in the repository README ("Reproducing the paper"). `FILES.csv` lists every file with its
 row count and columns; `numbers.md` gives, for every value plotted or tabulated in the figures and
 Tables 1–2, the file, the filter and the commit. Its sections are headed by figure *file* (`Fig 2` is
-`fig2_sip_renders`, printed as Figure 4); the map is in the table below.
+`fig2_sip_renders`, printed as Figure 5); the map is in the table below.
 
 Conventions in all tables: angles in degrees, positions in mm, torques in N m. "stroke − healthy" differences
 are of subject means (each subject's trials averaged first). Trunk angles are changes from the rest posture
 before the reach. `meas_*` columns are measured (inverse kinematics), `pred_*` columns are the model's.
-Subjects: healthy 01–23 (18 in the cohort), patients S1–S21 (S-codes; 7 right-arm patients in the cohort,
-6 left-arm patients in the replication).
+Subjects: healthy 01–23 (18 in the cohort), participants with stroke S1–S21 (S-codes; 7 right-arm participants
+in the cohort, 6 left-arm participants in the replication).
 
 ## 1. Tables and figures
 
@@ -21,14 +21,15 @@ Subjects: healthy 01–23 (18 in the cohort), patients S1–S21 (S-codes; 7 righ
 | Table 2, Additional file 1 Tables S2–S3 | `output/paper/paper_stats.csv` (rows generated from it) |
 | Table 3 | `output/paper/synergy_gain_uncertainty.csv`, `output/paper/synergy_excess_matched.csv`, `output/paper/synergy_excess_matched_left.csv`, `output/posture/left_replication_stats.csv`, `output/posture/left_replication_pooled_stats.csv` (rows generated from them) |
 | Table 4 | `output/paper/sensitivity_summary.csv`, `output/paper/baselines_summary.csv`, `output/paper/prediction_interval.csv`, `output/paper/paper_stats.csv` (rows generated from them) |
-| Figure 2 (file `fig3_healthy_fit`) | `numbers.md` section "Fig 3" |
-| Figure 3 (file `fig4_stroke_minus_healthy`) | `numbers.md` section "Fig 4 / Table 2" |
-| Figure 4 (file `fig2_sip_renders`) | `numbers.md` section "Fig 2" |
-| Figure 5 (file `fig5_ablation_drink`) | `numbers.md` section "Fig 5" |
-| Figure 6 (file `fig9_specification_curve`) | `output/paper/specification_curve.csv` (rows with `drink` = `sip`) |
-| Figure 7 (file `fig6_emg_ratio`) | `numbers.md` section "Fig 6" |
-| Figure 8 (file `fig7_arm_support_validation`) | `numbers.md` sections "Fig 7a", "Fig 7b" |
-| Figure 9 (file `fig8_bench_controllers`) | `numbers.md` section "Fig 8" |
+| Figure 1 (file `fig0_participant_flow`) | `output/audit/trials.csv` (trial counts); the exclusions are `COHORT_EXCLUDED` in `src/myohemi/data/audit.py` |
+| Figure 3 (file `fig3_healthy_fit`) | `numbers.md` section "Fig 3" |
+| Figure 4 (file `fig4_stroke_minus_healthy`) | `numbers.md` section "Fig 4 / Table 2" |
+| Figure 5 (file `fig2_sip_renders`) | `numbers.md` section "Fig 2" |
+| Figure 6 (file `fig5_ablation_drink`) | `numbers.md` section "Fig 5" |
+| Figure 7 (file `fig9_specification_curve`) | `output/paper/specification_curve.csv` (rows with `drink` = `sip`) |
+| Figure 8 (file `fig6_emg_ratio`) | `numbers.md` section "Fig 6" |
+| Figure 9 (file `fig7_arm_support_validation`) | `numbers.md` sections "Fig 7a", "Fig 7b" |
+| Figure 10 (file `fig8_bench_controllers`) | `numbers.md` section "Fig 8" |
 
 Numbers given only in the text, by section (paths under `output/`):
 
@@ -40,7 +41,7 @@ Numbers given only in the text, by section (paths under `output/`):
 | Methods, certification of the optima | `paper/certify_optima.csv` |
 | Results, measured kinematics | `ik4/ik_report.csv`, `ik4/validation.csv`, `paper/paper_stats.csv` |
 | Results, the healthy model (biases; Pick elbow) | `posture/full_model.csv`, `diagnostics/pick_elbow_geometry.csv`, `diagnostics/pick_fixed_trunk_healthy.csv` |
-| Results, stroke model versus patients | `paper/paper_stats.csv`, `paper/primary_gap_stats.csv`, `paper/hand_height_decomposition{,_summary}.csv`, `posture/full_model.csv` (Pick branches) |
+| Results, stroke model versus participants with stroke | `paper/paper_stats.csv`, `paper/primary_gap_stats.csv`, `paper/hand_height_decomposition{,_summary}.csv`, `posture/full_model.csv` (Pick branches) |
 | Results, dependence on the synergy gain | `paper/synergy_gain_uncertainty.csv`, `paper/synergy_gain_runs.csv`, `paper/synergy_excess_matched{,_left}.csv`, `paper/synergy_gain_dependence{,_subjects}.csv` |
 | Results, left-arm replication | `ik4_left/ik_report.csv`, `posture/left_replication.csv`, `posture/left_replication_stats.csv`, `posture/left_replication_pooled_stats.csv`, `posture/left_replication_healthy_check.csv`, `paper/label_sensitivity{,_summary}.csv` |
 | Results, which deficit does what | `posture/diagnostics/lean_parts.csv`, `posture/diagnostics/lean_parts_split.csv` |
@@ -50,7 +51,7 @@ Numbers given only in the text, by section (paths under `output/`):
 | Results, baselines and skill scores | `paper/baselines_runs.csv`, `paper/baselines_summary.csv`, `paper/skill_scores.csv`, `paper/baselines_dewald_test.csv` |
 | Results, modelling sensitivities (reserve, passive price, effort on drive, peak force ∝ s², long head of triceps) | `paper/sensitivity_runs.csv`, `paper/sensitivity_summary.csv` |
 | Results, prediction interval | `paper/prediction_interval.csv` (summary), `paper/prediction_interval_per_draw.csv` (one row per parameter draw: its parameters, differences and failed solves), `paper/prediction_interval_draws.csv` (the draws), `paper/prediction_interval_runs.csv` (every solve), `paper/branch_check.csv` |
-| Results, specification curve (Figure 6) | `paper/specification_curve.csv` (one row per specification), `paper/specification_curve_summary.csv`, `paper/specification_curve_factors.csv`, `paper/specification_curve_skipped.csv`, `paper/specification_curve_runs.csv` (every solve) |
+| Results, specification curve (Figure 7) | `paper/specification_curve.csv` (one row per specification), `paper/specification_curve_summary.csv`, `paper/specification_curve_factors.csv`, `paper/specification_curve_skipped.csv`, `paper/specification_curve_runs.csv` (every solve) |
 | Results, muscle activity | `emg_audit/emg_pattern_model_vs_emg.csv`, `emg_audit/emg_pattern_model_vs_emg_drink.csv` |
 | Results, Ellis 2017 | `bench/validation/ellis2017_fixed_posture.csv`, `diagnostics/drink_max_drive.csv` |
 | Results, Prange 2009 | `bench/validation/prange2009_pick_support.csv` |
@@ -84,14 +85,14 @@ replaced (the decision log, notes/decision.md in the code repository, gives the 
   the definition of the paper's EMG comparison. The Drink-only comparison is
   `output/emg_audit/emg_pattern_model_vs_emg_drink.csv`.
 - **`weakness`** in `output/posture/full_model.csv`: stroke-trial rows with `weakness` = `none` are the
-  *no-deficit* model run on the patients' trials; the stroke model's rows have `dewald`.
+  *no-deficit* model run on the stroke group's trials; the stroke model's rows have `dewald`.
 - **`diff_wrist_up_mm`** and the other wrist columns of `output/paper/specification_curve.csv` in the
   specification with `drink` = `wrist`: there the measured wrist is the Drink target, so these differences are
   inputs, not predictions (the figure does not plot them).
 - **`skill_*`** (`output/paper/skill_scores.csv`): 1 − SSE of the forecast / SSE of the reference over the
-  seven patients' subject means. `R1` = the healthy subjects' measured mean; `R2` = R1 + the other six
-  patients' measured stroke − healthy difference (leave one out). `raw` = the model's predicted value;
-  `difference` = R1 + the model's predicted difference for that patient. 1 is perfect, 0 no better than the
+  subject means of the seven participants with stroke. `R1` = the healthy subjects' measured mean; `R2` = R1 +
+  the other six participants' measured stroke − healthy difference (leave one out). `raw` = the model's
+  predicted value; `difference` = R1 + the model's predicted difference for that participant. 1 is perfect, 0 no better than the
   reference, negative worse.
 - **`ok`** (posture solves): the solved posture reaches its target (hand or lips within the position
   tolerance, glass orientation within its tolerance) and the static equilibrium residual is below 1e-3 N m

@@ -155,6 +155,100 @@ NUM = Numbers()
 
 
 # ---------------------------------------------------------------- Fig 1: pipeline schematic
+def fig0(table=DEFAULT_TABLE):
+    """Participants and trials (STROBE item 13c). Counts from the stage-1 audit (output/audit/trials.csv) and the
+    cohort exclusions (data/audit.COHORT_EXCLUDED); the reasons for the set-aside folders are the author's
+    (decision.md §0: damaged or implausible marker data; 15_12_1 lacks ELB_M) and S17's is from the patient
+    file (decision.md §10). Checked against the analysed cohorts of the full-model and left-arm tables."""
+    from myohemi.data.audit import COHORT_EXCLUDED
+    A = pd.read_csv(os.path.join(OUT, "audit", "trials.csv"), dtype={"subject": str})
+    st, he = A[A.group == "stroke"], A[A.group == "healthy"]
+    top = st[st.folder == "."]
+    right = st[(st.folder == ".") | (st.tested_limb == "right") | st.folder.eq("outlier")]
+    not_used = sorted(set(right.subject) - set(top.subject))              # whole participants set aside
+    assert not_used == ["S17", "S19"], not_used
+    elig = right[~right.subject.isin(not_used)]
+    excl = elig[elig.subject.isin(COHORT_EXCLUDED)]
+    aside = elig[(elig.folder != ".") & ~elig.subject.isin(COHORT_EXCLUDED)]
+    ana = elig[(elig.folder == ".") & ~elig.subject.isin(COHORT_EXCLUDED)]
+    n_dam = int(aside.folder.str.startswith("corrupted").sum())
+    n_imp = int((aside.folder == "outlier").sum())
+    hl = he[he.folder == "tl = left"]
+    hr = he[he.folder != "tl = left"]
+    hana = hr[hr.folder == "."]
+    lt = st[st.tested_limb == "left"]
+    lex = lt[lt.subject.isin(COHORT_EXCLUDED)]
+    lana = lt[~lt.subject.isin(COHORT_EXCLUDED)]
+    T = load_full(table)                                                  # the paper's analysed cohorts
+    assert ana.subject.nunique() == T[(T.group == "stroke") & (T.weakness != "none")].subject.nunique()
+    assert hana.subject.nunique() == T[T.group == "healthy"].subject.nunique()
+    L = pd.read_csv(os.path.join(OUT, "posture", "left_replication.csv"), dtype={"subject": str})
+    assert lana.subject.nunique() == L[L.group == "stroke"].subject.nunique()
+
+    H = 96
+    fig = plt.figure(figsize=(WIDTH, H * MM))
+    ax = fig.add_axes((0, 0, 1, 1))
+    ax.set_xlim(0, 160)
+    ax.set_ylim(0, H)
+    ax.axis("off")
+
+    def box(x, y, w, h, body, fc="#ffffff"):
+        ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=1.2", fc=fc, ec=INK, lw=0.6))
+        ax.text(x + w / 2, y + h / 2, body, ha="center", va="center", fontsize=7, linespacing=1.3)
+
+    def side(x, y, body):
+        lines = body.count("\n") + 1
+        h = 3.1 * lines + 2.4
+        ax.add_patch(FancyBboxPatch((x, y - h / 2), SW, h, boxstyle="round,pad=0,rounding_size=1.2", fc="#f2f2f2",
+                                    ec=GREY, lw=0.6))
+        ax.text(x + 1.4, y, body, ha="left", va="center", fontsize=7, linespacing=1.3, color=INK)
+
+    def arrow(p, q):
+        ax.add_patch(FancyArrowPatch(p, q, arrowstyle="-|>", mutation_scale=7, lw=0.7, color=INK, shrinkA=0, shrinkB=0))
+
+    k = lambda D: D.subject.nunique()                       # noqa: E731
+    MW, SW, GAP = 21.0, 29.0, 1.5             # main and side box widths, gap
+    cols = (0.5, 54.0, 107.5)
+    yA, yB, yC, hM = 78.0, 44.0, 2.0, 13.0    # main boxes: recorded, eligible, analysed
+    titles = ("Right arm, stroke", "Right arm, healthy", "Left arm, stroke")
+    mains = (
+        (f"Recorded\n{k(right)} participants\n{len(right)} trials", f"Right arm\n{k(elig)} participants\n{len(elig)} trials",
+         f"Analysed\n{k(ana)} participants\n{len(ana)} trials"),
+        (f"Recorded\n{k(he)} participants\n{len(he)} trials", f"Right-handed\n{k(hr)} participants\n{len(hr)} trials",
+         f"Analysed\n{k(hana)} participants\n{len(hana)} trials"),
+        (f"Recorded\n{k(lt)} participants\n{len(lt)} trials", None,
+         f"Analysed\n{k(lana)} participants\n{len(lana)} trials"),
+    )
+    sides = (
+        (f"Not used: {len(not_used)}\n1 perinatal stroke,\nnon-dominant arm\n1 damaged marker\ndata in all trials",
+         f"Excluded: {k(excl)}, {len(excl)} trials,\nstroke at birth or\nin childhood\nSet aside: {len(aside)} trials,\n"
+         f"damaged ({n_dam}) or\nimplausible ({n_imp})\nmarker data"),
+        (f"Left-handed: {k(hl)},\n{len(hl)} trials (left arm);\nchecked in the\nreplication only",
+         f"Set aside: {len(hr) - len(hana)} trial, no\nmedial epicondyle\nmarker"),
+        (None, f"Excluded: {k(lex)}, {len(lex)} trials,\nperinatal stroke"),
+    )
+    for c, x in enumerate(cols):
+        ax.text(x, H - 1.0, titles[c], ha="left", va="top", fontsize=7.5, fontweight="bold")
+        xm = x + MW / 2
+        fills = ("#ffffff", "#ffffff", "#eef4fa" if c == 1 else "#fbeee6")
+        for (y, body), fc in zip(((yA, mains[c][0]), (yB, mains[c][1]), (yC, mains[c][2])), fills):
+            if body:
+                box(x, y, MW, hM, body, fc=fc)
+        ys = [yA] + ([yB] if mains[c][1] else []) + [yC]
+        for a, b in zip(ys[:-1], ys[1:]):
+            arrow((xm, a), (xm, b + hM))
+        for s, (ytop, ybot) in enumerate(((yA, yB + hM), (yB, yC + hM))):
+            body = sides[c][s]
+            if not body:
+                continue
+            ymid = (ytop + ybot) / 2 if not (c == 2 and s == 1) else (yA + yC + hM) / 2
+            ax.plot([xm, x + MW + GAP], [ymid, ymid], color=INK, lw=0.7)
+            side(x + MW + GAP, ymid, body)
+    ax.text(cols[2] + MW + GAP, yC + hM / 2, "mirrored; compared\nwith the right-arm\nhealthy group", ha="left",
+            va="center", fontsize=7, linespacing=1.3, color="#555555", style="italic")
+    save(fig, "fig0_participant_flow")
+
+
 def fig1(table=DEFAULT_TABLE):
     import myohemi.controller.drinking as D
     T = load_full(table)
@@ -827,7 +921,7 @@ def fig8():
 
 
 # ---------------------------------------------------------------- driver
-ITEMS = ("fig1", "fig2", "table1", "fig3", "fig4", "table2", "fig5", "fig6", "fig7", "fig8")
+ITEMS = ("fig0", "fig1", "fig2", "table1", "fig3", "fig4", "table2", "fig5", "fig6", "fig7", "fig8")
 
 
 def main(argv=None):
@@ -840,7 +934,7 @@ def main(argv=None):
     if any(i in items for i in ("fig4", "table2", "fig5")) and not os.path.exists(stats_path(table)):
         raise SystemExit(f"missing {rel(stats_path(table))}: run python -m myohemi.analysis.paper_stats "
                          f"--table {rel(table)} --out {os.path.basename(stats_path(table))}")
-    fn = {"fig1": lambda: fig1(table), "fig2": fig2, "table1": table1, "fig3": lambda: fig3(table),
+    fn = {"fig0": lambda: fig0(table), "fig1": lambda: fig1(table), "fig2": fig2, "table1": table1, "fig3": lambda: fig3(table),
           "fig4": lambda: fig4(table), "table2": lambda: table2(table), "fig5": lambda: fig5(table),
           "fig6": fig6, "fig7": fig7, "fig8": fig8}
     for i in items:

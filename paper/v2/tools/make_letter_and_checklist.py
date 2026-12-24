@@ -62,7 +62,7 @@ ITEMS = [
      "(measurement). Describe comparability of assessment methods if there is more than one group",
      "Methods, Data and Kinematics (same recordings, marker set and processing for both groups; accuracy "
      "in Table 1)",
-     "Measured values at an instant are means over"),
+     "around its label. Surface EMG of 12 muscles"),
     ("", "Bias", "9",
      "Describe any efforts to address potential sources of bias",
      "Methods, Validation (primary measure named in advance, and why its p value is descriptive); no "
@@ -104,7 +104,7 @@ ITEMS = [
     ("Results", "Participants", "13a*",
      "Report numbers of individuals at each stage of study---eg numbers potentially eligible, examined for "
      "eligibility, confirmed eligible, included in the study, completing follow-up, and analysed",
-     "Methods, Data: right-arm stroke group 7 analysed (2 excluded, 2 not used); healthy 18 of 20 "
+     "Methods, Data, and Figure 1: right-arm stroke group 7 analysed (2 excluded, 2 not used); healthy 18 of 20 "
      "(right-handed); trials 18 and 52. Left arms: Methods, Replication",
      "Two further right-arm participants were not used"),
     ("", "", "13b*",
@@ -113,8 +113,8 @@ ITEMS = [
      "were damaged, as were two trials of a cohort participant"),
     ("", "", "13c*",
      "Consider use of a flow diagram",
-     "No participant flow diagram; counts in Methods, Data, and per analysis in Figure 1",
-     None),
+     "Figure 1 (participant flow diagram, with the reason at each stage)",
+     "flow of participants and trials"),
     ("", "Descriptive data", "14a*",
      "Give characteristics of study participants (eg demographic, clinical, social) and information on "
      "exposures and potential confounders",

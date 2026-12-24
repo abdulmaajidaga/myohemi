@@ -17,8 +17,12 @@ in `predict`) does not bind in the drinking task: the full model rerun with it
 `paper_stats` cell, so Figs 1–5 and 8 use `full_model.csv` unchanged (decision.md §15). Fig 7 sources
 (Ellis 2017, Prange 2009) were rerun with the cap, where it does bind.
 
+Items are named by file; the printed figure numbers are in `../UPLOAD.md` §3 and the final captions in the
+manuscript sources (the drafts below predate them).
+
 | Item | File | Sources | Caption draft |
 |---|---|---|---|
+| Fig 0 | `fig0_participant_flow` | `output/audit/trials.csv`, `data/audit.COHORT_EXCLUDED`; asserted against the full-model and left-replication tables | Participants and trials (printed as Figure 1; caption in `methods.tex`). |
 | Fig 1 | `fig1_pipeline` | counts from the full-model table; deficit constants imported from `controller/drinking.py` | Pipeline. Marker data from the MHH drinking task are labelled by position and reconstructed by inverse kinematics on MyoArm with a trunk; the measured posture at Pick and Drink is the reference. The model (MyoArm + trunk + neck, scaled per subject) is driven by a static posture optimiser calibrated on healthy subjects only; weakness and a flexor synergy from the literature turn it into the stroke model (elbow co-contraction is shared by both models). Predictions are compared with the patients (no parameter fitted to them; development history in Supplement S1) and the same patient model is the test bench for assistance laws. |
 | Fig 2 | `fig2_sip_renders` | `output/bench/gravity50/scorecard.csv` (baseline = no-assistance posture, columns `base_x_*`), `output/ik4/ik_report.csv` (segment scales) | Model at the sip. Healthy model (healthy subject 23) and stroke model (patient S11), front and side; translucent cylinder: glass (rim 35 mm above the MCP line). Representative = the subject whose predicted shoulder elevation at the sip is closest to the group median (18 healthy, 7 patients, first trials). The stroke model lowers the hand by head flexion, elbow flexion and a sideways trunk lean, not by lowering the shoulder. |
 | Table 1 | `../tables/table1_ik.tex` | `output/ik4/ik_report.csv`, `output/ik4/validation.csv` | caption in the .tex (marker RMS 5.2 / 4.4 mm; n 18 healthy / 7 stroke for IK, 18 / 6 for the model-free comparison). |

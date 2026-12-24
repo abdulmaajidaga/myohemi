@@ -30,7 +30,7 @@ Upload: the files in `upload/manuscript/` (manuscript), `additional_file_1.pdf` 
 
 `tools/make_sn_manuscript.py` writes `paper/v2/upload/manuscript/` and compiles it there:
 `manuscript.tex` (one file, no `\input`, as the template asks), `manuscript.bbl`, `sn-jnl.cls`,
-`sn-vancouver-num.bst`, `references_v2.bib` and the nine figure PDFs. Upload all of them; the journal
+`sn-vancouver-num.bst`, `references_v2.bib` and the ten figure PDFs. Upload all of them; the journal
 compiles the PDF itself (pdfLaTeX). The script:
 - uses class options `referee` (double spacing), `lineno` (line numbers) and `sn-vancouver-num`;
 - takes title, structured abstract, keywords, sections, abbreviations, Declarations and Additional files from
@@ -46,15 +46,16 @@ change the working sources and rerun.
 
 | Figure | File in `figures/` |
 |---|---|
-| 1 | fig1_pipeline.pdf |
-| 2 | fig3_healthy_fit.pdf |
-| 3 | fig4_stroke_minus_healthy.pdf |
-| 4 | fig2_sip_renders.pdf |
-| 5 | fig5_ablation_drink.pdf |
-| 6 | fig9_specification_curve.pdf |
-| 7 | fig6_emg_ratio.pdf |
-| 8 | fig7_arm_support_validation.pdf |
-| 9 | fig8_bench_controllers.pdf |
+| 1 | fig0_participant_flow.pdf |
+| 2 | fig1_pipeline.pdf |
+| 3 | fig3_healthy_fit.pdf |
+| 4 | fig4_stroke_minus_healthy.pdf |
+| 5 | fig2_sip_renders.pdf |
+| 6 | fig5_ablation_drink.pdf |
+| 7 | fig9_specification_curve.pdf |
+| 8 | fig6_emg_ratio.pdf |
+| 9 | fig7_arm_support_validation.pdf |
+| 10 | fig8_bench_controllers.pdf |
 
 
 ## 4. Before upload (authors only)

@@ -287,3 +287,12 @@ tests OK (skipped=3).
 Set-aside trials, reason supplied by the author (2026-12-24): the stroke trials in `corrupted …/` and
 `outlier/` were set aside by the author for damaged or implausible marker data. Methods, Data now give that
 reason instead of "not recorded"; decision.md §0 row and README updated; STROBE item 13b points to it.
+
+Participant flow diagram (2026-12-24, STROBE item 13c): new Figure 1 (`fig0_participant_flow`, drawn by
+`viz/paper_figs.fig0`), placed in Methods, Data. Counts are read from `output/audit/trials.csv` and
+`data/audit.COHORT_EXCLUDED` and asserted against the analysed cohorts of `posture/full_model.csv` and
+`posture/left_replication.csv` (right arm 11 -> 9 -> 7 participants, 33 -> 27 -> 18 trials; healthy 20 -> 18 -> 18,
+59 -> 53 -> 52; left arm 8 -> 6, 24 -> 18). Later figures renumbered +1; hard-coded references updated
+(Additional file 1 "Figure 7", Additional file 2 index map, UPLOAD.md, checklist 13a/13c). Additional file 2
+index made person-first. Checks: main 59 pages and Additional file 1 0 warnings; submission manuscript 10
+figures, 69 pages, 0 issues; trace 71 of 71; tests OK (skipped=3).
