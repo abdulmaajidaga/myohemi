@@ -109,9 +109,8 @@ ITEMS = [
      "Two further right-arm participants were not used"),
     ("", "", "13b*",
      "Give reasons for non-participation at each stage",
-     "Methods, Data (reasons for each exclusion; reasons for trials set aside before the analysis were not "
-     "recorded, as stated)",
-     "were not recorded (decision log"),
+     "Methods, Data (the reason for each exclusion and for each trial set aside)",
+     "were damaged, as were two trials of a cohort participant"),
     ("", "", "13c*",
      "Consider use of a flow diagram",
      "No participant flow diagram; counts in Methods, Data, and per analysis in Figure 1",

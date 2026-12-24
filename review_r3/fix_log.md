@@ -283,3 +283,7 @@ Submission package finished (2026-12-24, user instruction "finish it all"):
   file names could not be checked; the note says so and gives the layout the code expects.
 Checks: main and Additional file 1 0 warnings; submission manuscript 68 pages, 0 issues; trace 71 of 71;
 tests OK (skipped=3).
+
+Set-aside trials, reason supplied by the author (2026-12-24): the stroke trials in `corrupted …/` and
+`outlier/` were set aside by the author for damaged or implausible marker data. Methods, Data now give that
+reason instead of "not recorded"; decision.md §0 row and README updated; STROBE item 13b points to it.

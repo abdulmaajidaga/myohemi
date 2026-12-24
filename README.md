@@ -323,8 +323,8 @@ Set aside (not read by the core pipeline; kept in subfolders so the top level is
   replication (`kinematics/ik_left.py`), and the right-arm trials of left-dominant patients
   (`dl = left, tl = right`);
 - `data/kinematic/healthy/tl = left/`: left-arm healthy trials;
-- `corrupted …/` and `outlier/` folders: right-arm trials set aside as corrupted or outliers before the
-  first audit (2026-11-18), for unrecorded reasons, and healthy `15_12_1`, which lacks `ELB_M`
+- `corrupted …/` and `outlier/` folders: right-arm trials with damaged or implausible marker data, set
+  aside before the first audit (2026-11-18), and healthy `15_12_1`, which lacks `ELB_M`
   (`notes/decision.md` §0).
 
 S5 and S14 (childhood and perinatal strokes) are top-level but excluded from the cohort by
