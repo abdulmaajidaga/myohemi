@@ -63,7 +63,7 @@ Numbers given only in the text, by section (paths under `output/`):
 ## 2. Superseded folders (kept for the development history, Additional file 1, Table S1)
 
 Not used by any reported result. They hold earlier calibrations and model versions that later decisions
-replaced (the decision log, `notes/decision.md` in the code repository, gives the date and reason of each):
+replaced (the decision log, notes/decision.md in the code repository, gives the date and reason of each):
 
 - `output/posture/superseded/`: earlier full-model runs (for example the McCrea weakness profile);
 - `output/posture/calib/rim_first_try/`: the first rim-height grid, not usable (decision log, §13);
