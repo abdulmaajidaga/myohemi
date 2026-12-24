@@ -250,3 +250,13 @@ created on the submitted commit); the processed kinematic targets are stated as 
 the U-Limb recordings, with the hand-labelled phases in the repository. Left-arm plan: now public with the
 repository (commit `e4e333d`, an ancestor of the published `main`), not registered, git dates not certified.
 The LLM statement is unchanged (the user's wording of 2026-12-23).
+
+Prange et al. 2009 (NNR 23:478) checked against the full text supplied by the author (2026-12-24; the PDF is
+kept out of git): Table 1, 8 analysed of 10 recruited, time post-stroke median 3.5 months (range 1-42),
+Fugl-Meyer median 43.5 (33-60)/66; "mild hemiparesis" (abstract), "mildly to moderately affected"
+(Discussion); Freebal, "adjustable to the arm weight of the participant", no fraction stated; trunk strapped,
+table-top reach and retrieval; during reach every muscle except triceps lower (P <= .001), triceps very low
+throughout. These match notes/literature_arm_support.md §4a. Results: the [AUTHORS] note replaced by these
+facts ("mild hemiparesis" became "mildly to moderately impaired (Fugl-Meyer 33-60 of 66)"; "at least half
+subacute" from the median); Methods: support level and task stated; Discussion: cohort difference added.
+No number of ours changed; trace 71 of 71.
