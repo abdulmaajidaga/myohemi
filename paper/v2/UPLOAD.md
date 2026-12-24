@@ -1,7 +1,9 @@
 # Submitting to JNER: upload steps
 
-The working PDF (`main.tex`) carries the supplement appended, for review. At upload the supplement goes out
-as Additional file 1 and the figures as separate files. Review R3, checklist §3.
+The working PDF (`main.tex`) carries the supplement appended, for review. The submission manuscript is a
+single file in the Springer Nature template (sn-jnl, December 2024 package, `paper/v2/sn-template/`),
+generated from the same sources; the supplement goes out as Additional file 1 and the figures as separate
+files. Review R3, checklist §3.
 
 ## 1. Build
 
@@ -13,17 +15,24 @@ latexmk -pdf main.tex
 cd ../..
 python paper/v2/tools/make_additional_file_2.py     # Additional file 2 -> paper/v2/upload/additional_file_2.pdf
 python paper/v2/tools/make_additional_file_3.py     # Additional file 3 -> paper/v2/upload/additional_file_3.zip
+python paper/v2/tools/make_sn_manuscript.py         # submission manuscript -> paper/v2/upload/manuscript/
 ```
 
-## 2. Main manuscript without the appended supplement
+## 2. Submission manuscript (Springer Nature template)
 
-In `main.tex`:
-1. delete the block from `\clearpage\appendix` to `\input{supplement_S1_history}`;
-2. add `\usepackage{xr-hyper}` **before** `\usepackage{hyperref}`, and `\externaldocument{additional_file_1}`
-   after it;
-3. compile `additional_file_1.tex` first, then `main.tex` twice.
-
-The references to Tables S1–S5 then still resolve; without step 2 they print "??".
+`tools/make_sn_manuscript.py` writes `paper/v2/upload/manuscript/` and compiles it there:
+`manuscript.tex` (one file, no `\input`, as the template asks), `manuscript.bbl`, `sn-jnl.cls`,
+`sn-vancouver-num.bst`, `references_v2.bib` and the nine figure PDFs. Upload all of them; the journal
+compiles the PDF itself (pdfLaTeX). The script:
+- uses class options `referee` (double spacing), `lineno` (line numbers) and `sn-vancouver-num`;
+- takes title, structured abstract, keywords, sections, abbreviations, Declarations and Additional files from
+  the working sources, and the authors from the same people as `main.tex`'s title page (checked);
+- writes the references to Additional file 1 (Tables S1–S5) out as text, so nothing prints "??";
+- sets every table as `table*`: the class wraps `table` in threeparttable, which breaks a tabular inside a
+  box; tables wider than the text are shrunk (adjustbox, max width).
+The class itself logs one "Underfull \vbox ... while \output is active" per page (its own sample does
+too); the script reports every other warning, and there are none. Never edit `manuscript.tex` by hand:
+change the working sources and rerun.
 
 ## 3. Figures (separate files, numbered by first mention in the text)
 

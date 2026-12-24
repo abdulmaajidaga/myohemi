@@ -214,3 +214,10 @@ title in Additional file 2's header. Large-language-model statement reworded by 
 no "draft"; "assist in verifying the text against the published research"), with v1's review-and-responsibility
 sentence. Repository URL/DOI, Zenodo DOI and licence stay open (v1 had none).
 
+Springer Nature template (2026-12-24; package supplied by the user, December 2024 version): the submission
+manuscript is generated as one file (`tools/make_sn_manuscript.py` -> `upload/manuscript/`), class options
+referee, lineno, sn-vancouver-num; same sources, same 56 references, figures, sections and equation as
+`main.tex`; references to Additional file 1 written out; every table as `table*` (the class's threeparttable
+breaks a boxed tabular; tested). Compile: 0 warnings, 0 undefined references, 0 BibTeX warnings, apart from
+the class's own per-page underfull-vbox message (its sample shows it too). 67 pages.
+

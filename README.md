@@ -244,6 +244,7 @@ python -m myohemi.analysis.synergy_excess_matched           # synergy gain, exce
 python -m myohemi.viz.paper_figs                            # figures, tables, paper/v2/numbers.md
 cd paper/v2 && latexmk -pdf main.tex && latexmk -pdf additional_file_1.tex
 python paper/v2/tools/make_additional_file_2.py           # decision log as PDF -> paper/v2/upload/
+python paper/v2/tools/make_sn_manuscript.py               # submission manuscript (Springer Nature template)
 ```
 
 These overwrite the committed results. A rerun from the raw files on 2026-12-18 changed no number at the

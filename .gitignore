@@ -75,3 +75,10 @@ output/**/validation_subset.csv
 # --- Paper builds: PDFs and the upload package are generated (paper/v2/tools) ---
 /paper/v2/*.pdf
 /paper/v2/upload/
+# Springer Nature template package (Dec 2024) as downloaded; only the class and the Vancouver style are kept
+/paper/v2/Download+the+journal+article+template+package*.zip
+/paper/v2/sn-template/**
+!/paper/v2/sn-template/sn-article-template/
+!/paper/v2/sn-template/sn-article-template/sn-jnl.cls
+!/paper/v2/sn-template/sn-article-template/bst/
+!/paper/v2/sn-template/sn-article-template/bst/sn-vancouver-num.bst
