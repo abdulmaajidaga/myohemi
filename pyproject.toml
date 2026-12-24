@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]   # SPDX licence string (PEP 639)
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,6 +7,8 @@ name = "myohemi"
 version = "0.1.0"
 description = "A hemiparetic musculoskeletal simulation benchmark for post-stroke upper-limb control"
 requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 dependencies = [
     "myosuite>=3.1",
     "myo-sim==0.2.5",   # the MyoArm model (myohemi.models.myoarm); results are tied to this version

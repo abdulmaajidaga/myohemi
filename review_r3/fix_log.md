@@ -230,3 +230,14 @@ reworded by hand (Methods opening, LLM statement, Availability, AF1 Table S1 not
 found by a multi-line search. Both PDFs: no "Additional file 3", no "Additional file 2, §"; trace 71 of 71;
 tests OK.
 
+
+Repository made ready for publication (2026-12-24, user decisions): repository
+https://github.com/abdulmaajidaga/myohemi (in the paper, reference `myohemirepo`). Licence Apache-2.0:
+`LICENSE` is the unmodified Apache 2.0 text (identical to the copies shipped by MyoSuite 3.1.0 and
+myo_sim 0.2.5); `pyproject.toml` declares `license = "Apache-2.0"` (setuptools >= 77; a test wheel carries
+`License-Expression: Apache-2.0` and the file); the Software block reads "Licence: Apache License 2.0; any
+restrictions to use by non-academics: none". No copyright line was added (holder not stated by the authors).
+The v1 manuscript files in `paper/` are no longer tracked (kept on disk, ignored); they stay in git history.
+README: the internal sections on the earlier manuscript, the target-journal list and the authors' open-item
+list were removed (the open items are in `UPLOAD.md` §4); the Paper section now says the two checks were run
+by separate AI agents, as their reports record.

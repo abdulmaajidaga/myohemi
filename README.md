@@ -64,7 +64,7 @@ folder names are dominant / tested limb (confirmed against the protocol paper).
 | `kinematics/landmark_angles.py` | Stage 3. Model-free joint angles from landmarks: the independent reference. |
 | `kinematics/ik.py` | Stage 4. IK on MyoSuite's MyoArm, scaled and calibrated per subject. 70 trials (cohort), marker RMS 5.2 mm healthy / 4.4 mm stroke; agrees with stage 3 at r = 0.98–1.00 (trunk, elbow) and 0.98 healthy / 0.95 stroke (shoulder elevation), means of subject r (`output/ik4/validation.csv`; paper Table 1). |
 | `viz/replay.py` | Renders the IK motion on MyoArm (MP4 or live MuJoCo viewer). |
-| `paper/` | `paper/main.tex`: the trunk-IK manuscript **rejected from Journal of Biomechanics**; every number in it came from the old pipeline (below). The current manuscript is `paper/v2/`. |
+| `paper/v2/` | The manuscript: LaTeX sources, figures, tables, and the tools that build the submission files and Additional files 1–2 (`paper/v2/tools/`). |
 | `impairment/weakness.py` | Phase 1, mechanism 1 of 4. Group-specific weakness as muscle loss (peak force) or reduced neural drive (activation ceiling, a MyoSuite excitation stage); muscle groups derived from each model's moment arms. Works on the upstream myo_sim MyoArm and MyoSuite 3.1's own arm env. |
 | `impairment/cocontraction.py` | Phase 1, mechanism 2 of 4. Antagonist co-activation proportional to agonist drive, plus a tonic floor, as a MyoSuite excitation stage. |
 | `data/emg.py`, `analysis/cocontraction_emg.py` | EMG reader, quality audit, all-task normalisation; co-contraction measured per subject. The paper's measure is the elbow co-contraction gain, the slope of triceps on biceps activity: median 0.25 in 14 healthy subjects vs 0.70 in the 7 patients (p = 0.002; `output/emg_audit/cocontraction_task12.csv`). The Falconer–Winter index (CCI 0.40 vs 0.74, p = 0.010) is the second, unused measure in the same table. |
@@ -81,28 +81,6 @@ folder names are dominant / tested limb (confirmed against the protocol paper).
 **Where the model stands against the data, what is open and what is parked:
 [`notes/status.md`](notes/status.md).** **Every decision, with its evidence, is in
 [`notes/decision.md`](notes/decision.md).** Read it before changing a stage.
-
-### Problems with the rejected manuscript
-
-1. **The cohort counts are trials, not participants.** It claims "73 participants:
-   24 individuals with chronic unilateral stroke and 49 healthy controls". The data
-   holds **9 stroke patients** and 18 healthy subjects. Every group statistic treats
-   repeated trials from one patient as independent (pseudoreplication).
-2. **The headline baseline is a straw man.** "Standard IK" was run with no damping
-   and a free trunk (>300 mm error). Properly scaled IK on sparse markers gives
-   15–30 mm.
-3. **The trunk angle was prescribed, not solved**, while the title claims IK.
-4. **One validation is circular:** the plate orientation correlated with its own
-   markers (r = 0.977).
-5. **Numbers disagree between files** (3-tier vs 2-tier damping; different trunk gaps).
-6. **The pipeline that produced every number was wrong in ways that change the
-   results:** it assumed Y was up (the lab is Z-up), averaged `SA_1, SA_3, SA_3`
-   for the shoulder, used acromion labels that are swapped in 5 trials, widened
-   MyoSuite's joint ranges and bent the wrist to hide marker error, rotated each
-   trial so the resting upper arm hung vertically (tilting gravity ~65°), filled
-   `ELB_M` gaps by straight lines (one trial from a single frame), and low-passed
-   real movement at 2 Hz. The old pipeline was removed on 2026-11-18; it is in git
-   history before that date. Details and evidence: `notes/decision.md`.
 
 ---
 
@@ -172,27 +150,13 @@ its effects depends on the synergy gain (model card).
 
 ## Paper
 
-**Do not resubmit the rejected manuscript.** The new paper is the stroke-compliant
-arm above; the motion-capture pipeline (stages 1–4) is its methods for turning the
-MHH data into validation targets. **Target:** *Journal of NeuroEngineering and
-Rehabilitation*, *IEEE TNSRE*, or *PLoS Computational Biology*.
-
-The draft is `paper/v2/` (JNER format; compile with `latexmk -pdf main.tex`). An independent verification
-(`review_r3/`, 2026-12-21) reproduced the statistics exactly and corrected ten local errors; see
-`review_r3/verification_report.md`. The fixes that followed are logged in `review_r3/fix_log.md`;
-a second independent check of the compiled paper against `output/` (2026-12-22, about 230 numbers)
-found no numeric mismatch and six misleading readings, which were corrected (fix log, Verification).
-Still open, for the authors (`paper/v2/UPLOAD.md` §4):
-- [ ] Check the authors, affiliations and declarations filled from v1 of the paper (2026-12-23).
-- [ ] Code repository: https://github.com/abdulmaajidaga/myohemi (in the paper). Still to do: licence, release DOI, processed-data Zenodo DOI.
-- [ ] The `[AUTHORS: ...]` notes: healthy subjects' ages and sexes, archiving the left-arm analysis plan,
-      Prange et al. 2009 full text, the licence.
-- [ ] Submission as a JNER Research article: corresponding author, STROBE checklist, cover letter; the
-      journal recommends person-first language (`paper/v2/UPLOAD.md` §4).
-
-The old manuscript's problems are listed above; its trunk-IK development log
-(`git show 0c1da27:paper/trunk_ik_development_log.md`) could still become a short
-technical note, but it is out of scope.
+The manuscript is `paper/v2/` (`latexmk -pdf main.tex`; the submission files are built by the commands at the
+end of "Reproducing the paper"). `paper/v2/tools/trace_numbers.py` checks the main reported numbers against
+the output tables they come from. The verification round in `review_r3/` (2026-12-21) reproduced the
+statistics and corrected ten local errors (`review_r3/verification_report.md`); a second check
+(2026-12-22) recomputed about 230 numbers of the compiled paper from `output/` and found no numeric mismatch
+and six misleading readings, which were corrected (`review_r3/fix_log.md`, Verification). Both checks were
+run by separate AI agents; the reports record what each was given and did.
 
 ---
 
@@ -209,9 +173,6 @@ loaded and edited in code by `src/myohemi/models/myoarm.py`: names unsuffixed, t
 trunk put on a movable base for the IK. Marker sites, per-subject scaling and the
 relaxed elbow limit are applied at load time. (MyoSuite also bundles an older copy
 of the arm as a fallback; it is not used, see `notes/decision.md` §7.)
-
-> The old `MyoSuite` conda env (Python 3.9 / myosuite 2.11.6) is kept frozen so
-> the submitted manuscript's numbers stay reproducible. New work uses `myohemi`.
 
 ## Run
 
@@ -330,7 +291,7 @@ src/myohemi/        installable package
 config/             settings.yaml, paths relative to repo root
 tests/              unittest regression tests
 notes/              decision.md — every pipeline decision and its evidence
-paper/              v2/: current manuscript; main.tex: rejected trunk-IK manuscript
+paper/v2/           manuscript: LaTeX sources, figures, tables, build tools (tools/)
 data/               source mocap (gitignored) + phase_indices/ (tracked)
 output/             generated results; small tables tracked, per-frame files not
 ```
@@ -376,3 +337,9 @@ only irreplaceable asset here, together with `data/phase_indices/`: the
 hand-clicked Pick / Drink / Place frames for each trial, which no code can
 regenerate (they are tracked in git; the mocap is not). Keep an independent backup
 of `data/`.
+
+## Licence
+
+Apache License 2.0 (`LICENSE`). Third-party files keep their own licences: the Springer Nature template
+files in `paper/v2/sn-template/` (`sn-jnl.cls`, `sn-vancouver-num.bst`) are under the LaTeX Project Public
+License. The U-Limb data are not part of this repository (see "Getting the data").

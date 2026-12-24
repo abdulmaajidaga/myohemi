@@ -50,7 +50,6 @@ MUJOCO_LOG.TXT
 # --- Figures are generated, EXCEPT the ones the manuscript and model need ---
 *.png
 *.svg
-!paper/*.png
 !src/myohemi/models/**/*.png
 
 # --- Editor / OS ---
@@ -83,3 +82,8 @@ output/**/validation_subset.csv
 !/paper/v2/sn-template/sn-article-template/sn-jnl.cls
 !/paper/v2/sn-template/sn-article-template/bst/
 !/paper/v2/sn-template/sn-article-template/bst/sn-vancouver-num.bst
+
+# --- v1 of the paper (an earlier manuscript): kept locally, not in the repository ---
+/paper/*
+!/paper/.gitignore
+!/paper/v2/

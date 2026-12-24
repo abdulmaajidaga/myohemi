@@ -56,7 +56,8 @@ change the working sources and rerun.
 
 - Authors, affiliations, corresponding author, ethics, competing interests, funding, contributions and
   acknowledgements are filled from v1 of the paper (`paper/title_page.txt`, `paper/declaration.txt`,
-  `paper/main.tex`, `paper/cover_letter.txt`; 2026-12-23). Check them. Authors' contributions is adapted from
+  `paper/main.tex`, `paper/cover_letter.txt`; 2026-12-23; these v1 files are kept locally and are not in the
+  public repository since 2026-12-24). Check them. Authors' contributions is adapted from
   the v1 cover letter's joint statement (v1 had no per-author section); JNER asks for each author's role.
 - Repository: https://github.com/abdulmaajidaga/myohemi (Declarations, Software; reference `myohemirepo`, which the decision-log citations
   point to). Push `fix-r3` as `main` before submitting.
@@ -64,7 +65,7 @@ change the working sources and rerun.
   kinematic targets (v1 had none; its "on request"
   statement would contradict the open-bench release).
 - Every `[AUTHORS: ...]` note in the text (search the PDF for "AUTHORS"): healthy subjects' ages and sexes,
-  archiving the left-arm analysis plan, Prange et al. 2009 full text, the licence.
+  archiving the left-arm analysis plan, Prange et al. 2009 full text.
 - A reporting-guideline checklist (EQUATOR) must be appended at submission: STROBE (cross-sectional) fits
   the measured patient--control comparison; no EQUATOR guideline covers the simulation itself (say so in the
   cover letter).
@@ -74,6 +75,5 @@ change the working sources and rerun.
   uses "patients" throughout (about 200 times). Change it in one careful pass if the authors agree.
 - Upload `main.bbl` with the sources (the journal compiles with pdfLaTeX, TeX Live 2021; `vancouver.bst` is
   part of TeX Live).
-- Licence (Declarations, Software), public repository and release DOI; Zenodo DOI of the processed kinematic targets.
-- Remove the internal README sections ("Problems with the rejected manuscript", the target-journal list,
-  "Do not resubmit ...") before the repository goes public.
+- Release DOI (Declarations, Software) and the Zenodo DOI of the processed kinematic targets. The licence is
+  Apache-2.0 (`LICENSE`, 2026-12-24).

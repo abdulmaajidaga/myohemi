@@ -6,8 +6,8 @@ marker naming, ELB_M, shoulder centre, model, solver) with its evidence. Read it
 before changing any stage, and add to it when a decision changes.
 
 ## Read README.md first
-It holds the project description, current state, the problems with the rejected
-manuscript, and the platform/paper roadmaps. Do not duplicate it here.
+It holds the project description, current state, the roadmap, and how to reproduce
+the paper and use the bench. Do not duplicate it here.
 
 ## Environment
 Use `/home/abdul/miniconda3/envs/myohemi/bin/python` (Python 3.11, myosuite 3.1.0,

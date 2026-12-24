@@ -158,7 +158,7 @@ Existing pieces it reuses: `models.myoarm` (MyoArm + trunk), `impairment/*` (`Ex
 
 ## Phase C: the paper — about 4–8 h
 
-A new manuscript in `paper/v2/` (the rejected one in `paper/` is left untouched). Draft only, not submitted.
+A new manuscript in `paper/v2/` (the earlier manuscript in `paper/` is left untouched). Draft only, not submitted.
 
 ### C1. Decide the paper (me)
 - **Working title:** "A stroke-impaired musculoskeletal arm, validated on drinking kinematics, as an open test

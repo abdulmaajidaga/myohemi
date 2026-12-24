@@ -4,7 +4,7 @@
 test bench for upper-limb exoskeleton controllers.
 
 **Target:** Journal of NeuroEngineering and Rehabilitation (Research article). LaTeX, natbib author–year.
-The rejected manuscript in `paper/` is not reused.
+The earlier manuscript (v1, `paper/`) is not reused.
 
 **Rule:** every number in the text comes from a committed file in `output/` produced at one pinned
 commit (recorded in `paper/v2/numbers.md` with file, row filter and commit); every modelling claim has a
